@@ -821,7 +821,9 @@ private fun StatisticsScreen(db: JourneyDatabase, ui: TrackingUiState, language:
     val samples = remember(latest?.id) { latest?.let { db.exportSamples(it.id) }.orEmpty() }
     val speedValues = remember(samples) {
         samples.zipWithNext().mapNotNull { (a, b) ->
-            val elapsedSeconds = (b.elapsedRealtimeMs - a.elapsedRealtimeMs) / 1_000.0
+            val deltaMs = if (a.validationStatus == "imported" || b.validationStatus == "imported")
+                b.timestampMs - a.timestampMs else b.elapsedRealtimeMs - a.elapsedRealtimeMs
+            val elapsedSeconds = deltaMs / 1_000.0
             if (elapsedSeconds <= 0.0) null else {
                 val lat1 = Math.toRadians(a.latitude)
                 val lat2 = Math.toRadians(b.latitude)
