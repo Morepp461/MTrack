@@ -38,6 +38,7 @@ class TrackingService : Service(), LocationListener {
     private var journeyId = -1L
     private var mode = RustJourneyEngine.MODE_WALKING
     private var tracking = false
+    private var lastGpsFixElapsedMs = 0L
     private var tts: TextToSpeech? = null
     private var audioManager: AudioManager? = null
     private var audioFocusRequest: AudioFocusRequest? = null
@@ -45,7 +46,11 @@ class TrackingService : Service(), LocationListener {
     private val minuteTick = object : Runnable {
         override fun run() {
             if (tracking) {
-                val values = engine.nativeTick(SystemClock.elapsedRealtime())
+                val nowElapsed = SystemClock.elapsedRealtime()
+                if (lastGpsFixElapsedMs == 0L || nowElapsed - lastGpsFixElapsedMs > GPS_WEAK_AFTER_MS) {
+                    TrackingState.setGpsStatus(this@TrackingService, GPS_WEAK)
+                }
+                val values = engine.nativeTick(nowElapsed)
                 if (values != null) {
                     persistSnapshot(values)
                     updateNotification(values)
@@ -97,6 +102,8 @@ class TrackingService : Service(), LocationListener {
         updateTrackingSettings()
         journeyId = database.createJourney(mode)
         tracking = true
+        lastGpsFixElapsedMs = SystemClock.elapsedRealtime()
+        TrackingState.setGpsStatus(this, GPS_ACQUIRING)
         requestLocationUpdates()
         engine.nativeSnapshot()?.let {
             persistSnapshot(it)
@@ -147,6 +154,8 @@ class TrackingService : Service(), LocationListener {
         updateTrackingSettings()
         journeyId = id
         tracking = true
+        lastGpsFixElapsedMs = SystemClock.elapsedRealtime()
+        TrackingState.setGpsStatus(this, GPS_ACQUIRING)
         engine.nativeSnapshot()?.let {
             persistSnapshot(it)
             updateNotification(it)
@@ -226,6 +235,7 @@ class TrackingService : Service(), LocationListener {
         if (!hasLocationPermission()) return
         val provider = LocationManager.GPS_PROVIDER
         if (!locationManager.isProviderEnabled(provider)) {
+            TrackingState.setGpsStatus(this, GPS_UNAVAILABLE)
             updateNotification(null, gpsUnavailable = true)
             return
         }
@@ -242,6 +252,9 @@ class TrackingService : Service(), LocationListener {
 
     override fun onLocationChanged(location: Location) {
         if (!tracking) return
+        lastGpsFixElapsedMs = SystemClock.elapsedRealtime()
+        val gpsStatus = if (location.hasAccuracy() && location.accuracy <= GPS_GOOD_ACCURACY_M) GPS_GOOD else GPS_WEAK
+        TrackingState.setGpsStatus(this, gpsStatus)
         val previousStatus = TrackingState.read(this).status
         val values = engine.nativeIngest(
             location.latitude,
@@ -264,14 +277,21 @@ class TrackingService : Service(), LocationListener {
         }
         val snapshot = values.copyOfRange(1, values.size)
         persistSnapshot(snapshot)
-        if (snapshot[0].toInt() != previousStatus) updateNotification(snapshot)
+        if (snapshot[0].toInt() != previousStatus) {
+            updateNotification(snapshot)
+            if (snapshot[0] == 3L) speakPauseAnnouncement(true)
+            if (snapshot[0] == 1L && previousStatus == 3) speakPauseAnnouncement(false)
+        }
     }
 
     override fun onProviderDisabled(provider: String) {
+        TrackingState.setGpsStatus(this, GPS_UNAVAILABLE)
         updateNotification(null, gpsUnavailable = true)
     }
 
     override fun onProviderEnabled(provider: String) {
+        TrackingState.setGpsStatus(this, GPS_ACQUIRING)
+        lastGpsFixElapsedMs = SystemClock.elapsedRealtime()
         requestLocationUpdates()
     }
 
@@ -471,6 +491,13 @@ class TrackingService : Service(), LocationListener {
     }
 
     companion object {
+        private const val GPS_ACQUIRING = 0
+        private const val GPS_GOOD = 1
+        private const val GPS_WEAK = 2
+        private const val GPS_UNAVAILABLE = 3
+        private const val GPS_GOOD_ACCURACY_M = 20f
+        private const val GPS_WEAK_AFTER_MS = 30_000L
+
         const val ACTION_START = "id.morepp.mtrack.action.START"
         const val ACTION_RECOVER = "id.morepp.mtrack.action.RECOVER"
         const val ACTION_UPDATE_SETTINGS = "id.morepp.mtrack.action.UPDATE_SETTINGS"
