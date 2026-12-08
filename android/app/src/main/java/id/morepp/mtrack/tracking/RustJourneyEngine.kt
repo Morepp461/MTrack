@@ -2,6 +2,22 @@ package id.morepp.mtrack.tracking
 
 class RustJourneyEngine {
     external fun nativeStart(mode: Int, epochMs: Long, elapsedRealtimeMs: Long): Int
+    external fun nativeRestore(
+        mode: Int,
+        startEpochMs: Long,
+        elapsedRealtimeMs: Long,
+        distanceMm: Long,
+        totalMs: Long,
+        movingMs: Long,
+        stoppedMs: Long,
+        pausedMs: Long,
+        maxSpeedMmps: Long,
+        lastLatitude: Double,
+        lastLongitude: Double,
+        lastEpochMs: Long,
+        lastElapsedRealtimeMs: Long,
+        accuracyM: Double
+    ): Boolean
     external fun nativePause(epochMs: Long, elapsedRealtimeMs: Long): Boolean
     external fun nativeResume(epochMs: Long, elapsedRealtimeMs: Long): Boolean
     external fun nativeStop(epochMs: Long, elapsedRealtimeMs: Long): Boolean
