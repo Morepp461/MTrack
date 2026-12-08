@@ -222,7 +222,7 @@ class JourneyDatabase internal constructor(context: Context) :
         db.execSQL("UPDATE journey_segments SET ended_at = ? WHERE journey_id = ? AND ended_at IS NULL", arrayOf(now, journeyId))
         val finished = journeyById(journeyId)
         if (finished != null) {
-            estimateCaloriesForJourney(journeyId, finished.mode, finished.totalMs)?.let { estimate ->
+            estimateCaloriesForJourney(journeyId, finished.mode, finished.movingMs)?.let { estimate ->
                 db.update("journeys", ContentValues().apply { put("calories_estimate", estimate) },
                     "id = ?", arrayOf(journeyId.toString()))
             }
@@ -274,30 +274,41 @@ class JourneyDatabase internal constructor(context: Context) :
         return result
     }
 
-    fun estimateCaloriesForJourney(journeyId: Long, fallbackMode: Int, fallbackDurationMs: Long): Double? {
+    fun estimateCaloriesForJourney(journeyId: Long, fallbackMode: Int, movingDurationMs: Long): Double? {
+        if (movingDurationMs <= 0) return null
         val segments = journeySegments(journeyId)
-        if (segments.isEmpty()) return caloriesForMode(fallbackMode, fallbackDurationMs)
-        var total = 0.0
+        if (segments.isEmpty()) return caloriesForMode(fallbackMode, movingDurationMs)
+        var weightedMet = 0.0
+        var totalSegmentDuration = 0L
         for (segment in segments) {
-            val duration = (segment.endedAt ?: System.currentTimeMillis()) - segment.startedAt
-            val calories = caloriesForMode(segment.mode, duration) ?: return null
-            total += calories
+            val met = metForMode(segment.mode) ?: return null
+            val duration = ((segment.endedAt ?: System.currentTimeMillis()) - segment.startedAt).coerceAtLeast(0)
+            if (duration == 0L) continue
+            weightedMet += met * duration
+            totalSegmentDuration += duration
         }
-        return total.takeIf { it.isFinite() && it > 0.0 }
+        if (totalSegmentDuration <= 0L) return null
+        val averageMet = weightedMet / totalSegmentDuration
+        return caloriesForMet(averageMet, movingDurationMs)
     }
 
-    private fun caloriesForMode(mode: Int, durationMs: Long): Double? {
-        val met = when (mode) {
-            0 -> 3.5 // Walking
-            1 -> 8.0 // Running
-            2 -> 6.8 // Bicycle
-            3 -> 2.5 // Motorcycle
-            4, 5, 6 -> 1.3 // Car, bus, train
-            else -> return null
-        }
-        if (durationMs <= 0) return null
-        // Transparent standard reference mass; this is not a personalized or medical measurement.
-        return met * 3.5 * 70.0 / 200.0 * (durationMs / 60_000.0)
+    private fun caloriesForMode(mode: Int, movingDurationMs: Long): Double? =
+        metForMode(mode)?.let { caloriesForMet(it, movingDurationMs) }
+
+    private fun metForMode(mode: Int): Double? = when (mode) {
+        0 -> 3.5 // Walking
+        1 -> 8.0 // Running
+        2 -> 6.8 // Bicycle
+        3 -> 2.5 // Motorcycle
+        4, 5, 6 -> 1.3 // Car, bus, train
+        else -> null
+    }
+
+    private fun caloriesForMet(met: Double, movingDurationMs: Long): Double? {
+        if (movingDurationMs <= 0) return null
+        // Generic 70 kg reference mass; not a personalized or medical measurement.
+        return (met * 3.5 * 70.0 / 200.0 * (movingDurationMs / 60_000.0))
+            .takeIf { it.isFinite() && it > 0.0 }
     }
 
     fun latestSample(journeyId: Long): JourneySample? {
