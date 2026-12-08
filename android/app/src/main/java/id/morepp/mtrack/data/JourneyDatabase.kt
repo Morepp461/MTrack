@@ -18,6 +18,8 @@ data class JourneyRecord(
 
 data class RoutePoint(val latitude: Double, val longitude: Double)
 
+data class ImportedRoutePoint(val latitude: Double, val longitude: Double, val timestampMs: Long, val elapsedRealtimeMs: Long, val altitudeM: Double?)
+
 data class JourneySample(
     val latitude: Double,
     val longitude: Double,
@@ -100,6 +102,46 @@ class JourneyDatabase internal constructor(context: Context) :
         return id
     }
 
+    fun importJourney(name: String, points: List<ImportedRoutePoint>): Long {
+        require(points.size >= 2) { "At least two route points are required" }
+        val startedAt = points.first().timestampMs
+        val endedAt = points.last().timestampMs.coerceAtLeast(startedAt)
+        var distanceM = 0.0
+        points.zipWithNext().forEach { (a, b) ->
+            val earthRadius = 6_371_000.0
+            val lat1 = Math.toRadians(a.latitude)
+            val lat2 = Math.toRadians(b.latitude)
+            val deltaLat = Math.toRadians(b.latitude - a.latitude)
+            val deltaLon = Math.toRadians(b.longitude - a.longitude)
+            val h = kotlin.math.sin(deltaLat / 2).let { it * it } +
+                kotlin.math.cos(lat1) * kotlin.math.cos(lat2) *
+                kotlin.math.sin(deltaLon / 2).let { it * it }
+            distanceM += 2 * earthRadius * kotlin.math.asin(kotlin.math.sqrt(h.coerceIn(0.0, 1.0)))
+        }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val id = db.insertOrThrow("journeys", null, ContentValues().apply {
+                put("name", name.trim().take(80).ifBlank { "Imported journey" })
+                put("mode", 7); put("started_at", startedAt); put("ended_at", endedAt); put("status", 4)
+                put("distance_m", distanceM); put("total_ms", endedAt - startedAt)
+                put("start_latitude", points.first().latitude); put("start_longitude", points.first().longitude)
+                put("end_latitude", points.last().latitude); put("end_longitude", points.last().longitude)
+            })
+            db.insertOrThrow("journey_segments", null, ContentValues().apply {
+                put("journey_id", id); put("mode", 7); put("started_at", startedAt); put("ended_at", endedAt)
+            })
+            points.forEach { point ->
+                db.insertOrThrow("location_samples", null, ContentValues().apply {
+                    put("journey_id", id); put("latitude", point.latitude); put("longitude", point.longitude)
+                    put("timestamp_ms", point.timestampMs); put("elapsed_realtime_ms", point.elapsedRealtimeMs)
+                    put("altitude_m", point.altitudeM); put("validation_status", "imported")
+                })
+            }
+            db.setTransactionSuccessful()
+            return id
+        } finally { db.endTransaction() }
+    }
     fun changeMode(journeyId: Long, mode: Int) {
         val db = writableDatabase
         val now = System.currentTimeMillis()
