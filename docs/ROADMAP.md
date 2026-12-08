@@ -45,6 +45,7 @@ A checkbox is complete only when backed by code and evidence. Source implementat
 - [x] History list and journey detail with route map.
 - [x] Saved journey detail maps frame the complete route bounds.
 - [x] Route ordering uses monotonic elapsed time rather than wall-clock time.
+- [x] Confirmed delete-all journeys action removes all local journey records, GPS samples, and segments, and is blocked while a journey is active.
 - [x] Rename, notes, delete, compare, and text sharing.
 - [x] GPX import and export, including route preview, explicit confirmation, and off-main-thread parsing/persistence.
 - [x] CSV export with summary and sample validation fields.
