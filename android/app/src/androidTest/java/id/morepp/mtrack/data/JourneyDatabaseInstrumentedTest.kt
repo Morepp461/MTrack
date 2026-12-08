@@ -83,6 +83,21 @@ class JourneyDatabaseInstrumentedTest {
     }
 
     @Test
+    fun rejectedGpsSamplesRemainAuditableButDoNotDrawTheRoute() {
+        val id = database.createJourney(mode = 0)
+        database.appendLocation(id, -7.95, 112.62, 1_800_000_000_000, 5f, null, null, null)
+        database.appendLocation(
+            id, -7.90, 112.70, 1_800_000_005_000, 8f, null, null, null,
+            validationStatus = "rejected", rejectionReason = "gps_filter_rejected"
+        )
+        assertEquals(1, database.routePoints(id).size)
+        val samples = database.exportSamples(id)
+        assertEquals(2, samples.size)
+        assertEquals("rejected", samples.last().validationStatus)
+        assertEquals("gps_filter_rejected", samples.last().rejectionReason)
+    }
+
+    @Test
     fun versionOneDatabaseMigratesWithoutLosingJourneyOrGpsSamples() {
         database.close()
         context.deleteDatabase("mtrack.db")
