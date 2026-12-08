@@ -10,7 +10,8 @@ data class TrackingUiState(
     val totalMs: Long = 0, val movingMs: Long = 0, val stoppedMs: Long = 0,
     val pausedMs: Long = 0, val currentSpeedMps: Double? = null,
     val averageSpeedMps: Double? = null, val maxSpeedMps: Double? = null,
-    val mode: Int = RustJourneyEngine.MODE_WALKING
+    val mode: Int = RustJourneyEngine.MODE_WALKING,
+    val gpsStatus: Int = 0
 )
 
 object TrackingState {
@@ -26,7 +27,8 @@ object TrackingState {
             currentSpeedMps = p.getLong("current_speed_mmps", -1).takeIf { it >= 0 }?.div(1_000.0),
             averageSpeedMps = p.getLong("average_speed_mmps", -1).takeIf { it >= 0 }?.div(1_000.0),
             maxSpeedMps = p.getLong("max_speed_mmps", -1).takeIf { it >= 0 }?.div(1_000.0),
-            mode = p.getInt("mode", RustJourneyEngine.MODE_WALKING)
+            mode = p.getInt("mode", RustJourneyEngine.MODE_WALKING),
+            gpsStatus = p.getInt("gps_status", 0)
         )
     }
 
@@ -43,6 +45,11 @@ object TrackingState {
             .putInt("boot_count", currentBootCount(context))
             .apply()
         MTrackWidgetProvider.updateAll(context)
+    }
+
+    fun setGpsStatus(context: Context, status: Int) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putInt("gps_status", status.coerceIn(0, 3)).apply()
     }
 
     fun isInterrupted(context: Context): Boolean {
@@ -69,7 +76,7 @@ object TrackingState {
             .putLong("distance_mm", 0).putLong("total_ms", 0)
             .putLong("moving_ms", 0).putLong("stopped_ms", 0).putLong("paused_ms", 0)
             .putLong("current_speed_mmps", -1).putLong("average_speed_mmps", -1)
-            .putLong("max_speed_mmps", -1).remove("heartbeat_elapsed_ms")
+            .putLong("max_speed_mmps", -1).putInt("gps_status", 0).remove("heartbeat_elapsed_ms")
             .remove("boot_count").apply()
         MTrackWidgetProvider.updateAll(context)
     }
