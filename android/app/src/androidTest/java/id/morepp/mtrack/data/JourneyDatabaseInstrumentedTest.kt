@@ -99,6 +99,24 @@ class JourneyDatabaseInstrumentedTest {
     }
 
     @Test
+    fun routeOrderingUsesMonotonicTimeWhenWallClockMovesBackward() {
+        val id = database.createJourney(mode = 0)
+        database.appendLocation(
+            id, -7.950, 112.620, 2_000L, 5f, null, null, null,
+            elapsedRealtimeMs = 1_000L
+        )
+        database.appendLocation(
+            id, -7.951, 112.621, 1_000L, 5f, null, null, null,
+            elapsedRealtimeMs = 2_000L
+        )
+
+        val route = database.routePoints(id)
+        assertEquals(2, route.size)
+        assertEquals(-7.950, route.first().latitude, 0.000001)
+        assertEquals(-7.951, route.last().latitude, 0.000001)
+    }
+
+    @Test
     fun elevationGainUsesOnlyReliableAcceptedAltitudeSamplesAndDeadband() {
         val id = database.createJourney(mode = 0)
         database.appendLocation(
