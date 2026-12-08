@@ -7,7 +7,7 @@ MTrack is an offline-first Android GPS journey tracker built from the Smart GPS 
 - Native Android application using Kotlin and Jetpack Compose.
 - Rust owns GPS validation, journey state, distance, and monotonic movement timing.
 - Local SQLite storage; no account, cloud sync, advertising, or MTrack-operated location upload.
-- Indonesian and English interface; Light, Dark, and System themes.
+- Indonesian and English interface; Light, Dark, and System themes; metric/imperial units and keep-screen-on preference.
 - All original PRD Initial Release requirements remain the acceptance baseline.
 
 ## Current source capabilities
@@ -18,7 +18,7 @@ MTrack is an offline-first Android GPS journey tracker built from the Smart GPS 
 - Minute-based TTS with language/field/pause settings and audio-focus ducking request.
 - Local journey history, route detail, rename, notes, delete, comparison, and sharing.
 - OpenStreetMap live basemap, GPX import/export, CSV export, PDF report, shareable PNG image.
-- Speed/elevation graphs, mode-weighted rough calorie estimates, and separate small/large home-screen widgets.
+- Speed/elevation graphs, mode-weighted rough calorie estimates, separate small/large home-screen widgets, Battery Saver warning, and battery settings help.
 - Interrupted-session recovery prompt that restores a session paused.
 
 ## Repository layout
