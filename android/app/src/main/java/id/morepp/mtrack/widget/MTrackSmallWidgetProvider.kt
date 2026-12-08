@@ -34,7 +34,12 @@ class MTrackSmallWidgetProvider : AppWidgetProvider() {
                 else -> context.getString(R.string.widget_idle)
             }
             views.setTextViewText(R.id.small_widget_status, status)
-            views.setTextViewText(R.id.small_widget_distance, "%.2f km".format(Locale.US, state.distanceM / 1_000.0))
+            val imperial = context.getSharedPreferences("mtrack_tracking", Context.MODE_PRIVATE).getString("units", "metric") == "imperial"
+            views.setTextViewText(
+                R.id.small_widget_distance,
+                if (imperial) "%.2f mi".format(Locale.US, state.distanceM / 1_609.344)
+                else "%.2f km".format(Locale.US, state.distanceM / 1_000.0)
+            )
             val seconds = state.totalMs.coerceAtLeast(0) / 1_000
             views.setTextViewText(R.id.small_widget_duration, "%02d:%02d:%02d".format(seconds / 3_600, (seconds % 3_600) / 60, seconds % 60))
             val open = PendingIntent.getActivity(
