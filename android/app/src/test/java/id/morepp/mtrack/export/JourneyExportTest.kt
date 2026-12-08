@@ -58,13 +58,14 @@ class JourneyExportTest {
         assertTrue(output.startsWith("record_type,journey_id,journey_name"))
         assertTrue(output.contains("average_speed_moving_mps"))
         assertTrue(output.contains("calories_estimate"))
+        assertTrue(output.contains("elevation_gain_m"))
         assertTrue(output.contains("45.0"))
         assertTrue(output.contains("journey,7,Morning ride,2"))
         assertTrue(output.contains("sample,7,Morning ride,2"))
         assertTrue(output.contains("-7.95,112.62"))
         assertTrue(output.contains("accepted"))
         val rows = output.trim().lines()
-        assertTrue(rows.all { it.split(",").size == 27 })
+        assertTrue(rows.all { it.split(",").size == 28 })
     }
 
     @Test
