@@ -15,24 +15,28 @@ Status is evidence-based. A screen or documented requirement is not considered i
 - [x] Android location foreground service using the platform GPS provider.
 - [x] Ongoing notification with pause/resume and stop actions.
 - [x] Local SQLite tables for journeys, location samples, and mode segments.
-- [x] Local route-shape preview from recorded GPS points.
+- [x] Live OpenStreetMap raster basemap with GPS route polyline and start/latest markers.
+- [x] Visible OpenStreetMap attribution and app-identifying User-Agent for tile requests.
+- [x] Local route-shape preview retained as a lightweight fallback component.
 - [x] Optional minute-based TTS announcement and transient audio-focus ducking request.
 - [x] Rust formatting, tests, Clippy, and Android build CI definitions (execution still pending on the current head).
 - [x] Android foreground-service permission/startup constraints documented.
 
 ## In progress / not release-ready
 
-- [ ] Run and fix all CI checks for this branch.
+- [ ] Run and fix all CI checks for the latest branch head (a previous run exposed AGP/Kotlin DSL migration issues; fixes have been committed but are not yet validated by a new run).
 - [ ] Verify Android compilation and APK artifact from GitHub Actions.
 - [ ] Verify JNI library loading and Rust calls on an actual Android arm64 device.
 - [ ] Verify live GPS, permissions, notification actions, and foreground tracking.
 - [ ] Persist and restore a versioned Rust engine checkpoint after process death/reboot.
 - [ ] Correctly recover interrupted sessions with Recover / Finish / Discard.
 - [ ] Verify monotonic timestamp handling across all location providers and reboot boundaries.
-- [ ] Implement an actual map provider and route overlay, not only a local route-shape preview.
+- [ ] Verify live basemap tile delivery, caching behavior, and route usability on physical devices and poor networks.
 - [ ] Implement full history detail with route map and export/share-image; rename, notes, delete, text share, and two-journey comparison are implemented.
 - [ ] Implement speed/elevation graphs and defensible calorie estimates.
-- [ ] Implement GPX import/export, CSV export, PDF report, and share image.
+- [x] GPX export through Android Storage Access Framework.
+- [x] CSV export with journey summary and ordered GPS samples through Android Storage Access Framework.
+- [ ] Implement GPX import, PDF report, and share image.
 - [ ] Implement small and large Android home-screen widgets.
 - [ ] Implement complete GPS profile controls and adaptive sampling.
 - [ ] Implement TTS field selection, pause announcements, and language/voice availability UX.
