@@ -711,6 +711,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) 
                                 }
                                 Text(
                                     modeName(row.mode, language) + " · " +
+                                        (if (row.isImported) tr("GPX impor", "Imported GPX", language) else tr("Rekaman GPS", "GPS recorded", language)) + " · " +
                                         DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(row.startedAt)),
                                     style = MaterialTheme.typography.bodySmall
                                 )
@@ -892,6 +893,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) 
                             DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)))
                     }
                     Text(modeName(row.mode, language))
+                    Text(if (row.isImported) tr("Sumber: file GPX impor", "Source: imported GPX file", language) else tr("Sumber: rekaman GPS MTrack", "Source: MTrack GPS recording", language))
                     Text(tr("Jarak", "Distance", language) + ": " + distanceText(row.distanceM, units))
                     Text(tr("Durasi total", "Total duration", language) + ": " + formatDuration(row.totalMs))
                     Text(tr("Waktu bergerak", "Moving time", language) + ": " + formatDuration(row.movingMs))
