@@ -5,6 +5,7 @@ class RustJourneyEngine {
     external fun nativePause(epochMs: Long, elapsedRealtimeMs: Long): Boolean
     external fun nativeResume(epochMs: Long, elapsedRealtimeMs: Long): Boolean
     external fun nativeStop(epochMs: Long, elapsedRealtimeMs: Long): Boolean
+    external fun nativeTick(elapsedRealtimeMs: Long): LongArray?
     external fun nativeChangeMode(mode: Int, epochMs: Long, elapsedRealtimeMs: Long): Boolean
     external fun nativeIngest(
         latitude: Double,
