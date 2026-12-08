@@ -922,7 +922,7 @@ private fun StatisticsScreen(db: JourneyDatabase, ui: TrackingUiState, language:
             Text(tr("Grafik elevasi · perjalanan terbaru", "Elevation graph · latest journey", language), fontWeight = FontWeight.SemiBold)
             if (elevationValues.size >= 2) MiniLineGraph(elevationValues) else Text(tr("Data elevasi tidak tersedia.", "Elevation data unavailable.", language), style = MaterialTheme.typography.bodySmall)
             Metric(tr("Total tanjakan", "Elevation gain", language),
-                latest.elevationGainM?.let { "%.0f m".format(Locale.US, it) } ?: "—", Modifier.fillMaxWidth())
+                latest.elevationGainM?.let { elevationText(it, units) } ?: "—", Modifier.fillMaxWidth())
             Metric(
                 tr("Estimasi kalori", "Calories estimate", language),
                 latest.caloriesEstimate?.let { "%.0f kcal".format(Locale.US, it) } ?: tr("Tidak tersedia", "Unavailable", language),
