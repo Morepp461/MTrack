@@ -9,7 +9,7 @@ Status is evidence-based. A screen or documented requirement is not considered i
 - [x] Indonesian/English UI text for the initial shell.
 - [x] Light, Dark, and System theme selection.
 - [x] Journey mode selection for all eight PRD modes.
-- [x] Rust GPS coordinate validation, accuracy checks, duplicate rejection, mode-aware plausibility checks, and Haversine distance.
+- [x] Rust GPS coordinate validation, accuracy checks, duplicate rejection, mode-aware plausibility checks, Haversine distance, and monotonic sample timing.
 - [x] Rust journey state machine with multi-mode segments, manual pause/resume/stop, elapsed-time accounting, and automatic pause/resume primitives.
 - [x] JNI bridge for Rust journey commands and snapshots.
 - [x] Android location foreground service using the platform GPS provider.
@@ -17,7 +17,7 @@ Status is evidence-based. A screen or documented requirement is not considered i
 - [x] Local SQLite tables for journeys, location samples, and mode segments.
 - [x] Local route-shape preview from recorded GPS points.
 - [x] Optional minute-based TTS announcement and transient audio-focus ducking request.
-- [x] Rust formatting, tests, Clippy, and Android build CI definitions.
+- [x] Rust formatting, tests, Clippy, and Android build CI definitions (execution still pending on the current head).
 - [x] Android foreground-service permission/startup constraints documented.
 
 ## In progress / not release-ready
