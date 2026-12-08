@@ -610,7 +610,9 @@ mod tests {
         let mut engine =
             JourneyEngine::start(auto_config, TransportMode::Walking, 10_000, 100).unwrap();
 
-        engine.ingest_location(location(0.0, 0.0, 11_000), 1_000).unwrap();
+        engine
+            .ingest_location(location(0.0, 0.0, 11_000), 1_000)
+            .unwrap();
         let first_duplicate = engine
             .ingest_location(location(0.0, 0.0, 16_000), 6_000)
             .unwrap();
