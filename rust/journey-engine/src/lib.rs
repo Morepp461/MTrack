@@ -172,6 +172,7 @@ impl JourneyEngine {
 
     /// Restore a persisted journey after process death or device restart.
     /// The restored engine starts paused so downtime is never misreported as movement.
+    #[allow(clippy::too_many_arguments)]
     pub fn restore(
         config: JourneyConfig,
         mode: TransportMode,
