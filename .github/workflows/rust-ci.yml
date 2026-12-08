@@ -3,7 +3,7 @@ name: Rust CI
 on:
   workflow_dispatch:
   push:
-    branches: [main, "feat/**", "fix/**"]
+    branches: [main, "feat/**", "fix/**", "chore/**"]
 
 permissions:
   contents: read
