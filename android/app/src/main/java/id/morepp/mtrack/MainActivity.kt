@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -45,9 +46,18 @@ import id.morepp.mtrack.tracking.TrackingService
 import id.morepp.mtrack.tracking.TrackingState
 import id.morepp.mtrack.tracking.TrackingUiState
 import kotlinx.coroutines.delay
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
+import org.osmdroid.config.Configuration
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Polyline
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -221,9 +231,9 @@ private fun HomeScreen(
                     Text(points.size.toString() + " GPS", style = MaterialTheme.typography.labelSmall)
                 }
                 Spacer(Modifier.height(8.dp))
-                RoutePreview(points, Modifier.fillMaxWidth().height(140.dp))
-                Text(tr("Pratinjau jalur lokal. Basemap online masih menunggu integrasi provider peta.",
-                    "Local route preview. Online basemap provider integration is still pending.", language),
+                LiveMap(points, ui.status == 1, Modifier.fillMaxWidth().height(190.dp))
+                Text(tr("Peta memerlukan internet. Perekaman GPS tetap berjalan offline.",
+                    "The map needs internet. GPS recording continues offline.", language),
                     style = MaterialTheme.typography.labelSmall)
             }
         }
@@ -262,6 +272,82 @@ private fun Metric(title: String, value: String, modifier: Modifier = Modifier) 
             Text(title, style = MaterialTheme.typography.labelMedium)
             Spacer(Modifier.height(5.dp))
             Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun LiveMap(points: List<RoutePoint>, followLatest: Boolean, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val mapView = remember {
+        Configuration.getInstance().userAgentValue = "MTrack/0.1.0 (+https://github.com/Morepp461/MTrack)"
+        MapView(context).apply {
+            setTileSource(TileSourceFactory.MAPNIK)
+            setMultiTouchControls(true)
+            controller.setZoom(15.0)
+        }
+    }
+
+    DisposableEffect(mapView, lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            mapView.onPause()
+            mapView.onDetach()
+        }
+    }
+
+    Box(modifier) {
+        AndroidView(
+            factory = { mapView },
+            update = { map ->
+                map.overlays.clear()
+                if (points.isNotEmpty()) {
+                    val geoPoints = points.map { GeoPoint(it.latitude, it.longitude) }
+                    if (geoPoints.size >= 2) {
+                        val route = Polyline().apply {
+                            setPoints(geoPoints)
+                            outlinePaint.color = android.graphics.Color.rgb(229, 57, 53)
+                            outlinePaint.strokeWidth = 7f
+                        }
+                        map.overlays.add(route)
+                    }
+                    val start = Marker(map).apply {
+                        position = geoPoints.first()
+                        title = "Start"
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                    }
+                    val latest = Marker(map).apply {
+                        position = geoPoints.last()
+                        title = "Latest location"
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                    }
+                    map.overlays.add(start)
+                    if (geoPoints.size > 1) map.overlays.add(latest)
+                    if (followLatest) map.controller.setCenter(geoPoints.last())
+                }
+                map.invalidate()
+            }
+        )
+        Surface(
+            modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp),
+            color = Color.White.copy(alpha = 0.92f),
+            shape = RoundedCornerShape(4.dp)
+        ) {
+            Text(
+                "© OpenStreetMap contributors",
+                color = Color.DarkGray,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+            )
         }
     }
 }
