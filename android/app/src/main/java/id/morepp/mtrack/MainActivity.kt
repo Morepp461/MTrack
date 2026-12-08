@@ -610,6 +610,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) 
     var exportTarget by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
     var detailTarget by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
     var pendingGpx by remember { mutableStateOf<id.morepp.mtrack.export.ImportedGpx?>(null) }
+    var importingGpx by remember { mutableStateOf(false) }
 
     val gpxExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gpx+xml")) { uri ->
         val journey = exportTarget
@@ -809,7 +810,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) 
             selected.map { RoutePoint(it.latitude, it.longitude) }
         }
         AlertDialog(
-            onDismissRequest = { pendingGpx = null },
+            onDismissRequest = { if (!importingGpx) pendingGpx = null },
             title = { Text(tr("Pratinjau GPX", "GPX preview", language)) },
             text = {
                 Column(
@@ -831,26 +832,34 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) 
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    scope.launch {
-                        try {
-                            withContext(Dispatchers.IO) {
-                                val points = sourcePoints.map {
-                                    ImportedRoutePoint(it.latitude, it.longitude, it.timestampMs, it.elapsedRealtimeMs, it.altitudeM)
+                TextButton(
+                    enabled = !importingGpx,
+                    onClick = {
+                        importingGpx = true
+                        scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    val points = sourcePoints.map {
+                                        ImportedRoutePoint(it.latitude, it.longitude, it.timestampMs, it.elapsedRealtimeMs, it.altitudeM)
+                                    }
+                                    db.importJourney(imported.name, points)
                                 }
-                                db.importJourney(imported.name, points)
+                                pendingGpx = null
+                                reload()
+                                Toast.makeText(context, tr("GPX berhasil diimpor", "GPX imported", language), Toast.LENGTH_SHORT).show()
+                            } catch (error: Exception) {
+                                Toast.makeText(context, tr("Impor GPX gagal", "GPX import failed", language) + ": " + error.localizedMessage, Toast.LENGTH_LONG).show()
+                            } finally {
+                                importingGpx = false
                             }
-                            pendingGpx = null
-                            reload()
-                            Toast.makeText(context, tr("GPX berhasil diimpor", "GPX imported", language), Toast.LENGTH_SHORT).show()
-                        } catch (error: Exception) {
-                            Toast.makeText(context, tr("Impor GPX gagal", "GPX import failed", language) + ": " + error.localizedMessage, Toast.LENGTH_LONG).show()
                         }
                     }
-                }) { Text(tr("Impor perjalanan", "Import journey", language)) }
+                ) {
+                    Text(if (importingGpx) tr("Mengimpor...", "Importing...", language) else tr("Impor perjalanan", "Import journey", language))
+                }
             },
             dismissButton = {
-                TextButton(onClick = { pendingGpx = null }) { Text(tr("Batal", "Cancel", language)) }
+                TextButton(enabled = !importingGpx, onClick = { pendingGpx = null }) { Text(tr("Batal", "Cancel", language)) }
             }
         )
     }
