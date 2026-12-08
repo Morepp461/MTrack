@@ -39,6 +39,7 @@ pub struct LocationSample {
     pub latitude_deg: f64,
     pub longitude_deg: f64,
     pub timestamp_epoch_ms: i64,
+    pub elapsed_realtime_ms: u64,
     pub horizontal_accuracy_m: Option<f64>,
     pub reported_speed_mps: Option<f64>,
 }
@@ -122,13 +123,13 @@ impl GpsFilter {
         };
 
         if !is_valid_coordinate(previous.latitude_deg, previous.longitude_deg)
-            || current.timestamp_epoch_ms <= previous.timestamp_epoch_ms
+            || current.elapsed_realtime_ms <= previous.elapsed_realtime_ms
         {
             return SampleDecision::Rejected(RejectionReason::InvalidTimestamp);
         }
 
-        let delta_ms = current.timestamp_epoch_ms - previous.timestamp_epoch_ms;
-        if delta_ms < self.config.minimum_time_delta_ms {
+        let delta_ms = current.elapsed_realtime_ms - previous.elapsed_realtime_ms;
+        if delta_ms < self.config.minimum_time_delta_ms as u64 {
             return SampleDecision::Rejected(RejectionReason::InvalidTimestamp);
         }
 
@@ -198,6 +199,7 @@ mod tests {
             latitude_deg: lat,
             longitude_deg: lon,
             timestamp_epoch_ms: timestamp_ms,
+            elapsed_realtime_ms: timestamp_ms as u64,
             horizontal_accuracy_m: Some(5.0),
             reported_speed_mps: None,
         }
