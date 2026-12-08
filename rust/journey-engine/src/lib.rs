@@ -3,11 +3,20 @@
 //! All elapsed-time inputs are monotonic milliseconds. Epoch milliseconds are
 //! retained only as user-visible event timestamps.
 
-use mtrack_gps_engine::{GpsFilter, LocationSample, SampleDecision, TransportMode as GpsTransportMode};
+use mtrack_gps_engine::{
+    GpsFilter, LocationSample, SampleDecision, TransportMode as GpsTransportMode,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TransportMode {
-    Walking, Running, Bicycle, Motorcycle, Car, Bus, Train, Other,
+    Walking,
+    Running,
+    Bicycle,
+    Motorcycle,
+    Car,
+    Bus,
+    Train,
+    Other,
 }
 
 impl From<TransportMode> for GpsTransportMode {
@@ -34,7 +43,10 @@ pub enum JourneyStatus {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PauseReason { Manual, Auto }
+pub enum PauseReason {
+    Manual,
+    Auto,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum JourneyError {
@@ -123,7 +135,8 @@ impl JourneyEngine {
         start_epoch_ms: i64,
         elapsed_realtime_ms: u64,
     ) -> Result<Self, JourneyError> {
-        if start_epoch_ms < 0 || config.auto_pause_threshold_ms == 0
+        if start_epoch_ms < 0
+            || config.auto_pause_threshold_ms == 0
             || config.auto_resume_confirmation_samples == 0
             || !config.movement_threshold_mps.is_finite()
             || config.movement_threshold_mps < 0.0
@@ -179,9 +192,12 @@ impl JourneyEngine {
         Ok(())
     }
 
-    pub fn pause(&mut self, reason: PauseReason, epoch_ms: i64, elapsed_realtime_ms: u64)
-        -> Result<JourneySnapshot, JourneyError>
-    {
+    pub fn pause(
+        &mut self,
+        reason: PauseReason,
+        epoch_ms: i64,
+        elapsed_realtime_ms: u64,
+    ) -> Result<JourneySnapshot, JourneyError> {
         if self.status != JourneyStatus::Tracking || epoch_ms < 0 {
             return Err(JourneyError::InvalidState);
         }
@@ -196,11 +212,15 @@ impl JourneyEngine {
         Ok(self.snapshot())
     }
 
-    pub fn resume(&mut self, epoch_ms: i64, elapsed_realtime_ms: u64)
-        -> Result<JourneySnapshot, JourneyError>
-    {
-        if !matches!(self.status, JourneyStatus::PausedManual | JourneyStatus::PausedAuto)
-            || epoch_ms < 0
+    pub fn resume(
+        &mut self,
+        epoch_ms: i64,
+        elapsed_realtime_ms: u64,
+    ) -> Result<JourneySnapshot, JourneyError> {
+        if !matches!(
+            self.status,
+            JourneyStatus::PausedManual | JourneyStatus::PausedAuto
+        ) || epoch_ms < 0
         {
             return Err(JourneyError::InvalidState);
         }
@@ -211,9 +231,12 @@ impl JourneyEngine {
         Ok(self.snapshot())
     }
 
-    pub fn change_transport_mode(&mut self, mode: TransportMode, epoch_ms: i64, elapsed_realtime_ms: u64)
-        -> Result<JourneySnapshot, JourneyError>
-    {
+    pub fn change_transport_mode(
+        &mut self,
+        mode: TransportMode,
+        epoch_ms: i64,
+        elapsed_realtime_ms: u64,
+    ) -> Result<JourneySnapshot, JourneyError> {
         if self.status == JourneyStatus::Stopped || epoch_ms < 0 {
             return Err(JourneyError::InvalidState);
         }
@@ -222,7 +245,11 @@ impl JourneyEngine {
             active.ended_at_epoch_ms = Some(epoch_ms);
         }
         self.mode = mode;
-        self.segments.push(JourneySegment { mode, started_at_epoch_ms: epoch_ms, ended_at_epoch_ms: None });
+        self.segments.push(JourneySegment {
+            mode,
+            started_at_epoch_ms: epoch_ms,
+            ended_at_epoch_ms: None,
+        });
         self.last_sample = None;
         self.current_speed_mps = None;
         self.stationary_since_elapsed_ms = None;
@@ -230,17 +257,24 @@ impl JourneyEngine {
         Ok(self.snapshot())
     }
 
-    pub fn ingest_location(&mut self, sample: LocationSample, elapsed_realtime_ms: u64)
-        -> Result<LocationUpdate, JourneyError>
-    {
+    pub fn ingest_location(
+        &mut self,
+        sample: LocationSample,
+        elapsed_realtime_ms: u64,
+    ) -> Result<LocationUpdate, JourneyError> {
         if self.status == JourneyStatus::Stopped {
             return Err(JourneyError::InvalidState);
         }
         self.advance_clock(elapsed_realtime_ms)?;
 
-        let decision = self.filter.evaluate(self.last_sample, sample, self.mode.into());
+        let decision = self
+            .filter
+            .evaluate(self.last_sample, sample, self.mode.into());
         match decision {
-            SampleDecision::Accepted { segment_distance_m, derived_speed_mps } => {
+            SampleDecision::Accepted {
+                segment_distance_m,
+                derived_speed_mps,
+            } => {
                 self.accepted_samples = self.accepted_samples.saturating_add(1);
                 self.last_sample = Some(sample);
                 if let Some(speed) = derived_speed_mps {
@@ -258,7 +292,8 @@ impl JourneyEngine {
                         }
                     } else {
                         self.moving_confirmation_count = 0;
-                        self.stationary_since_elapsed_ms.get_or_insert(elapsed_realtime_ms);
+                        self.stationary_since_elapsed_ms
+                            .get_or_insert(elapsed_realtime_ms);
                     }
                 } else {
                     self.current_speed_mps = None;
@@ -270,7 +305,8 @@ impl JourneyEngine {
             }
         }
 
-        if self.status == JourneyStatus::Tracking && self.config.auto_pause_enabled
+        if self.status == JourneyStatus::Tracking
+            && self.config.auto_pause_enabled
             && self.stationary_since_elapsed_ms.is_some_and(|since| {
                 elapsed_realtime_ms.saturating_sub(since) >= self.config.auto_pause_threshold_ms
             })
@@ -279,7 +315,10 @@ impl JourneyEngine {
             self.current_speed_mps = None;
         }
 
-        Ok(LocationUpdate { decision, snapshot: self.snapshot() })
+        Ok(LocationUpdate {
+            decision,
+            snapshot: self.snapshot(),
+        })
     }
 
     pub fn tick(&mut self, elapsed_realtime_ms: u64) -> Result<JourneySnapshot, JourneyError> {
@@ -290,9 +329,11 @@ impl JourneyEngine {
         Ok(self.snapshot())
     }
 
-    pub fn stop(&mut self, epoch_ms: i64, elapsed_realtime_ms: u64)
-        -> Result<JourneySnapshot, JourneyError>
-    {
+    pub fn stop(
+        &mut self,
+        epoch_ms: i64,
+        elapsed_realtime_ms: u64,
+    ) -> Result<JourneySnapshot, JourneyError> {
         if self.status == JourneyStatus::Stopped || epoch_ms < 0 {
             return Err(JourneyError::InvalidState);
         }
@@ -327,7 +368,9 @@ impl JourneyEngine {
     }
 
     #[must_use]
-    pub fn segments(&self) -> &[JourneySegment] { &self.segments }
+    pub fn segments(&self) -> &[JourneySegment] {
+        &self.segments
+    }
 }
 
 #[cfg(test)]
@@ -356,25 +399,35 @@ mod tests {
 
     #[test]
     fn accounts_paused_time_separately_from_total() {
-        let mut engine = JourneyEngine::start(config(), TransportMode::Walking, 10_000, 100).unwrap();
+        let mut engine =
+            JourneyEngine::start(config(), TransportMode::Walking, 10_000, 100).unwrap();
         engine.pause(PauseReason::Manual, 15_000, 5_100).unwrap();
         engine.resume(25_000, 15_100).unwrap();
         let summary = engine.stop(35_000, 25_100).unwrap();
         assert_eq!(summary.total_duration_ms, 25_000);
         assert_eq!(summary.paused_duration_ms, 10_000);
-        assert_eq!(summary.moving_duration_ms + summary.stopped_duration_ms + summary.paused_duration_ms, 25_000);
+        assert_eq!(
+            summary.moving_duration_ms + summary.stopped_duration_ms + summary.paused_duration_ms,
+            25_000
+        );
     }
 
     #[test]
     fn rejects_invalid_monotonic_clock() {
         let mut engine = JourneyEngine::start(config(), TransportMode::Car, 10_000, 100).unwrap();
-        assert_eq!(engine.pause(PauseReason::Manual, 11_000, 99), Err(JourneyError::InvalidTimestamp));
+        assert_eq!(
+            engine.pause(PauseReason::Manual, 11_000, 99),
+            Err(JourneyError::InvalidTimestamp)
+        );
     }
 
     #[test]
     fn records_multi_mode_segments() {
-        let mut engine = JourneyEngine::start(config(), TransportMode::Walking, 10_000, 100).unwrap();
-        engine.change_transport_mode(TransportMode::Bus, 20_000, 10_100).unwrap();
+        let mut engine =
+            JourneyEngine::start(config(), TransportMode::Walking, 10_000, 100).unwrap();
+        engine
+            .change_transport_mode(TransportMode::Bus, 20_000, 10_100)
+            .unwrap();
         assert_eq!(engine.segments().len(), 2);
         assert_eq!(engine.segments()[0].ended_at_epoch_ms, Some(20_000));
         assert_eq!(engine.segments()[1].mode, TransportMode::Bus);
@@ -382,8 +435,11 @@ mod tests {
 
     #[test]
     fn rejected_sample_does_not_increase_distance() {
-        let mut engine = JourneyEngine::start(config(), TransportMode::Walking, 10_000, 100).unwrap();
-        engine.ingest_location(location(0.0, 0.0, 10_100), 200).unwrap();
+        let mut engine =
+            JourneyEngine::start(config(), TransportMode::Walking, 10_000, 100).unwrap();
+        engine
+            .ingest_location(location(0.0, 0.0, 10_100), 200)
+            .unwrap();
         let update = engine.ingest_location(location(0.0, 0.000_001, 11_100), 1_200).unwrap();
         assert_eq!(update.snapshot.total_distance_m, 0.0);
         assert_eq!(update.snapshot.rejected_samples, 1);
