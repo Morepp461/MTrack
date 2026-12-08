@@ -344,7 +344,21 @@ impl JourneyEngine {
         if self.status == JourneyStatus::Stopped {
             return Err(JourneyError::InvalidState);
         }
+        let previous_clock_elapsed_ms = self.last_elapsed_realtime_ms;
         self.advance_clock(elapsed_realtime_ms)?;
+
+        // A queued location callback can arrive after the user manually pauses.
+        // Keep accounting paused time, but never let that callback alter the route.
+        if self.status == JourneyStatus::PausedManual {
+            self.rejected_samples = self.rejected_samples.saturating_add(1);
+            self.current_speed_mps = None;
+            return Ok(LocationUpdate {
+                decision: SampleDecision::Rejected(
+                    mtrack_gps_engine::RejectionReason::JourneyPaused,
+                ),
+                snapshot: self.snapshot(),
+            });
+        }
 
         let decision = self
             .filter
@@ -377,6 +391,24 @@ impl JourneyEngine {
                         self.stationary_since_elapsed_ms
                             .get_or_insert(elapsed_realtime_ms);
                     }
+                } else {
+                    self.current_speed_mps = None;
+                }
+            }
+            SampleDecision::Rejected(mtrack_gps_engine::RejectionReason::DuplicatePoint) => {
+                self.rejected_samples = self.rejected_samples.saturating_add(1);
+                self.moving_confirmation_count = 0;
+                self.last_sample = Some(sample);
+                if self.status == JourneyStatus::Tracking {
+                    if self.stationary_since_elapsed_ms.is_none() {
+                        // This duplicate observation is evidence of a stop. Reclassify
+                        // only the interval since the previous engine clock update.
+                        let delta = elapsed_realtime_ms.saturating_sub(previous_clock_elapsed_ms);
+                        self.moving_duration_ms = self.moving_duration_ms.saturating_sub(delta);
+                        self.stopped_duration_ms = self.stopped_duration_ms.saturating_add(delta);
+                        self.stationary_since_elapsed_ms = Some(elapsed_realtime_ms);
+                    }
+                    self.current_speed_mps = Some(0.0);
                 } else {
                     self.current_speed_mps = None;
                 }
@@ -567,6 +599,51 @@ mod tests {
             .ingest_location(location(0.000_087, 0.0, 17_000), 7_000)
             .unwrap();
         assert_eq!(resumed.snapshot.status, JourneyStatus::Tracking);
+    }
+
+    #[test]
+    fn repeated_duplicate_location_samples_trigger_auto_pause() {
+        let mut auto_config = config();
+        auto_config.auto_pause_enabled = true;
+        auto_config.auto_pause_threshold_ms = 5_000;
+        auto_config.movement_threshold_mps = 1.0;
+        let mut engine =
+            JourneyEngine::start(auto_config, TransportMode::Walking, 10_000, 100).unwrap();
+
+        engine.ingest_location(location(0.0, 0.0, 11_000), 1_000).unwrap();
+        let first_duplicate = engine
+            .ingest_location(location(0.0, 0.0, 16_000), 6_000)
+            .unwrap();
+        assert_eq!(first_duplicate.snapshot.status, JourneyStatus::Tracking);
+        assert_eq!(first_duplicate.snapshot.current_speed_mps, Some(0.0));
+
+        let second_duplicate = engine
+            .ingest_location(location(0.0, 0.0, 22_000), 12_000)
+            .unwrap();
+        assert_eq!(second_duplicate.snapshot.status, JourneyStatus::PausedAuto);
+        assert!(second_duplicate.snapshot.stopped_duration_ms >= 6_000);
+    }
+
+    #[test]
+    fn queued_location_after_manual_pause_cannot_change_distance_or_speed() {
+        let mut engine =
+            JourneyEngine::start(config(), TransportMode::Walking, 10_000, 100).unwrap();
+        engine
+            .ingest_location(location(0.0, 0.0, 10_100), 200)
+            .unwrap();
+        engine.pause(PauseReason::Manual, 11_000, 1_100).unwrap();
+
+        let update = engine
+            .ingest_location(location(0.0, 0.001, 12_000), 2_100)
+            .unwrap();
+
+        assert_eq!(
+            update.decision,
+            SampleDecision::Rejected(mtrack_gps_engine::RejectionReason::JourneyPaused)
+        );
+        assert_eq!(update.snapshot.total_distance_m, 0.0);
+        assert_eq!(update.snapshot.current_speed_mps, None);
+        assert_eq!(update.snapshot.status, JourneyStatus::PausedManual);
     }
 
     #[test]
