@@ -1,0 +1,45 @@
+# MTrack Implementation Status
+
+Status is evidence-based. A screen or documented requirement is not considered implemented unless its behavior is connected to working code and tested.
+
+## Implemented in the current branch
+
+- [x] Android Gradle project and application manifest.
+- [x] Compose shell with Home, History, Statistics, and Settings navigation.
+- [x] Indonesian/English UI text for the initial shell.
+- [x] Light, Dark, and System theme selection.
+- [x] Journey mode selection for all eight PRD modes.
+- [x] Rust GPS coordinate validation, accuracy checks, duplicate rejection, mode-aware plausibility checks, and Haversine distance.
+- [x] Rust journey state machine with multi-mode segments, manual pause/resume/stop, elapsed-time accounting, and automatic pause/resume primitives.
+- [x] JNI bridge for Rust journey commands and snapshots.
+- [x] Android location foreground service using the platform GPS provider.
+- [x] Ongoing notification with pause/resume and stop actions.
+- [x] Local SQLite tables for journeys, location samples, and mode segments.
+- [x] Local route-shape preview from recorded GPS points.
+- [x] Optional minute-based TTS announcement and transient audio-focus ducking request.
+- [x] Rust formatting, tests, Clippy, and Android build CI definitions.
+
+## In progress / not release-ready
+
+- [ ] Run and fix all CI checks for this branch.
+- [ ] Verify Android compilation and APK artifact from GitHub Actions.
+- [ ] Verify JNI library loading and Rust calls on an actual Android arm64 device.
+- [ ] Verify live GPS, permissions, notification actions, and foreground tracking.
+- [ ] Persist and restore a versioned Rust engine checkpoint after process death/reboot.
+- [ ] Correctly recover interrupted sessions with Recover / Finish / Discard.
+- [ ] Verify monotonic timestamp handling across all location providers and reboot boundaries.
+- [ ] Implement an actual map provider and route overlay, not only a local route-shape preview.
+- [ ] Implement full history detail, rename, notes, delete, comparison, and share.
+- [ ] Implement speed/elevation graphs and defensible calorie estimates.
+- [ ] Implement GPX import/export, CSV export, PDF report, and share image.
+- [ ] Implement small and large Android home-screen widgets.
+- [ ] Implement complete GPS profile controls and adaptive sampling.
+- [ ] Implement TTS field selection, pause announcements, and language/voice availability UX.
+- [ ] Implement Mountain Mode and supported smartwatch integrations as approved extensions.
+- [ ] Add database migration tests, instrumentation tests, and end-to-end tests.
+- [ ] Test battery usage, screen-off tracking, process termination, Android restrictions, and Infinix/XOS behavior on physical devices.
+- [ ] Complete privacy review, release signing, APK install/upgrade test, and final release notes.
+
+## Release gate
+
+MTrack must not be called complete until every original PRD acceptance criterion and Definition of Done item is verified. CI success alone does not prove physical-device GPS/background reliability.
