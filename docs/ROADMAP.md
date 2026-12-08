@@ -1,61 +1,72 @@
 # MTrack Implementation Roadmap
 
+A checkbox is complete only when backed by code and evidence. A successful compile does not prove physical-device behavior.
+
 ## Phase 0 — Repository and specification
-- [x] Initialize repository.
-- [x] Establish Rust rebuild branch.
+- [x] Initialize repository and preserve the legacy repository.
 - [x] Rebrand product documentation to MTrack.
 - [x] Define PRD, architecture, UI/UX, database, FFI, testing, and roadmap.
 - [ ] Audit legacy app screenshots and screen behavior against UI/UX spec.
-- [ ] Confirm Android minimum/target SDK and dependency versions from current Android requirements.
+- [x] Research and pin Android Gradle/SDK toolchain baseline.
 
 ## Phase 1 — Build foundation
-- [ ] Rust workspace and crate boundaries.
-- [ ] Android Gradle project and module structure.
-- [ ] UniFFI toolchain and generated Kotlin bindings.
-- [ ] Reproducible Android Rust cross-compilation.
-- [ ] CI: formatting, clippy, Rust tests, Kotlin tests, lint, debug APK.
-- [ ] Basic app launch and Rust FFI smoke test.
+- [x] Rust workspace and initial crate boundaries.
+- [x] Android Gradle project and application module.
+- [x] JNI bridge and reproducible Android Rust cross-compilation script.
+- [x] CI: Rust formatting, Clippy, Rust tests, Android debug APK build.
+- [ ] Confirm all branch CI jobs green.
+- [ ] Verify JNI smoke test on physical Android arm64 device.
 
 ## Phase 2 — Rust domain engines
-- [ ] Shared domain types and error model.
-- [ ] GPS validation and filtering.
-- [ ] Distance and speed calculations.
-- [ ] Journey state machine and multi-mode segments.
-- [ ] Monotonic stopwatch accounting.
-- [ ] Movement detection and auto pause/resume.
-- [ ] Statistics and checkpoint serialization.
+- [x] GPS coordinate validation and initial filtering.
+- [x] Haversine distance primitive.
+- [x] Journey state machine and multi-mode segment model.
+- [x] Manual pause/resume/stop state transitions.
+- [x] Monotonic stopwatch accumulators and distinct time buckets.
+- [x] Automatic pause/resume primitives with confirmation samples.
+- [ ] Improve drift filtering and validate thresholds against recorded test traces.
+- [ ] Complete statistics, elevation handling, and calorie estimate.
+- [ ] Versioned checkpoint serialization and compatibility tests.
 - [ ] GPX import/export.
 
 ## Phase 3 — Android tracking platform
-- [ ] Permission education and request flow.
-- [ ] Location foreground service.
-- [ ] Fused location adapter and engine coordinator.
-- [ ] Room schema, transactional persistence, migrations.
-- [ ] Ongoing notification and actions.
-- [ ] Recovery and reboot-permitted flow.
-- [ ] Physical-device background validation.
+- [x] Location foreground service and platform GPS adapter.
+- [x] Location permission request from visible Activity.
+- [x] Ongoing notification and notification actions.
+- [x] SQLite journey/sample/segment persistence foundation.
+- [x] Minute timer updates and optional TTS/audio ducking foundation.
+- [ ] Persist/recover active engine checkpoint and interrupted session.
+- [ ] Reboot recovery using Android-permitted mechanisms.
+- [ ] Validate foreground service behavior on Android versions and OEMs.
+- [ ] Add robust error handling for permission revocation, GPS outage, low storage, and service interruption.
 
 ## Phase 4 — User experience and platform features
-- [ ] Legacy UI audit and Compose design system.
-- [ ] Home dashboard and live map.
-- [ ] History, detail, notes, rename, delete, compare.
-- [ ] Statistics and graphs.
-- [ ] Settings, language, and themes.
-- [ ] TTS, audio ducking, and pause announcements.
+- [x] Compose navigation shell and initial Home dashboard.
+- [x] Mode selector, start/pause/resume/stop controls.
+- [x] Local route-shape preview.
+- [x] Initial History and aggregate Statistics screens.
+- [x] Language and theme preference controls.
+- [ ] Legacy UI audit and full Compose design system matching approved UI/UX.
+- [ ] Live map basemap/provider abstraction and route camera.
+- [ ] Complete history details, rename, notes, delete, compare, and share.
+- [ ] Speed/elevation graphs and calorie estimate.
+- [ ] Full Settings for GPS profiles, TTS fields, pause announcements, and auto pause/resume.
 - [ ] Small and large widgets.
-- [ ] PDF, CSV, GPX, and share-image export.
+- [ ] GPX, CSV, PDF, and share-image export.
+- [ ] GPX import.
 - [ ] Mountain Mode.
 - [ ] Supported smartwatch integrations.
 
 ## Phase 5 — Hardening and release
-- [ ] End-to-end mode and journey scenario tests.
-- [ ] GPS accuracy and drift test matrix.
+- [ ] Unit, instrumentation, migration, and end-to-end tests.
+- [ ] GPS accuracy/drift test matrix across all transport modes.
+- [ ] Background/screen-off/process-death/reboot test matrix.
 - [ ] Battery and long-duration tests.
 - [ ] OEM compatibility tests, including Infinix/XOS.
-- [ ] Privacy and data deletion verification.
-- [ ] Release APK build, install, and smoke test.
+- [ ] Privacy and local data deletion verification.
+- [ ] Release APK build, install, upgrade, and smoke test.
 - [ ] Complete documentation and known-limitations report.
 
-## Definition of milestone completion
+## Definition of done
 
-A checkbox is completed only with evidence (test result, code review, build artifact, or physical-device test). Documentation progress is not evidence that the corresponding feature is implemented.
+MTrack is complete only when every initial-release acceptance criterion in the PRD is implemented and verified, physical-device tests pass, release APK installation succeeds, and no core control is decorative or disconnected.
