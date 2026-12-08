@@ -69,6 +69,7 @@ class TrackingService : Service(), LocationListener {
         when (intent?.action) {
             ACTION_START -> startJourney(intent.getIntExtra(EXTRA_MODE, RustJourneyEngine.MODE_WALKING))
             ACTION_RECOVER -> recoverJourney(intent.getLongExtra(EXTRA_JOURNEY_ID, -1L))
+            ACTION_UPDATE_SETTINGS -> updateTrackingSettings()
             ACTION_PAUSE -> pauseJourney()
             ACTION_RESUME -> resumeJourney()
             ACTION_STOP -> stopJourney()
@@ -93,6 +94,7 @@ class TrackingService : Service(), LocationListener {
             return
         }
 
+        updateTrackingSettings()
         journeyId = database.createJourney(mode)
         tracking = true
         requestLocationUpdates()
@@ -142,6 +144,7 @@ class TrackingService : Service(), LocationListener {
             return
         }
 
+        updateTrackingSettings()
         journeyId = id
         tracking = true
         engine.nativeSnapshot()?.let {
@@ -205,6 +208,18 @@ class TrackingService : Service(), LocationListener {
         stopSelf()
     }
 
+    private fun updateTrackingSettings() {
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        engine.nativeConfigure(
+            prefs.getBoolean("auto_pause_enabled", true),
+            prefs.getBoolean("auto_resume_enabled", true)
+        )
+        if (tracking && TrackingState.read(this).status == 1) {
+            locationManager.removeUpdates(this)
+            requestLocationUpdates()
+        }
+    }
+
     private fun requestLocationUpdates() {
         if (!hasLocationPermission()) return
         val provider = LocationManager.GPS_PROVIDER
@@ -212,9 +227,12 @@ class TrackingService : Service(), LocationListener {
             updateNotification(null, gpsUnavailable = true)
             return
         }
-        val interval = if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("high_accuracy", false)) 1_000L else 3_000L
+        val highAccuracy = getSharedPreferences(PREFS, MODE_PRIVATE)
+            .getString("gps_profile", "balanced") == "high_accuracy"
+        val interval = if (highAccuracy) 1_000L else 5_000L
+        val minimumDistanceM = if (highAccuracy) 0f else 3f
         try {
-            locationManager.requestLocationUpdates(provider, interval, 0f, this, Looper.getMainLooper())
+            locationManager.requestLocationUpdates(provider, interval, minimumDistanceM, this, Looper.getMainLooper())
         } catch (_: SecurityException) {
             updateNotification(null, gpsUnavailable = true)
         }
@@ -421,6 +439,7 @@ class TrackingService : Service(), LocationListener {
     companion object {
         const val ACTION_START = "id.morepp.mtrack.action.START"
         const val ACTION_RECOVER = "id.morepp.mtrack.action.RECOVER"
+        const val ACTION_UPDATE_SETTINGS = "id.morepp.mtrack.action.UPDATE_SETTINGS"
         const val ACTION_PAUSE = "id.morepp.mtrack.action.PAUSE"
         const val ACTION_RESUME = "id.morepp.mtrack.action.RESUME"
         const val ACTION_STOP = "id.morepp.mtrack.action.STOP"
