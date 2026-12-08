@@ -196,6 +196,9 @@ private fun MTrackApp() {
                             prefs.edit().putString("units", value).apply()
                             MTrackWidgetProvider.updateAll(context)
                             MTrackSmallWidgetProvider.updateAll(context)
+                            if (ui.status in 1..3) context.startService(
+                                Intent(context, TrackingService::class.java).setAction(TrackingService.ACTION_UPDATE_SETTINGS)
+                            )
                         },
                         onKeepScreenOn = { value ->
                             keepScreenOn = value
