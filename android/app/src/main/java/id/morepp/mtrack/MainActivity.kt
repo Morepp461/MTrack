@@ -61,7 +61,10 @@ import id.morepp.mtrack.widget.MTrackSmallWidgetProvider
 import id.morepp.mtrack.tracking.TrackingService
 import id.morepp.mtrack.tracking.TrackingState
 import id.morepp.mtrack.tracking.TrackingUiState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -596,6 +599,7 @@ private fun RoutePreview(points: List<RoutePoint>, modifier: Modifier = Modifier
 @Composable
 private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val rows = remember { mutableStateListOf<id.morepp.mtrack.data.JourneyRecord>() }
     val selected = remember { mutableStateListOf<Long>() }
     var editing by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
@@ -646,13 +650,16 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) 
     }
     val gpxImporter = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            runCatching {
-                context.contentResolver.openInputStream(uri)?.use { GpxImporter.parse(it) }
-                    ?: error("Unable to read GPX file")
-            }.onSuccess { imported ->
-                pendingGpx = imported
-            }.onFailure {
-                Toast.makeText(context, tr("Impor GPX gagal", "GPX import failed", language) + ": " + it.localizedMessage, Toast.LENGTH_LONG).show()
+            scope.launch {
+                try {
+                    val imported = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { GpxImporter.parse(it) }
+                            ?: error("Unable to read GPX file")
+                    }
+                    pendingGpx = imported
+                } catch (error: Exception) {
+                    Toast.makeText(context, tr("Impor GPX gagal", "GPX import failed", language) + ": " + error.localizedMessage, Toast.LENGTH_LONG).show()
+                }
             }
         }
     }
@@ -825,17 +832,20 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) 
             },
             confirmButton = {
                 TextButton(onClick = {
-                    runCatching {
-                        val points = sourcePoints.map {
-                            ImportedRoutePoint(it.latitude, it.longitude, it.timestampMs, it.elapsedRealtimeMs, it.altitudeM)
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) {
+                                val points = sourcePoints.map {
+                                    ImportedRoutePoint(it.latitude, it.longitude, it.timestampMs, it.elapsedRealtimeMs, it.altitudeM)
+                                }
+                                db.importJourney(imported.name, points)
+                            }
+                            pendingGpx = null
+                            reload()
+                            Toast.makeText(context, tr("GPX berhasil diimpor", "GPX imported", language), Toast.LENGTH_SHORT).show()
+                        } catch (error: Exception) {
+                            Toast.makeText(context, tr("Impor GPX gagal", "GPX import failed", language) + ": " + error.localizedMessage, Toast.LENGTH_LONG).show()
                         }
-                        db.importJourney(imported.name, points)
-                    }.onSuccess {
-                        pendingGpx = null
-                        reload()
-                        Toast.makeText(context, tr("GPX berhasil diimpor", "GPX imported", language), Toast.LENGTH_SHORT).show()
-                    }.onFailure {
-                        Toast.makeText(context, tr("Impor GPX gagal", "GPX import failed", language) + ": " + it.localizedMessage, Toast.LENGTH_LONG).show()
                     }
                 }) { Text(tr("Impor perjalanan", "Import journey", language)) }
             },
