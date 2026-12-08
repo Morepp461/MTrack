@@ -172,6 +172,7 @@ class TrackingService : Service(), LocationListener {
 
     override fun onLocationChanged(location: Location) {
         if (!tracking) return
+        val previousStatus = TrackingState.read(this).status
         val values = engine.nativeIngest(
             location.latitude,
             location.longitude,
@@ -189,7 +190,9 @@ class TrackingService : Service(), LocationListener {
                 if (location.hasBearing()) location.bearing else null
             )
         }
-        persistSnapshot(values.copyOfRange(1, values.size))
+        val snapshot = values.copyOfRange(1, values.size)
+        persistSnapshot(snapshot)
+        if (snapshot[0].toInt() != previousStatus) updateNotification(snapshot)
     }
 
     override fun onProviderDisabled(provider: String) {
