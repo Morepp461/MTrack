@@ -200,6 +200,36 @@ class JourneyDatabase private constructor(context: Context) :
         return rows
     }
 
+    fun journeyById(journeyId: Long): JourneyRecord? =
+        recentJourneys(1_000).firstOrNull { it.id == journeyId }
+
+    fun activeJourney(): JourneyRecord? =
+        recentJourneys(1_000).firstOrNull { it.endedAt == null && it.status in 1..3 }
+
+    fun latestSample(journeyId: Long): JourneySample? {
+        readableDatabase.rawQuery(
+            """SELECT latitude,longitude,timestamp_ms,elapsed_realtime_ms,accuracy_m,
+                vertical_accuracy_m,altitude_m,speed_mps,bearing_deg,validation_status,rejection_reason
+               FROM location_samples WHERE journey_id=? ORDER BY elapsed_realtime_ms DESC,id DESC LIMIT 1""".trimIndent(),
+            arrayOf(journeyId.toString())
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) return null
+            return JourneySample(
+                latitude = cursor.getDouble(0),
+                longitude = cursor.getDouble(1),
+                timestampMs = cursor.getLong(2),
+                elapsedRealtimeMs = cursor.getLong(3),
+                accuracyM = if (cursor.isNull(4)) null else cursor.getDouble(4),
+                verticalAccuracyM = if (cursor.isNull(5)) null else cursor.getDouble(5),
+                altitudeM = if (cursor.isNull(6)) null else cursor.getDouble(6),
+                speedMps = if (cursor.isNull(7)) null else cursor.getDouble(7),
+                bearingDeg = if (cursor.isNull(8)) null else cursor.getDouble(8),
+                validationStatus = cursor.getString(9),
+                rejectionReason = if (cursor.isNull(10)) null else cursor.getString(10)
+            )
+        }
+    }
+
     fun routePoints(journeyId: Long, limit: Int = 2_000): List<RoutePoint> {
         val points = mutableListOf<RoutePoint>()
         readableDatabase.rawQuery(
