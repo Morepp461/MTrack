@@ -303,6 +303,8 @@ impl JourneyEngine {
         }
         self.advance_clock(elapsed_realtime_ms)?;
         self.status = JourneyStatus::Tracking;
+        // Never connect GPS points across a manual pause or an interrupted session.
+        self.last_sample = None;
         self.stationary_since_elapsed_ms = Some(elapsed_realtime_ms);
         self.moving_confirmation_count = 0;
         Ok(self.snapshot())
@@ -517,6 +519,21 @@ mod tests {
         assert_eq!(snapshot.moving_duration_ms, 20_000);
         assert_eq!(snapshot.stopped_duration_ms, 5_000);
         assert_eq!(snapshot.paused_duration_ms, 5_000);
+    }
+
+    #[test]
+    fn manual_resume_does_not_add_distance_across_the_pause_gap() {
+        let mut engine =
+            JourneyEngine::start(config(), TransportMode::Walking, 10_000, 100).unwrap();
+        engine
+            .ingest_location(location(0.0, 0.0, 10_100), 200)
+            .unwrap();
+        engine.pause(PauseReason::Manual, 11_000, 1_100).unwrap();
+        engine.resume(3_600_000, 3_600_100).unwrap();
+        let resumed = engine
+            .ingest_location(location(1.0, 1.0, 3_601_000), 3_601_000)
+            .unwrap();
+        assert_eq!(resumed.snapshot.total_distance_m, 0.0);
     }
 
     #[test]
