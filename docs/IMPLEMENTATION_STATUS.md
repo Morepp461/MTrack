@@ -18,6 +18,7 @@ Status is evidence-based. A screen or documented requirement is not considered i
 - [x] Local route-shape preview from recorded GPS points.
 - [x] Optional minute-based TTS announcement and transient audio-focus ducking request.
 - [x] Rust formatting, tests, Clippy, and Android build CI definitions.
+- [x] Android foreground-service permission/startup constraints documented.
 
 ## In progress / not release-ready
 
