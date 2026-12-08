@@ -1,0 +1,378 @@
+package id.morepp.mtrack.tracking
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.SystemClock
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import id.morepp.mtrack.MainActivity
+import id.morepp.mtrack.data.JourneyDatabase
+import java.util.Locale
+
+class TrackingService : Service(), LocationListener {
+    private lateinit var locationManager: LocationManager
+    private lateinit var database: JourneyDatabase
+    private val engine = RustJourneyEngine()
+    private val handler = Handler(Looper.getMainLooper())
+    private var journeyId = -1L
+    private var mode = RustJourneyEngine.MODE_WALKING
+    private var tracking = false
+    private var tts: TextToSpeech? = null
+    private var audioManager: AudioManager? = null
+    private var audioFocusRequest: AudioFocusRequest? = null
+
+    private val minuteTick = object : Runnable {
+        override fun run() {
+            if (tracking) {
+                val values = engine.nativeTick(SystemClock.elapsedRealtime())
+                if (values != null) {
+                    persistSnapshot(values)
+                    updateNotification(values)
+                    speakUpdate(values)
+                }
+                handler.postDelayed(this, MINUTE_MS)
+            }
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        database = JourneyDatabase.get(this)
+        audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        createNotificationChannel()
+        initializeTts()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_START -> startJourney(intent.getIntExtra(EXTRA_MODE, RustJourneyEngine.MODE_WALKING))
+            ACTION_PAUSE -> pauseJourney()
+            ACTION_RESUME -> resumeJourney()
+            ACTION_STOP -> stopJourney()
+            ACTION_CHANGE_MODE -> changeMode(intent.getIntExtra(EXTRA_MODE, mode))
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun startJourney(selectedMode: Int) {
+        if (!hasLocationPermission()) {
+            stopSelf()
+            return
+        }
+        if (tracking) return
+
+        mode = selectedMode.coerceIn(0, 7)
+        startAsForeground(buildNotification(null))
+        val result = engine.nativeStart(mode, System.currentTimeMillis(), SystemClock.elapsedRealtime())
+        if (result != 0) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return
+        }
+
+        journeyId = database.createJourney(mode)
+        tracking = true
+        requestLocationUpdates()
+        engine.nativeSnapshot()?.let {
+            persistSnapshot(it)
+            updateNotification(it)
+        }
+        handler.removeCallbacks(minuteTick)
+        handler.postDelayed(minuteTick, MINUTE_MS)
+    }
+
+    private fun pauseJourney() {
+        if (!tracking) return
+        engine.nativePause(System.currentTimeMillis(), SystemClock.elapsedRealtime())
+        val snapshot = engine.nativeSnapshot()
+        if (snapshot?.getOrNull(0) != 3L) locationManager.removeUpdates(this)
+        snapshot?.let {
+            persistSnapshot(it)
+            updateNotification(it)
+        }
+    }
+
+    private fun resumeJourney() {
+        if (!tracking) return
+        engine.nativeResume(System.currentTimeMillis(), SystemClock.elapsedRealtime())
+        requestLocationUpdates()
+        engine.nativeSnapshot()?.let {
+            persistSnapshot(it)
+            updateNotification(it)
+        }
+    }
+
+    private fun changeMode(nextMode: Int) {
+        if (!tracking) return
+        val normalized = nextMode.coerceIn(0, 7)
+        if (normalized == mode) return
+        if (engine.nativeChangeMode(normalized, System.currentTimeMillis(), SystemClock.elapsedRealtime())) {
+            mode = normalized
+            database.changeMode(journeyId, mode)
+            engine.nativeSnapshot()?.let { persistSnapshot(it) }
+        }
+    }
+
+    private fun stopJourney() {
+        if (!tracking) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return
+        }
+        locationManager.removeUpdates(this)
+        engine.nativeStop(System.currentTimeMillis(), SystemClock.elapsedRealtime())
+        val values = engine.nativeSnapshot()
+        if (values != null) database.finishJourney(journeyId, values)
+        tracking = false
+        handler.removeCallbacks(minuteTick)
+        releaseTtsFocus()
+        tts?.stop()
+        engine.nativeReset()
+        TrackingState.clearActive(this)
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    private fun requestLocationUpdates() {
+        if (!hasLocationPermission()) return
+        val provider = LocationManager.GPS_PROVIDER
+        if (!locationManager.isProviderEnabled(provider)) {
+            updateNotification(null, gpsUnavailable = true)
+            return
+        }
+        val interval = if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("high_accuracy", false)) 1_000L else 3_000L
+        try {
+            locationManager.requestLocationUpdates(provider, interval, 0f, this, Looper.getMainLooper())
+        } catch (_: SecurityException) {
+            updateNotification(null, gpsUnavailable = true)
+        }
+    }
+
+    override fun onLocationChanged(location: Location) {
+        if (!tracking) return
+        val values = engine.nativeIngest(
+            location.latitude,
+            location.longitude,
+            location.time,
+            location.elapsedRealtimeNanos / 1_000_000L,
+            if (location.hasAccuracy()) location.accuracy.toDouble() else -1.0
+        ) ?: return
+
+        if (values[0] == 1L) {
+            database.appendLocation(
+                journeyId, location.latitude, location.longitude, location.time,
+                if (location.hasAccuracy()) location.accuracy else null,
+                if (location.hasAltitude()) location.altitude else null,
+                if (location.hasSpeed()) location.speed else null,
+                if (location.hasBearing()) location.bearing else null
+            )
+        }
+        persistSnapshot(values.copyOfRange(1, values.size))
+    }
+
+    override fun onProviderDisabled(provider: String) {
+        updateNotification(null, gpsUnavailable = true)
+    }
+
+    override fun onProviderEnabled(provider: String) {
+        requestLocationUpdates()
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
+
+    private fun persistSnapshot(values: LongArray) {
+        if (journeyId <= 0) return
+        database.updateSnapshot(journeyId, values)
+        TrackingState.write(this, journeyId, mode, values)
+    }
+
+    private fun startAsForeground(notification: Notification) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ServiceCompat.startForeground(
+                this, NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun buildNotification(values: LongArray?, gpsUnavailable: Boolean = false): Notification {
+        val state = values ?: TrackingState.read(this).let {
+            longArrayOf(
+                it.status.toLong(), (it.distanceM * 1_000).toLong(), it.totalMs, it.movingMs,
+                it.stoppedMs, it.pausedMs, it.currentSpeedMps?.let { v -> (v * 1_000).toLong() } ?: -1,
+                it.averageSpeedMps?.let { v -> (v * 1_000).toLong() } ?: -1, -1,
+                it.maxSpeedMps?.let { v -> (v * 1_000).toLong() } ?: -1, 0, 0
+            )
+        }
+        val status = state.getOrNull(0)?.toInt() ?: 1
+        val paused = status == 2 || status == 3
+        val title = when {
+            gpsUnavailable -> "MTrack · GPS unavailable"
+            paused -> "MTrack · Paused"
+            else -> "MTrack · Tracking"
+        }
+        val speed = state.getOrNull(6)?.takeIf { it >= 0 }?.div(1_000.0)?.times(3.6)
+        val body = "\${formatDuration(state.getOrElse(2) { 0 })} · \${"%.2f".format(Locale.US, state.getOrElse(1) { 0 } / 1_000_000.0)} km" +
+            (speed?.let { " · \${"%.1f".format(Locale.US, it)} km/h" } ?: "")
+        val openIntent = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val pauseAction = if (paused) ACTION_RESUME else ACTION_PAUSE
+        val pauseLabel = if (paused) "Resume" else "Pause"
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_menu_mylocation)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText("$body\n\${if (paused) "Journey paused" else "Journey active"}"))
+            .setContentIntent(openIntent)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .addAction(0, pauseLabel, servicePendingIntent(pauseAction, 1))
+            .addAction(0, "Stop", servicePendingIntent(ACTION_STOP, 2))
+            .build()
+    }
+
+    private fun updateNotification(values: LongArray?, gpsUnavailable: Boolean = false) {
+        getSystemService(NotificationManager::class.java)
+            .notify(NOTIFICATION_ID, buildNotification(values, gpsUnavailable))
+    }
+
+    private fun servicePendingIntent(action: String, requestCode: Int): PendingIntent =
+        PendingIntent.getService(
+            this, requestCode, Intent(this, TrackingService::class.java).setAction(action),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                CHANNEL_ID, "Journey tracking", NotificationManager.IMPORTANCE_LOW
+            ).apply { description = "Ongoing MTrack journey status and controls" }
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+    }
+
+    private fun initializeTts() {
+        tts = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) tts?.language = preferredLocale()
+        }.also { speech ->
+            speech.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) = Unit
+                override fun onDone(utteranceId: String?) { handler.post { releaseTtsFocus() } }
+                @Deprecated("Deprecated in Java")
+                override fun onError(utteranceId: String?) { handler.post { releaseTtsFocus() } }
+            })
+        }
+    }
+
+    private fun speakUpdate(values: LongArray) {
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        if (!prefs.getBoolean("tts_enabled", false) || values[0] != 1L) return
+        val duration = formatDuration(values[2])
+        val distance = "%.2f".format(Locale.US, values[1] / 1_000_000.0)
+        val speed = values[6].takeIf { it >= 0 }?.div(1_000.0)?.times(3.6)
+            ?.let { "%.1f".format(Locale.US, it) } ?: "tidak tersedia"
+        val average = values[7].takeIf { it >= 0 }?.div(1_000.0)?.times(3.6)
+            ?.let { "%.1f".format(Locale.US, it) } ?: "tidak tersedia"
+        val text = if (prefs.getString("language", "id") == "en") {
+            "Journey duration $duration. Distance $distance kilometers. Current speed $speed kilometers per hour. Average speed $average kilometers per hour."
+        } else {
+            "Durasi perjalanan $duration. Jarak $distance kilometer. Kecepatan saat ini $speed kilometer per jam. Kecepatan rata-rata $average kilometer per jam."
+        }
+        requestTtsFocus()
+        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "mtrack-minute-update")
+    }
+
+    private fun preferredLocale(): Locale =
+        if (getSharedPreferences(PREFS, MODE_PRIVATE).getString("language", "id") == "en") Locale.US else Locale("id", "ID")
+
+    private fun requestTtsFocus() {
+        val manager = audioManager ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
+                .setOnAudioFocusChangeListener { }
+                .build()
+            audioFocusRequest = request
+            manager.requestAudioFocus(request)
+        } else {
+            @Suppress("DEPRECATION")
+            manager.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+        }
+    }
+
+    private fun releaseTtsFocus() {
+        val manager = audioManager ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            audioFocusRequest?.let { manager.abandonAudioFocusRequest(it) }
+            audioFocusRequest = null
+        } else {
+            @Suppress("DEPRECATION")
+            manager.abandonAudioFocus(null)
+        }
+    }
+
+    private fun hasLocationPermission(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    override fun onDestroy() {
+        handler.removeCallbacks(minuteTick)
+        locationManager.removeUpdates(this)
+        releaseTtsFocus()
+        tts?.stop()
+        tts?.shutdown()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun formatDuration(ms: Long): String {
+        val totalSeconds = ms.coerceAtLeast(0) / 1_000
+        return "%02d:%02d:%02d".format(totalSeconds / 3_600, (totalSeconds % 3_600) / 60, totalSeconds % 60)
+    }
+
+    companion object {
+        const val ACTION_START = "id.morepp.mtrack.action.START"
+        const val ACTION_PAUSE = "id.morepp.mtrack.action.PAUSE"
+        const val ACTION_RESUME = "id.morepp.mtrack.action.RESUME"
+        const val ACTION_STOP = "id.morepp.mtrack.action.STOP"
+        const val ACTION_CHANGE_MODE = "id.morepp.mtrack.action.CHANGE_MODE"
+        const val EXTRA_MODE = "mode"
+        private const val PREFS = "mtrack_tracking"
+        private const val CHANNEL_ID = "mtrack_tracking"
+        private const val NOTIFICATION_ID = 4101
+        private const val MINUTE_MS = 60_000L
+    }
+}
