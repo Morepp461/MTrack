@@ -263,7 +263,10 @@ class TrackingService : Service(), LocationListener {
             if (location.hasAccuracy()) location.accuracy.toDouble() else -1.0
         ) ?: return
 
-        if (values[0] == 1L) {
+        val validCoordinates = location.latitude.isFinite() && location.longitude.isFinite() &&
+            location.latitude in -90.0..90.0 && location.longitude in -180.0..180.0
+        if (validCoordinates) {
+            val accepted = values[0] == 1L
             database.appendLocation(
                 journeyId, location.latitude, location.longitude, location.time,
                 if (location.hasAccuracy()) location.accuracy else null,
@@ -271,7 +274,9 @@ class TrackingService : Service(), LocationListener {
                 if (location.hasSpeed()) location.speed else null,
                 if (location.hasBearing()) location.bearing else null,
                 location.elapsedRealtimeNanos / 1_000_000L,
-                if (Build.VERSION.SDK_INT >= 26 && location.hasVerticalAccuracy()) location.verticalAccuracyMeters else null
+                if (Build.VERSION.SDK_INT >= 26 && location.hasVerticalAccuracy()) location.verticalAccuracyMeters else null,
+                validationStatus = if (accepted) "accepted" else "rejected",
+                rejectionReason = if (accepted) null else "gps_filter_rejected"
             )
         }
         val snapshot = values.copyOfRange(1, values.size)
