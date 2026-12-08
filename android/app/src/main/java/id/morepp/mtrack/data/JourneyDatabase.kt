@@ -18,6 +18,8 @@ data class JourneyRecord(
 
 data class RoutePoint(val latitude: Double, val longitude: Double)
 
+data class JourneySegmentRecord(val mode: Int, val startedAt: Long, val endedAt: Long?)
+
 data class ImportedRoutePoint(val latitude: Double, val longitude: Double, val timestampMs: Long, val elapsedRealtimeMs: Long, val altitudeM: Double?)
 
 data class JourneySample(
@@ -218,6 +220,13 @@ class JourneyDatabase internal constructor(context: Context) :
         }
         db.update("journeys", content, "id = ?", arrayOf(journeyId.toString()))
         db.execSQL("UPDATE journey_segments SET ended_at = ? WHERE journey_id = ? AND ended_at IS NULL", arrayOf(now, journeyId))
+        val finished = journeyById(journeyId)
+        if (finished != null) {
+            estimateCaloriesForJourney(journeyId, finished.mode, finished.totalMs)?.let { estimate ->
+                db.update("journeys", ContentValues().apply { put("calories_estimate", estimate) },
+                    "id = ?", arrayOf(journeyId.toString()))
+            }
+        }
     }
 
     fun recentJourneys(limit: Int = 100): List<JourneyRecord> {
@@ -249,6 +258,47 @@ class JourneyDatabase internal constructor(context: Context) :
 
     fun activeJourney(): JourneyRecord? =
         recentJourneys(1_000).firstOrNull { it.endedAt == null && it.status in 1..3 }
+
+    fun journeySegments(journeyId: Long): List<JourneySegmentRecord> {
+        val result = mutableListOf<JourneySegmentRecord>()
+        readableDatabase.rawQuery(
+            "SELECT mode,started_at,ended_at FROM journey_segments WHERE journey_id=? ORDER BY started_at ASC,id ASC",
+            arrayOf(journeyId.toString())
+        ).use { cursor ->
+            while (cursor.moveToNext()) result += JourneySegmentRecord(
+                mode = cursor.getInt(0),
+                startedAt = cursor.getLong(1),
+                endedAt = if (cursor.isNull(2)) null else cursor.getLong(2)
+            )
+        }
+        return result
+    }
+
+    fun estimateCaloriesForJourney(journeyId: Long, fallbackMode: Int, fallbackDurationMs: Long): Double? {
+        val segments = journeySegments(journeyId)
+        if (segments.isEmpty()) return caloriesForMode(fallbackMode, fallbackDurationMs)
+        var total = 0.0
+        for (segment in segments) {
+            val duration = (segment.endedAt ?: System.currentTimeMillis()) - segment.startedAt
+            val calories = caloriesForMode(segment.mode, duration) ?: return null
+            total += calories
+        }
+        return total.takeIf { it.isFinite() && it > 0.0 }
+    }
+
+    private fun caloriesForMode(mode: Int, durationMs: Long): Double? {
+        val met = when (mode) {
+            0 -> 3.5 // Walking
+            1 -> 8.0 // Running
+            2 -> 6.8 // Bicycle
+            3 -> 2.5 // Motorcycle
+            4, 5, 6 -> 1.3 // Car, bus, train
+            else -> return null
+        }
+        if (durationMs <= 0) return null
+        // Transparent standard reference mass; this is not a personalized or medical measurement.
+        return met * 3.5 * 70.0 / 200.0 * (durationMs / 60_000.0)
+    }
 
     fun latestSample(journeyId: Long): JourneySample? {
         readableDatabase.rawQuery(
