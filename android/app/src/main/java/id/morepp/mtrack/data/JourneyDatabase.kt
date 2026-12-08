@@ -32,7 +32,7 @@ data class JourneySample(
     val rejectionReason: String?
 )
 
-class JourneyDatabase private constructor(context: Context) :
+class JourneyDatabase internal constructor(context: Context) :
     SQLiteOpenHelper(context, "mtrack.db", null, DATABASE_VERSION) {
 
     override fun onCreate(db: SQLiteDatabase) {
