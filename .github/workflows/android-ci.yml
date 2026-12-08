@@ -16,7 +16,11 @@ jobs:
   android:
     name: Android debug build and Rust tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 50
+    env:
+      # GitHub-hosted Linux runners may not expose KVM. Current Android Emulator
+      # releases refuse to start with -accel off unless TCG is explicitly allowed.
+      ANDROID_I_WANT_MY_TCG: "yes"
     steps:
       - uses: actions/checkout@v4
 
@@ -67,7 +71,7 @@ jobs:
           api-level: 36
           target: aosp_atd
           arch: x86_64
-          emulator-boot-timeout: 900
+          emulator-boot-timeout: 1200
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none
           disable-animations: true
           script: gradle --no-daemon connectedDebugAndroidTest --stacktrace
