@@ -212,14 +212,14 @@ class JourneyDatabase internal constructor(context: Context) :
                         start_longitude = COALESCE(start_longitude, ?),
                         end_latitude = ?, end_longitude = ?
                        WHERE id = ?""".trimIndent(),
-                    arrayOf(latitude, longitude, latitude, longitude, journeyId)
+                    arrayOf<Any>(latitude, longitude, latitude, longitude, journeyId)
                 )
             }
             if (previousAltitude != null && altitudeM != null) {
                 val ascent = (altitudeM - previousAltitude - 3.0).coerceAtLeast(0.0)
                 db.execSQL(
                     "UPDATE journeys SET elevation_gain_m = COALESCE(elevation_gain_m, 0) + ? WHERE id = ?",
-                    arrayOf(ascent, journeyId)
+                    arrayOf<Any>(ascent, journeyId)
                 )
             }
             db.setTransactionSuccessful()
