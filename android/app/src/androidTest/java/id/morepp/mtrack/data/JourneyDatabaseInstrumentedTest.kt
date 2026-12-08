@@ -152,6 +152,27 @@ class JourneyDatabaseInstrumentedTest {
     }
 
     @Test
+    fun deleteAllJourneysRemovesEveryJourneySampleAndSegmentAtomically() {
+        val recordedId = database.createJourney(mode = 0)
+        database.appendLocation(recordedId, -7.95, 112.62, 1_800_000_000_000, 5f, null, null, null)
+        val importedId = database.importJourney(
+            "Imported",
+            listOf(
+                ImportedRoutePoint(-7.95, 112.62, 1_800_000_000_000, 0, null),
+                ImportedRoutePoint(-7.951, 112.621, 1_800_000_001_000, 1_000, null)
+            )
+        )
+
+        database.deleteAllJourneys()
+
+        assertEquals(0, database.recentJourneys().size)
+        assertEquals(0, database.routePoints(recordedId).size)
+        assertEquals(0, database.exportSamples(importedId).size)
+        assertEquals(0, database.journeySegments(recordedId).size)
+        assertEquals(0, database.journeySegments(importedId).size)
+    }
+
+    @Test
     fun routePreviewDownsamplingPreservesFirstAndLastCoordinates() {
         val points = (0..9).map { index ->
             ImportedRoutePoint(
