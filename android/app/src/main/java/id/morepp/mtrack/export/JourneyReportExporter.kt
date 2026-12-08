@@ -17,19 +17,19 @@ import kotlin.math.max
 import kotlin.math.min
 
 object JourneyReportExporter {
-    fun writePdf(output: OutputStream, journey: JourneyRecord, samples: List<JourneySample>) {
+    fun writePdf(output: OutputStream, journey: JourneyRecord, samples: List<JourneySample>, units: String = "metric") {
         val document = PdfDocument()
         val info = PdfDocument.PageInfo.Builder(595, 842, 1).create()
         val page = document.startPage(info)
-        drawReport(page.canvas, 595f, 842f, journey, samples, compact = false)
+        drawReport(page.canvas, 595f, 842f, journey, samples, units, compact = false)
         document.finishPage(page)
         document.writeTo(output)
         document.close()
     }
 
-    fun createShareImage(journey: JourneyRecord, samples: List<JourneySample>): Bitmap {
+    fun createShareImage(journey: JourneyRecord, samples: List<JourneySample>, units: String = "metric"): Bitmap {
         val bitmap = Bitmap.createBitmap(1080, 1350, Bitmap.Config.ARGB_8888)
-        drawReport(Canvas(bitmap), 1080f, 1350f, journey, samples, compact = true)
+        drawReport(Canvas(bitmap), 1080f, 1350f, journey, samples, units, compact = true)
         return bitmap
     }
 
@@ -39,6 +39,7 @@ object JourneyReportExporter {
         height: Float,
         journey: JourneyRecord,
         samples: List<JourneySample>,
+        units: String,
         compact: Boolean
     ) {
         canvas.drawColor(0xFF101010.toInt())
@@ -71,7 +72,7 @@ object JourneyReportExporter {
         }
         y += 18f * scale
 
-        val distanceKm = "%.2f km".format(Locale.US, journey.distanceM / 1_000.0)
+        val distanceKm = if (units == "imperial") "%.2f mi".format(Locale.US, journey.distanceM / 1_609.344) else "%.2f km".format(Locale.US, journey.distanceM / 1_000.0)
         val duration = formatDuration(journey.totalMs)
         canvas.drawText(distanceKm, left, y, metric)
         canvas.drawText(duration, left + 240f * scale, y, metric)
@@ -84,10 +85,10 @@ object JourneyReportExporter {
             "Moving time" to formatDuration(journey.movingMs),
             "Stopped time" to formatDuration(journey.stoppedMs),
             "Paused time" to formatDuration(journey.pausedMs),
-            "Average speed (moving)" to (journey.averageSpeedMovingMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "Unavailable"),
-            "Average speed (total)" to (journey.averageSpeedTotalMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "Unavailable"),
-            "Maximum speed" to (journey.maxSpeedMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "Unavailable"),
-            "Elevation gain" to (journey.elevationGainM?.let { "%.0f m".format(Locale.US, it) } ?: "Unavailable"),
+            "Average speed (moving)" to (journey.averageSpeedMovingMps?.let { formatSpeed(it, units) } ?: "Unavailable"),
+            "Average speed (total)" to (journey.averageSpeedTotalMps?.let { formatSpeed(it, units) } ?: "Unavailable"),
+            "Maximum speed" to (journey.maxSpeedMps?.let { formatSpeed(it, units) } ?: "Unavailable"),
+            "Elevation gain" to (journey.elevationGainM?.let { if (units == "imperial") "%.0f ft".format(Locale.US, it * 3.28084) else "%.0f m".format(Locale.US, it) } ?: "Unavailable"),
             "Calories estimate (generic reference)" to (journey.caloriesEstimate?.let { "%.0f kcal".format(Locale.US, it) } ?: "Unavailable")
         )
         metrics.forEach { (label, value) ->
@@ -143,6 +144,10 @@ object JourneyReportExporter {
         pointXY(start).let { canvas.drawCircle(it.first, it.second, 5f * scale, marker) }
         pointXY(end).let { canvas.drawCircle(it.first, it.second, 5f * scale, marker) }
     }
+
+    private fun formatSpeed(metersPerSecond: Double, units: String): String =
+        if (units == "imperial") "%.1f mph".format(Locale.US, metersPerSecond * 2.236936)
+        else "%.1f km/h".format(Locale.US, metersPerSecond * 3.6)
 
     private fun formatDuration(milliseconds: Long): String {
         val totalSeconds = milliseconds.coerceAtLeast(0) / 1_000
