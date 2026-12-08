@@ -8,7 +8,8 @@ object JourneyExport {
     fun toGpx(journey: JourneyRecord, samples: List<JourneySample>): String = buildString {
         appendLine("""<?xml version="1.0" encoding="UTF-8"?>""")
         appendLine("""<gpx version="1.1" creator="MTrack" xmlns="http://www.topografix.com/GPX/1/1">""")
-        appendLine("  <metadata><name>${xml(journey.name)}</name><time>${Instant.ofEpochMilli(journey.startedAt)}</time></metadata>")
+        val sourceDescription = if (journey.isImported) "Imported GPX" else "Recorded by MTrack GPS"
+        appendLine("  <metadata><name>${xml(journey.name)}</name><time>${Instant.ofEpochMilli(journey.startedAt)}</time><desc>${xml(sourceDescription)}</desc></metadata>")
         appendLine("  <trk><name>${xml(journey.name)}</name><trkseg>")
         samples.filter { it.validationStatus == "accepted" || it.validationStatus == "imported" }.forEach { sample ->
             append("    <trkpt lat=\"").append(sample.latitude).append("\" lon=\"").append(sample.longitude).append("\">")
