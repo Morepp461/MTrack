@@ -25,7 +25,7 @@ MTrack is an offline-first Android GPS journey tracker, rebuilt from the origina
 - Android SDK Platform 36
 - Android NDK 28.2.13676358
 - Gradle 9.6.0
-- Rust stable
+- Rust stable (minimum 1.82)
 - Android Rust target `aarch64-linux-android`
 - `cargo-ndk`
 
