@@ -5,10 +5,10 @@ members = ["rust/gps-engine", "rust/journey-engine", "rust/mtrack-ffi"]
 [workspace.package]
 edition = "2021"
 license = "MIT"
-rust-version = "1.78"
+rust-version = "1.82"
 
 [workspace.lints.rust]
-unsafe_code = "forbid"
+unsafe_code = "deny"
 
 [workspace.lints.clippy]
 all = "warn"
