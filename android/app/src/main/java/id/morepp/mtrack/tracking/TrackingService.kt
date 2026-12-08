@@ -68,6 +68,7 @@ class TrackingService : Service(), LocationListener {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START -> startJourney(intent.getIntExtra(EXTRA_MODE, RustJourneyEngine.MODE_WALKING))
+            ACTION_RECOVER -> recoverJourney(intent.getLongExtra(EXTRA_JOURNEY_ID, -1L))
             ACTION_PAUSE -> pauseJourney()
             ACTION_RESUME -> resumeJourney()
             ACTION_STOP -> stopJourney()
@@ -99,6 +100,55 @@ class TrackingService : Service(), LocationListener {
             persistSnapshot(it)
             updateNotification(it)
         }
+        handler.removeCallbacks(minuteTick)
+        handler.postDelayed(minuteTick, MINUTE_MS)
+    }
+
+    private fun recoverJourney(id: Long) {
+        if (tracking) return
+        if (!hasLocationPermission() || id <= 0) {
+            stopSelf()
+            return
+        }
+        val journey = database.journeyById(id)
+        if (journey == null || journey.endedAt != null || journey.status !in 1..3) {
+            TrackingState.clearActive(this)
+            stopSelf()
+            return
+        }
+
+        startAsForeground(buildNotification(null))
+        mode = journey.mode.coerceIn(0, 7)
+        val sample = if (TrackingState.sameBoot(this)) database.latestSample(id) else null
+        val restored = engine.nativeRestore(
+            mode = mode,
+            startEpochMs = journey.startedAt,
+            elapsedRealtimeMs = SystemClock.elapsedRealtime(),
+            distanceMm = (journey.distanceM * 1_000.0).toLong(),
+            totalMs = journey.totalMs,
+            movingMs = journey.movingMs,
+            stoppedMs = journey.stoppedMs,
+            pausedMs = journey.pausedMs,
+            maxSpeedMmps = journey.maxSpeedMps?.let { (it * 1_000.0).toLong() } ?: -1L,
+            lastLatitude = sample?.latitude ?: 0.0,
+            lastLongitude = sample?.longitude ?: 0.0,
+            lastEpochMs = sample?.timestampMs ?: -1L,
+            lastElapsedRealtimeMs = sample?.elapsedRealtimeMs ?: -1L,
+            accuracyM = sample?.accuracyM ?: -1.0
+        )
+        if (!restored) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return
+        }
+
+        journeyId = id
+        tracking = true
+        engine.nativeSnapshot()?.let {
+            persistSnapshot(it)
+            updateNotification(it)
+        }
+        // Recovery deliberately resumes in a paused state. The user must tap Resume.
         handler.removeCallbacks(minuteTick)
         handler.postDelayed(minuteTick, MINUTE_MS)
     }
@@ -370,11 +420,13 @@ class TrackingService : Service(), LocationListener {
 
     companion object {
         const val ACTION_START = "id.morepp.mtrack.action.START"
+        const val ACTION_RECOVER = "id.morepp.mtrack.action.RECOVER"
         const val ACTION_PAUSE = "id.morepp.mtrack.action.PAUSE"
         const val ACTION_RESUME = "id.morepp.mtrack.action.RESUME"
         const val ACTION_STOP = "id.morepp.mtrack.action.STOP"
         const val ACTION_CHANGE_MODE = "id.morepp.mtrack.action.CHANGE_MODE"
         const val EXTRA_MODE = "mode"
+        const val EXTRA_JOURNEY_ID = "journey_id"
         private const val PREFS = "mtrack_tracking"
         private const val CHANNEL_ID = "mtrack_tracking"
         private const val NOTIFICATION_ID = 4101
