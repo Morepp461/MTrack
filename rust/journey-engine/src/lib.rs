@@ -170,6 +170,71 @@ impl JourneyEngine {
         })
     }
 
+    /// Restore a persisted journey after process death or device restart.
+    /// The restored engine starts paused so downtime is never misreported as movement.
+    pub fn restore(
+        config: JourneyConfig,
+        mode: TransportMode,
+        start_epoch_ms: i64,
+        elapsed_realtime_ms: u64,
+        total_distance_m: f64,
+        total_duration_ms: u64,
+        moving_duration_ms: u64,
+        stopped_duration_ms: u64,
+        paused_duration_ms: u64,
+        max_speed_mps: Option<f64>,
+        last_sample: Option<LocationSample>,
+    ) -> Result<Self, JourneyError> {
+        if start_epoch_ms < 0
+            || config.auto_pause_threshold_ms == 0
+            || config.auto_resume_confirmation_samples == 0
+            || !config.movement_threshold_mps.is_finite()
+            || config.movement_threshold_mps < 0.0
+            || !total_distance_m.is_finite()
+            || total_distance_m < 0.0
+            || moving_duration_ms.saturating_add(stopped_duration_ms).saturating_add(paused_duration_ms) > total_duration_ms
+            || max_speed_mps.is_some_and(|speed| !speed.is_finite() || speed < 0.0)
+        {
+            return Err(JourneyError::InvalidConfiguration);
+        }
+
+        if let Some(sample) = last_sample {
+            if sample.elapsed_realtime_ms > elapsed_realtime_ms
+                || !sample.latitude_deg.is_finite()
+                || !sample.longitude_deg.is_finite()
+                || !(-90.0..=90.0).contains(&sample.latitude_deg)
+                || !(-180.0..=180.0).contains(&sample.longitude_deg)
+            {
+                return Err(JourneyError::InvalidConfiguration);
+            }
+        }
+
+        Ok(Self {
+            config,
+            filter: GpsFilter::default(),
+            status: JourneyStatus::PausedManual,
+            mode,
+            last_elapsed_realtime_ms: elapsed_realtime_ms,
+            last_sample,
+            current_speed_mps: None,
+            total_distance_m,
+            total_duration_ms,
+            moving_duration_ms,
+            stopped_duration_ms,
+            paused_duration_ms,
+            max_speed_mps,
+            stationary_since_elapsed_ms: None,
+            moving_confirmation_count: 0,
+            accepted_samples: 0,
+            rejected_samples: 0,
+            segments: vec![JourneySegment {
+                mode,
+                started_at_epoch_ms: start_epoch_ms,
+                ended_at_epoch_ms: None,
+            }],
+        })
+    }
+
     fn advance_clock(&mut self, elapsed_realtime_ms: u64) -> Result<(), JourneyError> {
         let delta = elapsed_realtime_ms
             .checked_sub(self.last_elapsed_realtime_ms)
@@ -414,6 +479,31 @@ mod tests {
             summary.moving_duration_ms + summary.stopped_duration_ms + summary.paused_duration_ms,
             25_000
         );
+    }
+
+    #[test]
+    fn restores_persisted_metrics_as_paused_and_resumes_without_counting_downtime() {
+        let restored = JourneyEngine::restore(
+            config(),
+            TransportMode::Car,
+            10_000,
+            50_000,
+            1_250.0,
+            30_000,
+            20_000,
+            5_000,
+            5_000,
+            Some(18.0),
+            Some(location(0.0, 0.0, 29_000)),
+        ).unwrap();
+
+        let snapshot = restored.snapshot();
+        assert_eq!(snapshot.status, JourneyStatus::PausedManual);
+        assert_eq!(snapshot.total_distance_m, 1_250.0);
+        assert_eq!(snapshot.total_duration_ms, 30_000);
+        assert_eq!(snapshot.moving_duration_ms, 20_000);
+        assert_eq!(snapshot.stopped_duration_ms, 5_000);
+        assert_eq!(snapshot.paused_duration_ms, 5_000);
     }
 
     #[test]
