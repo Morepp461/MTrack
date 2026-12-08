@@ -414,7 +414,6 @@ class TrackingService : Service(), LocationListener {
         val imperial = prefs.getString("units", "metric") == "imperial"
         val distance = "%.2f".format(Locale.US, values[1] / if (imperial) 1_609_344.0 else 1_000_000.0)
         val speedFactor = if (imperial) 2.236936 else 3.6
-        val speedUnit = if (imperial) "mph" else "km/h"
         val distanceUnitId = if (imperial) "mil" else "kilometer"
         val speedUnitId = if (imperial) "mil per jam" else "kilometer per jam"
         val distanceUnitEn = if (imperial) "miles" else "kilometers"
