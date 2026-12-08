@@ -21,7 +21,8 @@ class JourneyExportTest {
         maxSpeedMps = 12.5,
         note = "test note",
         averageSpeedMovingMps = 4.16,
-        averageSpeedTotalMps = 3.61
+        averageSpeedTotalMps = 3.61,
+        caloriesEstimate = 45.0
     )
 
     private fun samples() = listOf(
@@ -56,6 +57,8 @@ class JourneyExportTest {
         val output = JourneyExport.toCsv(journey(), samples())
         assertTrue(output.startsWith("record_type,journey_id,journey_name"))
         assertTrue(output.contains("average_speed_moving_mps"))
+        assertTrue(output.contains("calories_estimate"))
+        assertTrue(output.contains("45.0"))
         assertTrue(output.contains("journey,7,Morning ride,2"))
         assertTrue(output.contains("sample,7,Morning ride,2"))
         assertTrue(output.contains("-7.95,112.62"))
