@@ -767,6 +767,8 @@ private fun HistoryScreen(db: JourneyDatabase, language: String) {
                         (row.averageSpeedTotalMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—"))
                     Text(tr("Kecepatan maksimum", "Maximum speed", language) + ": " +
                         (row.maxSpeedMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—"))
+                    Text(tr("Total tanjakan", "Elevation gain", language) + ": " +
+                        (row.elevationGainM?.let { "%.0f m".format(Locale.US, it) } ?: "—"))
                     Text(tr("Estimasi kalori", "Calories estimate", language) + ": " +
                         (row.caloriesEstimate?.let { "%.0f kcal".format(Locale.US, it) } ?: tr("Tidak tersedia", "Unavailable", language)))
                     Text(tr("Titik awal", "Start point", language) + ": " +
@@ -883,6 +885,8 @@ private fun StatisticsScreen(db: JourneyDatabase, ui: TrackingUiState, language:
             if (speedValues.size >= 2) MiniLineGraph(speedValues) else Text(tr("Data kecepatan tidak tersedia.", "Speed data unavailable.", language), style = MaterialTheme.typography.bodySmall)
             Text(tr("Grafik elevasi · perjalanan terbaru", "Elevation graph · latest journey", language), fontWeight = FontWeight.SemiBold)
             if (elevationValues.size >= 2) MiniLineGraph(elevationValues) else Text(tr("Data elevasi tidak tersedia.", "Elevation data unavailable.", language), style = MaterialTheme.typography.bodySmall)
+            Metric(tr("Total tanjakan", "Elevation gain", language),
+                latest.elevationGainM?.let { "%.0f m".format(Locale.US, it) } ?: "—", Modifier.fillMaxWidth())
             Metric(
                 tr("Estimasi kalori", "Calories estimate", language),
                 latest.caloriesEstimate?.let { "%.0f kcal".format(Locale.US, it) } ?: tr("Tidak tersedia", "Unavailable", language),
