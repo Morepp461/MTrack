@@ -171,7 +171,7 @@ class TrackingService : Service(), LocationListener {
         lastGpsFixElapsedMs = SystemClock.elapsedRealtime()
         TrackingState.setGpsStatus(this, GPS_ACQUIRING)
         engine.nativeSnapshot()?.let {
-            persistSnapshot(it)
+            if (!persistSnapshot(it)) return
             updateNotification(it)
         }
         // Recovery deliberately resumes in a paused state. The user must tap Resume.
