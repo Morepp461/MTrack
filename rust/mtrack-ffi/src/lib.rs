@@ -1,6 +1,6 @@
 #![allow(non_snake_case)]
 
-use jni::objects::{JClass, JLongArray};
+use jni::objects::JClass;
 use jni::sys::{jboolean, jdouble, jint, jlong, jlongArray, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
 use mtrack_gps_engine::LocationSample;
@@ -125,6 +125,21 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeRe
 }
 
 #[no_mangle]
+pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeTick(
+    mut env: JNIEnv,
+    _class: JClass,
+    elapsed_ms: jlong,
+) -> jlongArray {
+    let Ok(mut guard) = engine().lock() else { return std::ptr::null_mut(); };
+    let Some(value) = guard.as_mut() else { return std::ptr::null_mut(); };
+    if elapsed_ms < 0 { return std::ptr::null_mut(); }
+    match value.tick(elapsed_ms as u64) {
+        Ok(_) => write_array(&mut env, &snapshot_values(value)),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
 pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeStop(
     _env: JNIEnv,
     _class: JClass,
@@ -183,7 +198,7 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeIn
     match value.ingest_location(sample, elapsed_ms as u64) {
         Ok(update) => {
             let mut values = [0_i64; 13];
-            values[0] = i64::from(matches!(update.decision, mtrack_gps_engine::SampleDecision::Accepted { .. }));
+            values[0] = if matches!(update.decision, mtrack_gps_engine::SampleDecision::Accepted { .. }) { 1 } else { 0 };
             values[1..].copy_from_slice(&snapshot_values(value));
             write_array(&mut env, &values)
         }
