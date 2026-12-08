@@ -876,7 +876,7 @@ private fun StatisticsScreen(db: JourneyDatabase, ui: TrackingUiState, language:
     val duration = rows.sumOf { it.totalMs }
     val moving = rows.sumOf { it.movingMs }
     val latest = rows.firstOrNull()
-    val samples = remember(latest?.id) { latest?.let { db.exportSamples(it.id).filter { sample -> sample.validationStatus == "accepted" || sample.validationStatus == "imported" } }.orEmpty() }
+    val samples = remember(latest?.id, latest?.totalMs, latest?.endedAt) { latest?.let { db.exportSamples(it.id).filter { sample -> sample.validationStatus == "accepted" || sample.validationStatus == "imported" } }.orEmpty() }
     val speedValues = remember(samples) {
         samples.zipWithNext().mapNotNull { (a, b) ->
             val deltaMs = if (a.validationStatus == "imported" || b.validationStatus == "imported")
