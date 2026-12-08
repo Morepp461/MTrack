@@ -187,7 +187,9 @@ class TrackingService : Service(), LocationListener {
                 if (location.hasAccuracy()) location.accuracy else null,
                 if (location.hasAltitude()) location.altitude else null,
                 if (location.hasSpeed()) location.speed else null,
-                if (location.hasBearing()) location.bearing else null
+                if (location.hasBearing()) location.bearing else null,
+                location.elapsedRealtimeNanos / 1_000_000L,
+                if (Build.VERSION.SDK_INT >= 26 && location.hasVerticalAccuracy()) location.verticalAccuracyMeters else null
             )
         }
         val snapshot = values.copyOfRange(1, values.size)
