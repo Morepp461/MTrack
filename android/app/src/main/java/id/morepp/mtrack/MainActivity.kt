@@ -523,6 +523,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String) {
     var editNoteMode by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
     var exportTarget by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
+    var detailTarget by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
 
     val gpxExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gpx+xml")) { uri ->
         val journey = exportTarget
@@ -611,7 +612,9 @@ private fun HistoryScreen(db: JourneyDatabase, language: String) {
                                 }
                             )
                             Column(Modifier.weight(1f)) {
-                                Text(row.name, fontWeight = FontWeight.SemiBold)
+                                TextButton(onClick = { detailTarget = row }, contentPadding = PaddingValues(0.dp)) {
+                                    Text(row.name, fontWeight = FontWeight.SemiBold)
+                                }
                                 Text(
                                     modeName(row.mode, language) + " · " +
                                         DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(row.startedAt)),
@@ -707,6 +710,44 @@ private fun HistoryScreen(db: JourneyDatabase, language: String) {
                 }
             }
         }
+    }
+
+    detailTarget?.let { row ->
+        AlertDialog(
+            onDismissRequest = { detailTarget = null },
+            title = { Text(row.name) },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    LiveMap(db.routePoints(row.id), false, Modifier.fillMaxWidth().height(190.dp))
+                    Text(modeName(row.mode, language) + " · " +
+                        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(row.startedAt)))
+                    Text(tr("Jarak", "Distance", language) + ": %.2f km".format(Locale.US, row.distanceM / 1_000))
+                    Text(tr("Durasi total", "Total duration", language) + ": " + formatDuration(row.totalMs))
+                    Text(tr("Waktu bergerak", "Moving time", language) + ": " + formatDuration(row.movingMs))
+                    Text(tr("Waktu berhenti", "Stopped time", language) + ": " + formatDuration(row.stoppedMs))
+                    Text(tr("Waktu jeda", "Paused time", language) + ": " + formatDuration(row.pausedMs))
+                    Text(tr("Rata-rata saat bergerak", "Moving average", language) + ": " +
+                        (row.averageSpeedMovingMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—"))
+                    Text(tr("Rata-rata total", "Total average", language) + ": " +
+                        (row.averageSpeedTotalMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—"))
+                    Text(tr("Kecepatan maksimum", "Maximum speed", language) + ": " +
+                        (row.maxSpeedMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—"))
+                    Text(tr("Titik awal", "Start point", language) + ": " +
+                        if (row.startLatitude != null && row.startLongitude != null)
+                            "%.5f, %.5f".format(Locale.US, row.startLatitude, row.startLongitude) else "—")
+                    Text(tr("Titik akhir", "End point", language) + ": " +
+                        if (row.endLatitude != null && row.endLongitude != null)
+                            "%.5f, %.5f".format(Locale.US, row.endLatitude, row.endLongitude) else "—")
+                    if (row.note.isNotBlank()) Text(tr("Catatan", "Notes", language) + ": " + row.note)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { detailTarget = null }) { Text(tr("Tutup", "Close", language)) }
+            }
+        )
     }
 
     editing?.let { row ->
