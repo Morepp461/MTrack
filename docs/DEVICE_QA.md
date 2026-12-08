@@ -99,7 +99,7 @@ For each suitable mode:
 
 ## Import, export, and sharing
 
-- [ ] Import a valid GPX and verify it is labelled as imported, not live-recorded.
+- [ ] Import a valid GPX, inspect its route preview, cancel once to confirm no journey is inserted, then confirm import and verify it is labelled as imported, not live-recorded.
 - [ ] Reject malformed, oversized, invalid-coordinate, or non-chronological GPX input with a clear message.
 - [ ] Export GPX and open it in a compatible viewer.
 - [ ] Export CSV and open it in a spreadsheet.
