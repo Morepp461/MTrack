@@ -3,6 +3,7 @@ package id.morepp.mtrack.tracking
 import android.content.Context
 import android.os.SystemClock
 import android.provider.Settings
+import id.morepp.mtrack.widget.MTrackWidgetProvider
 
 data class TrackingUiState(
     val journeyId: Long = -1, val status: Int = 0, val distanceM: Double = 0.0,
@@ -41,6 +42,7 @@ object TrackingState {
             .putLong("heartbeat_elapsed_ms", SystemClock.elapsedRealtime())
             .putInt("boot_count", currentBootCount(context))
             .apply()
+        MTrackWidgetProvider.updateAll(context)
     }
 
     fun isInterrupted(context: Context): Boolean {
@@ -69,6 +71,7 @@ object TrackingState {
             .putLong("current_speed_mmps", -1).putLong("average_speed_mmps", -1)
             .putLong("max_speed_mmps", -1).remove("heartbeat_elapsed_ms")
             .remove("boot_count").apply()
+        MTrackWidgetProvider.updateAll(context)
     }
 
     private fun currentBootCount(context: Context): Int =
