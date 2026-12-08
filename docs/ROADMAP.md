@@ -22,6 +22,7 @@ A checkbox is complete only when backed by code and evidence. Source implementat
 - [x] Separate moving, stopped, and paused time.
 - [x] Auto-pause and auto-resume confirmation logic.
 - [x] Stationary duplicate fixes drive Auto Pause; queued callbacks after Manual Pause cannot add route distance.
+- [x] Stale current speed is cleared after 30 seconds without a valid GPS fix.
 - [x] Avoid route-distance bridging across manual pauses and interrupted recovery.
 - [x] Persist accepted and rejected GPS sample validation state.
 - [ ] Validate filtering thresholds using recorded traces for each transport mode.
