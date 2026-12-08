@@ -18,6 +18,20 @@ data class JourneyRecord(
 
 data class RoutePoint(val latitude: Double, val longitude: Double)
 
+data class JourneySample(
+    val latitude: Double,
+    val longitude: Double,
+    val timestampMs: Long,
+    val elapsedRealtimeMs: Long,
+    val accuracyM: Double?,
+    val verticalAccuracyM: Double?,
+    val altitudeM: Double?,
+    val speedMps: Double?,
+    val bearingDeg: Double?,
+    val validationStatus: String,
+    val rejectionReason: String?
+)
+
 class JourneyDatabase private constructor(context: Context) :
     SQLiteOpenHelper(context, "mtrack.db", null, DATABASE_VERSION) {
 
@@ -193,6 +207,31 @@ class JourneyDatabase private constructor(context: Context) :
             arrayOf(journeyId.toString(), limit.toString())
         ).use { c -> while (c.moveToNext()) points += RoutePoint(c.getDouble(0), c.getDouble(1)) }
         return points
+    }
+
+    fun exportSamples(journeyId: Long): List<JourneySample> {
+        val samples = mutableListOf<JourneySample>()
+        readableDatabase.rawQuery(
+            """SELECT latitude,longitude,timestamp_ms,elapsed_realtime_ms,accuracy_m,
+                vertical_accuracy_m,altitude_m,speed_mps,bearing_deg,validation_status,rejection_reason
+               FROM location_samples WHERE journey_id=? ORDER BY elapsed_realtime_ms ASC""".trimIndent(),
+            arrayOf(journeyId.toString())
+        ).use { cursor ->
+            while (cursor.moveToNext()) samples += JourneySample(
+                latitude = cursor.getDouble(0),
+                longitude = cursor.getDouble(1),
+                timestampMs = cursor.getLong(2),
+                elapsedRealtimeMs = cursor.getLong(3),
+                accuracyM = if (cursor.isNull(4)) null else cursor.getDouble(4),
+                verticalAccuracyM = if (cursor.isNull(5)) null else cursor.getDouble(5),
+                altitudeM = if (cursor.isNull(6)) null else cursor.getDouble(6),
+                speedMps = if (cursor.isNull(7)) null else cursor.getDouble(7),
+                bearingDeg = if (cursor.isNull(8)) null else cursor.getDouble(8),
+                validationStatus = cursor.getString(9),
+                rejectionReason = if (cursor.isNull(10)) null else cursor.getString(10)
+            )
+        }
+        return samples
     }
 
     fun renameJourney(journeyId: Long, name: String) {
