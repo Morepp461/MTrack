@@ -159,7 +159,8 @@ class JourneyDatabase internal constructor(context: Context) :
     fun appendLocation(
         journeyId: Long, latitude: Double, longitude: Double, timestampMs: Long,
         accuracyM: Float?, altitudeM: Double?, speedMps: Float?, bearingDeg: Float?,
-        elapsedRealtimeMs: Long = 0L, verticalAccuracyM: Float? = null
+        elapsedRealtimeMs: Long = 0L, verticalAccuracyM: Float? = null,
+        validationStatus: String = "accepted", rejectionReason: String? = null
     ) {
         val db = writableDatabase
         db.beginTransaction()
@@ -173,7 +174,8 @@ class JourneyDatabase internal constructor(context: Context) :
             if (bearingDeg != null) put("bearing_deg", bearingDeg)
             put("elapsed_realtime_ms", elapsedRealtimeMs)
             if (verticalAccuracyM != null) put("vertical_accuracy_m", verticalAccuracyM)
-            put("validation_status", "accepted")
+            put("validation_status", validationStatus)
+            if (rejectionReason != null) put("rejection_reason", rejectionReason)
         })
             db.execSQL(
                 """UPDATE journeys SET
@@ -252,7 +254,7 @@ class JourneyDatabase internal constructor(context: Context) :
         readableDatabase.rawQuery(
             """SELECT latitude,longitude,timestamp_ms,elapsed_realtime_ms,accuracy_m,
                 vertical_accuracy_m,altitude_m,speed_mps,bearing_deg,validation_status,rejection_reason
-               FROM location_samples WHERE journey_id=? ORDER BY elapsed_realtime_ms DESC,id DESC LIMIT 1""".trimIndent(),
+               FROM location_samples WHERE journey_id=? AND validation_status IN ('accepted','imported') ORDER BY elapsed_realtime_ms DESC,id DESC LIMIT 1""".trimIndent(),
             arrayOf(journeyId.toString())
         ).use { cursor ->
             if (!cursor.moveToFirst()) return null
@@ -275,7 +277,7 @@ class JourneyDatabase internal constructor(context: Context) :
     fun routePoints(journeyId: Long, limit: Int = 2_000): List<RoutePoint> {
         val points = mutableListOf<RoutePoint>()
         readableDatabase.rawQuery(
-            "SELECT latitude,longitude FROM location_samples WHERE journey_id=? ORDER BY timestamp_ms ASC LIMIT ?",
+            "SELECT latitude,longitude FROM location_samples WHERE journey_id=? AND validation_status IN ('accepted','imported') ORDER BY timestamp_ms ASC LIMIT ?",
             arrayOf(journeyId.toString(), limit.toString())
         ).use { c -> while (c.moveToNext()) points += RoutePoint(c.getDouble(0), c.getDouble(1)) }
         return points
