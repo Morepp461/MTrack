@@ -25,7 +25,7 @@ This document separates code implementation from verified behavior. A feature is
 - [x] History list, detail dialog with route map and metrics, rename, notes, delete confirmation, two-journey comparison, and text sharing.
 - [x] History/detail map frames the saved route bounds instead of remaining at the default map center.
 - [x] Live and imported route points are ordered by monotonic elapsed time so a wall-clock adjustment cannot reorder a recorded route.
-- [x] GPX export and GPX import through Android document pickers.
+- [x] GPX export and GPX import through Android document pickers, with route preview and explicit import confirmation.
 - [x] CSV export with journey summary and GPS sample/validation columns.
 - [x] PDF journey report and shareable PNG summary image through scoped FileProvider cache access.
 - [x] Separate small and large Android home-screen widgets showing actual local tracking status, duration, distance, and speed metrics.
