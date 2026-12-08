@@ -386,7 +386,7 @@ class JourneyDatabase internal constructor(context: Context) :
     fun routePoints(journeyId: Long, limit: Int = 2_000): List<RoutePoint> {
         val all = mutableListOf<RoutePoint>()
         readableDatabase.rawQuery(
-            "SELECT latitude,longitude FROM location_samples WHERE journey_id=? AND validation_status IN ('accepted','imported') ORDER BY timestamp_ms ASC",
+            "SELECT latitude,longitude FROM location_samples WHERE journey_id=? AND validation_status IN ('accepted','imported') ORDER BY elapsed_realtime_ms ASC,id ASC",
             arrayOf(journeyId.toString())
         ).use { cursor ->
             while (cursor.moveToNext()) all += RoutePoint(cursor.getDouble(0), cursor.getDouble(1))
