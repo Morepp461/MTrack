@@ -95,12 +95,17 @@ private fun MTrackApp() {
             result[Manifest.permission.ACCESS_COARSE_LOCATION] == true) start()
     }
     LaunchedEffect(Unit) {
-        if (TrackingState.isInterrupted(context)) recoveryJourney = db.activeJourney()
+        fun checkInterruptedJourney() {
+            val active = db.activeJourney()
+            val saved = TrackingState.read(context)
+            if (active != null && (TrackingState.isInterrupted(context) || saved.journeyId != active.id)) {
+                recoveryJourney = active
+            }
+        }
+        checkInterruptedJourney()
         while (true) {
             ui = TrackingState.read(context)
-            if (recoveryJourney == null && TrackingState.isInterrupted(context)) {
-                recoveryJourney = db.activeJourney()
-            }
+            if (recoveryJourney == null) checkInterruptedJourney()
             delay(1_000)
         }
     }
