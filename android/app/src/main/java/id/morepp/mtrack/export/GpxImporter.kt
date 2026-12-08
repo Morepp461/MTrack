@@ -103,6 +103,9 @@ object GpxImporter {
                 altitudeM = point.altitude
             )
         }
+        require(points.zipWithNext().all { (a, b) -> b.timestampMs >= a.timestampMs }) {
+            "GPX timestamps must be chronological"
+        }
         return ImportedGpx(name, points)
     }
 
