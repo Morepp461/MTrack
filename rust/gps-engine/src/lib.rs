@@ -9,7 +9,14 @@ const EARTH_RADIUS_M: f64 = 6_371_008.8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TransportMode {
-    Walking, Running, Bicycle, Motorcycle, Car, Bus, Train, Other,
+    Walking,
+    Running,
+    Bicycle,
+    Motorcycle,
+    Car,
+    Bus,
+    Train,
+    Other,
 }
 
 impl TransportMode {
@@ -48,7 +55,10 @@ pub enum RejectionReason {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum SampleDecision {
-    Accepted { segment_distance_m: f64, derived_speed_mps: Option<f64> },
+    Accepted {
+        segment_distance_m: f64,
+        derived_speed_mps: Option<f64>,
+    },
     Rejected(RejectionReason),
 }
 
@@ -206,32 +216,57 @@ mod tests {
 
     #[test]
     fn rejects_invalid_coordinates() {
-        let decision = GpsFilter::default().evaluate(None, sample(91.0, 0.0, 1_000), TransportMode::Walking);
-        assert_eq!(decision, SampleDecision::Rejected(RejectionReason::InvalidCoordinate));
+        let decision = GpsFilter::default().evaluate(
+            None,
+            sample(91.0, 0.0, 1_000),
+            TransportMode::Walking,
+        );
+        assert_eq!(
+            decision,
+            SampleDecision::Rejected(RejectionReason::InvalidCoordinate)
+        );
     }
 
     #[test]
     fn accepts_first_valid_sample() {
-        let decision = GpsFilter::default().evaluate(None, sample(-7.0, 112.0, 1_000), TransportMode::Walking);
-        assert_eq!(decision, SampleDecision::Accepted {
-            segment_distance_m: 0.0,
-            derived_speed_mps: None
-        });
+        let decision = GpsFilter::default().evaluate(
+            None,
+            sample(-7.0, 112.0, 1_000),
+            TransportMode::Walking,
+        );
+        assert_eq!(
+            decision,
+            SampleDecision::Accepted {
+                segment_distance_m: 0.0,
+                derived_speed_mps: None
+            }
+        );
     }
 
     #[test]
     fn rejects_duplicate_points() {
         let previous = sample(-7.0, 112.0, 1_000);
         let current = sample(-7.0, 112.000_001, 2_000);
-        let decision = GpsFilter::default().evaluate(Some(previous), current, TransportMode::Walking);
-        assert_eq!(decision, SampleDecision::Rejected(RejectionReason::DuplicatePoint));
+        let decision = GpsFilter::default().evaluate(
+            Some(previous),
+            current,
+            TransportMode::Walking,
+        );
+        assert_eq!(
+            decision,
+            SampleDecision::Rejected(RejectionReason::DuplicatePoint)
+        );
     }
 
     #[test]
     fn mode_specific_limits_allow_fast_train_samples() {
         let previous = sample(0.0, 0.0, 1_000);
         let current = sample(0.0, 0.000_5, 2_000);
-        let decision = GpsFilter::default().evaluate(Some(previous), current, TransportMode::Train);
+        let decision = GpsFilter::default().evaluate(
+            Some(previous),
+            current,
+            TransportMode::Train,
+        );
         assert!(matches!(decision, SampleDecision::Accepted { .. }));
     }
 
@@ -239,15 +274,29 @@ mod tests {
     fn rejects_implausible_walking_jump() {
         let previous = sample(0.0, 0.0, 1_000);
         let current = sample(0.0, 0.001, 2_000);
-        let decision = GpsFilter::default().evaluate(Some(previous), current, TransportMode::Walking);
-        assert_eq!(decision, SampleDecision::Rejected(RejectionReason::ImplausibleMovement));
+        let decision = GpsFilter::default().evaluate(
+            Some(previous),
+            current,
+            TransportMode::Walking,
+        );
+        assert_eq!(
+            decision,
+            SampleDecision::Rejected(RejectionReason::ImplausibleMovement)
+        );
     }
 
     #[test]
     fn rejects_out_of_order_timestamp() {
         let previous = sample(-7.0, 112.0, 2_000);
         let current = sample(-7.000_1, 112.0, 1_000);
-        let decision = GpsFilter::default().evaluate(Some(previous), current, TransportMode::Car);
-        assert_eq!(decision, SampleDecision::Rejected(RejectionReason::InvalidTimestamp));
+        let decision = GpsFilter::default().evaluate(
+            Some(previous),
+            current,
+            TransportMode::Car,
+        );
+        assert_eq!(
+            decision,
+            SampleDecision::Rejected(RejectionReason::InvalidTimestamp)
+        );
     }
 }
