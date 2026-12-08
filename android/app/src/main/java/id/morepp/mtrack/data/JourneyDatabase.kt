@@ -109,6 +109,8 @@ class JourneyDatabase internal constructor(context: Context) :
         val startedAt = points.first().timestampMs
         val endedAt = points.last().timestampMs.coerceAtLeast(startedAt)
         var distanceM = 0.0
+        var elevationGainM = 0.0
+        var hasElevationPairs = false
         points.zipWithNext().forEach { (a, b) ->
             val earthRadius = 6_371_000.0
             val lat1 = Math.toRadians(a.latitude)
@@ -119,6 +121,11 @@ class JourneyDatabase internal constructor(context: Context) :
                 kotlin.math.cos(lat1) * kotlin.math.cos(lat2) *
                 kotlin.math.sin(deltaLon / 2).let { it * it }
             distanceM += 2 * earthRadius * kotlin.math.asin(kotlin.math.sqrt(h.coerceIn(0.0, 1.0)))
+            if (a.altitudeM != null && b.altitudeM != null) {
+                hasElevationPairs = true
+                val ascent = b.altitudeM - a.altitudeM
+                if (ascent > 3.0) elevationGainM += ascent - 3.0
+            }
         }
         val db = writableDatabase
         db.beginTransaction()
@@ -127,6 +134,7 @@ class JourneyDatabase internal constructor(context: Context) :
                 put("name", name.trim().take(80).ifBlank { "Imported journey" })
                 put("mode", 7); put("started_at", startedAt); put("ended_at", endedAt); put("status", 4)
                 put("distance_m", distanceM); put("total_ms", endedAt - startedAt)
+                if (hasElevationPairs) put("elevation_gain_m", elevationGainM)
                 put("start_latitude", points.first().latitude); put("start_longitude", points.first().longitude)
                 put("end_latitude", points.last().latitude); put("end_longitude", points.last().longitude)
             })
@@ -167,25 +175,40 @@ class JourneyDatabase internal constructor(context: Context) :
         val db = writableDatabase
         db.beginTransaction()
         try {
+            val previousAltitude = if (
+                validationStatus == "accepted" && altitudeM != null &&
+                verticalAccuracyM != null && verticalAccuracyM <= 15f
+            ) {
+                db.rawQuery(
+                    "SELECT altitude_m,vertical_accuracy_m FROM location_samples WHERE journey_id=? AND validation_status='accepted' AND altitude_m IS NOT NULL ORDER BY elapsed_realtime_ms DESC,id DESC LIMIT 1",
+                    arrayOf(journeyId.toString())
+                ).use { cursor ->
+                    if (cursor.moveToFirst() && !cursor.isNull(1) && cursor.getFloat(1) <= 15f) cursor.getDouble(0) else null
+                }
+            } else null
             db.insertOrThrow("location_samples", null, ContentValues().apply {
-            put("journey_id", journeyId); put("latitude", latitude); put("longitude", longitude)
-            put("timestamp_ms", timestampMs)
-            if (accuracyM != null) put("accuracy_m", accuracyM)
-            if (altitudeM != null) put("altitude_m", altitudeM)
-            if (speedMps != null) put("speed_mps", speedMps)
-            if (bearingDeg != null) put("bearing_deg", bearingDeg)
-            put("elapsed_realtime_ms", elapsedRealtimeMs)
-            if (verticalAccuracyM != null) put("vertical_accuracy_m", verticalAccuracyM)
-            put("validation_status", validationStatus)
-            if (rejectionReason != null) put("rejection_reason", rejectionReason)
-        })
+                put("journey_id", journeyId); put("latitude", latitude); put("longitude", longitude)
+                put("timestamp_ms", timestampMs)
+                if (accuracyM != null) put("accuracy_m", accuracyM)
+                if (altitudeM != null) put("altitude_m", altitudeM)
+                if (speedMps != null) put("speed_mps", speedMps)
+                if (bearingDeg != null) put("bearing_deg", bearingDeg)
+                put("elapsed_realtime_ms", elapsedRealtimeMs)
+                if (verticalAccuracyM != null) put("vertical_accuracy_m", verticalAccuracyM)
+                put("validation_status", validationStatus)
+                if (rejectionReason != null) put("rejection_reason", rejectionReason)
+            })
+            val ascent = if (previousAltitude != null && altitudeM != null) {
+                (altitudeM - previousAltitude - 3.0).coerceAtLeast(0.0)
+            } else 0.0
             db.execSQL(
                 """UPDATE journeys SET
                     start_latitude = COALESCE(start_latitude, ?),
                     start_longitude = COALESCE(start_longitude, ?),
-                    end_latitude = ?, end_longitude = ?
+                    end_latitude = ?, end_longitude = ?,
+                    elevation_gain_m = COALESCE(elevation_gain_m, 0) + ?
                    WHERE id = ?""".trimIndent(),
-                arrayOf(latitude, longitude, latitude, longitude, journeyId)
+                arrayOf(latitude, longitude, latitude, longitude, ascent, journeyId)
             )
             db.setTransactionSuccessful()
         } finally {
