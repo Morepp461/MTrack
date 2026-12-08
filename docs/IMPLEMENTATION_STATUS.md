@@ -12,6 +12,7 @@ This document separates code implementation from verified behavior. A feature is
 - [x] Rust GPS engine with coordinate/range checks, accuracy validation, duplicate filtering, mode-aware plausibility checks, and Haversine distance.
 - [x] Rust journey engine with monotonic elapsed-time accounting, separate moving/stopped/paused time, manual pause/resume/stop, auto-pause, and auto-resume confirmation.
 - [x] Stationary duplicate GPS fixes contribute to stopped-time detection and can trigger Auto Pause; manual-pause callbacks are rejected without changing route distance.
+- [x] Current speed becomes unavailable after 30 seconds without a valid GPS fix; a regression test covers stale-speed clearing.
 - [x] JNI bridge between Kotlin and Rust.
 - [x] Android location foreground service using the platform GPS provider and precise-location permission.
 - [x] Balanced and High Accuracy GPS sampling profiles.
