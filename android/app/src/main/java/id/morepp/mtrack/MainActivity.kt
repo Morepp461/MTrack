@@ -826,7 +826,14 @@ private fun HistoryScreen(db: JourneyDatabase, language: String) {
 
 @Composable
 private fun StatisticsScreen(db: JourneyDatabase, ui: TrackingUiState, language: String) {
-    val rows = remember { db.recentJourneys(500) }
+    val rows = remember { mutableStateListOf<id.morepp.mtrack.data.JourneyRecord>() }
+    LaunchedEffect(db) {
+        while (true) {
+            rows.clear()
+            rows.addAll(db.recentJourneys(500))
+            delay(10_000)
+        }
+    }
     val distance = rows.sumOf { it.distanceM }
     val duration = rows.sumOf { it.totalMs }
     val moving = rows.sumOf { it.movingMs }
