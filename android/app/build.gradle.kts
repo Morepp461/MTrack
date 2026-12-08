@@ -7,7 +7,7 @@ val releaseKeystorePath = System.getenv("MTRACK_KEYSTORE_PATH")
 
 android {
     namespace = "id.morepp.mtrack"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "id.morepp.mtrack"
