@@ -37,6 +37,8 @@ A checkbox is complete only when backed by code and evidence. A successful compi
 - [x] Additive v2 schema migration and persisted monotonic GPS/vertical-accuracy metadata.
 - [x] Persist journey endpoint coordinates and average-speed summary.
 - [x] Add fresh-schema Android instrumentation test for journey and location persistence.
+- [x] Implement journey rename, notes, delete confirmation, two-item comparison, and text sharing.
+- [x] Persist moving-time and total-duration average speed independently.
 - [x] Minute timer updates and optional TTS/audio ducking foundation.
 - [ ] Persist/recover active engine checkpoint and interrupted session.
 - [ ] Reboot recovery using Android-permitted mechanisms.
@@ -51,7 +53,7 @@ A checkbox is complete only when backed by code and evidence. A successful compi
 - [x] Language and theme preference controls.
 - [ ] Legacy UI audit and full Compose design system matching approved UI/UX.
 - [ ] Live map basemap/provider abstraction and route camera.
-- [ ] Complete history details, rename, notes, delete, compare, and share.
+- [ ] Complete history detail route view, PDF/share-image output; rename, notes, delete, comparison, and text share are implemented.
 - [ ] Speed/elevation graphs and calorie estimate.
 - [ ] Full Settings for GPS profiles, TTS fields, pause announcements, and auto pause/resume.
 - [ ] Small and large widgets.
