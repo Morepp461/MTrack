@@ -435,6 +435,19 @@ class JourneyDatabase internal constructor(context: Context) :
             "id = ?", arrayOf(journeyId.toString()))
     }
 
+    fun deleteAllJourneys() {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("location_samples", null, null)
+            db.delete("journey_segments", null, null)
+            db.delete("journeys", null, null)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     fun deleteJourney(journeyId: Long) {
         writableDatabase.delete("location_samples", "journey_id=?", arrayOf(journeyId.toString()))
         writableDatabase.delete("journey_segments", "journey_id=?", arrayOf(journeyId.toString()))
