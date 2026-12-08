@@ -26,7 +26,7 @@ This document separates code implementation from verified behavior. A feature is
 - [x] CSV export with journey summary and GPS sample/validation columns.
 - [x] PDF journey report and shareable PNG summary image through scoped FileProvider cache access.
 - [x] Resizable Android home-screen widget showing actual local tracking status, duration, distance, and speed metrics.
-- [x] Statistics screen with route-derived speed and elevation graphs for the latest journey.
+- [x] Statistics screen with route-derived speed/elevation graphs and elevation-gain summary for the latest journey.
 - [x] Release signing configuration that reads publisher-managed CI environment variables; no signing key is stored in the repository.
 - [x] Draft privacy policy, terms, Play Store listing, release checklist, and release AAB workflow.
 
@@ -56,6 +56,7 @@ This document separates code implementation from verified behavior. A feature is
 ## Remaining product/release work
 
 - [x] Calculate a rough mode-weighted calorie estimate from moving time using a disclosed generic 70 kg reference profile; unsupported/custom modes remain Unavailable.
+- [x] Calculate elevation gain from reliable accepted altitude pairs with a noise deadband; GPX imports calculate gain from available elevation points.
 - [ ] Verify start/end timestamp presentation and all journey summary fields against the PRD.
 - [ ] Add/verify additional end-to-end tests for notification controls, tracking lifecycle, recovery, and export/share flows.
 - [ ] Complete privacy/network review for third-party map tiles and the selected Android TTS engine.
