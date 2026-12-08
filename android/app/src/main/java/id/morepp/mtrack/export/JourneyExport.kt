@@ -43,7 +43,7 @@ object JourneyExport {
         appendLine(summary.joinToString(",") { csv(it) })
         samples.forEachIndexed { index, sample ->
             val row = listOf(
-                "sample", journey.id.toString(), journey.name, journey.mode.toString(), "", "", "", "", "", "", "", "", "", "",
+                "sample", journey.id.toString(), journey.name, journey.mode.toString(), "", "", "", "", "", "", "", "", "", "", "",
                 index.toString(), sample.latitude.toString(), sample.longitude.toString(),
                 Instant.ofEpochMilli(sample.timestampMs).toString(), sample.elapsedRealtimeMs.toString(),
                 sample.accuracyM?.toString() ?: "", sample.verticalAccuracyM?.toString() ?: "",
