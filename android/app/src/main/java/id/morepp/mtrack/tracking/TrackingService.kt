@@ -298,7 +298,9 @@ class TrackingService : Service(), LocationListener {
         val highAccuracy = getSharedPreferences(PREFS, MODE_PRIVATE)
             .getString("gps_profile", "balanced") == "high_accuracy"
         val interval = if (highAccuracy) 1_000L else 5_000L
-        val minimumDistanceM = if (highAccuracy) 0f else 3f
+        // Auto-pause requires periodic stationary fixes. A non-zero distance
+        // filter can suppress every callback while the user is standing still.
+        val minimumDistanceM = 0f
         try {
             locationManager.requestLocationUpdates(provider, interval, minimumDistanceM, this, Looper.getMainLooper())
         } catch (_: SecurityException) {

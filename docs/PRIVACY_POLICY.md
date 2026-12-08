@@ -6,7 +6,7 @@
 
 MTrack is designed for local-first journey tracking. Location samples, journey routes, timestamps, transport modes, and journey statistics are stored in the app's private local database on the device. MTrack does not provide an account system, cloud sync, advertising SDK, analytics SDK, or an MTrack-operated location upload endpoint.
 
-Deleting a journey in the app deletes its local journey, route samples, and transport segments. Uninstalling the app normally removes its private app data, subject to Android backup and device behavior. MTrack disables Android app backup for its application data.
+Deleting a journey in the app deletes its local journey, route samples, and transport segments. The History screen also provides a confirmed Delete all journeys action that removes all saved journey records, samples, and segments; it is blocked while a journey is active. App preferences are retained. Uninstalling the app normally removes its private app data, subject to Android backup and device behavior. MTrack disables Android app backup for its application data.
 
 ## Location permission and use
 

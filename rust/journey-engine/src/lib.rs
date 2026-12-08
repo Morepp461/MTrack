@@ -7,6 +7,8 @@ use mtrack_gps_engine::{
     GpsFilter, LocationSample, SampleDecision, TransportMode as GpsTransportMode,
 };
 
+const CURRENT_SPEED_STALE_AFTER_MS: u64 = 30_000;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TransportMode {
     Walking,
@@ -344,7 +346,21 @@ impl JourneyEngine {
         if self.status == JourneyStatus::Stopped {
             return Err(JourneyError::InvalidState);
         }
+        let previous_clock_elapsed_ms = self.last_elapsed_realtime_ms;
         self.advance_clock(elapsed_realtime_ms)?;
+
+        // A queued location callback can arrive after the user manually pauses.
+        // Keep accounting paused time, but never let that callback alter the route.
+        if self.status == JourneyStatus::PausedManual {
+            self.rejected_samples = self.rejected_samples.saturating_add(1);
+            self.current_speed_mps = None;
+            return Ok(LocationUpdate {
+                decision: SampleDecision::Rejected(
+                    mtrack_gps_engine::RejectionReason::JourneyPaused,
+                ),
+                snapshot: self.snapshot(),
+            });
+        }
 
         let decision = self
             .filter
@@ -381,6 +397,24 @@ impl JourneyEngine {
                     self.current_speed_mps = None;
                 }
             }
+            SampleDecision::Rejected(mtrack_gps_engine::RejectionReason::DuplicatePoint) => {
+                self.rejected_samples = self.rejected_samples.saturating_add(1);
+                self.moving_confirmation_count = 0;
+                self.last_sample = Some(sample);
+                if self.status == JourneyStatus::Tracking {
+                    if self.stationary_since_elapsed_ms.is_none() {
+                        // This duplicate observation is evidence of a stop. Reclassify
+                        // only the interval since the previous engine clock update.
+                        let delta = elapsed_realtime_ms.saturating_sub(previous_clock_elapsed_ms);
+                        self.moving_duration_ms = self.moving_duration_ms.saturating_sub(delta);
+                        self.stopped_duration_ms = self.stopped_duration_ms.saturating_add(delta);
+                        self.stationary_since_elapsed_ms = Some(elapsed_realtime_ms);
+                    }
+                    self.current_speed_mps = Some(0.0);
+                } else {
+                    self.current_speed_mps = None;
+                }
+            }
             SampleDecision::Rejected(_) => {
                 self.rejected_samples = self.rejected_samples.saturating_add(1);
                 self.current_speed_mps = None;
@@ -408,6 +442,14 @@ impl JourneyEngine {
             return Err(JourneyError::InvalidState);
         }
         self.advance_clock(elapsed_realtime_ms)?;
+        if self.status == JourneyStatus::Tracking
+            && self.last_sample.is_none_or(|sample| {
+                elapsed_realtime_ms.saturating_sub(sample.elapsed_realtime_ms)
+                    > CURRENT_SPEED_STALE_AFTER_MS
+            })
+        {
+            self.current_speed_mps = None;
+        }
         Ok(self.snapshot())
     }
 
@@ -570,6 +612,53 @@ mod tests {
     }
 
     #[test]
+    fn repeated_duplicate_location_samples_trigger_auto_pause() {
+        let mut auto_config = config();
+        auto_config.auto_pause_enabled = true;
+        auto_config.auto_pause_threshold_ms = 5_000;
+        auto_config.movement_threshold_mps = 1.0;
+        let mut engine =
+            JourneyEngine::start(auto_config, TransportMode::Walking, 10_000, 100).unwrap();
+
+        engine
+            .ingest_location(location(0.0, 0.0, 11_000), 1_000)
+            .unwrap();
+        let first_duplicate = engine
+            .ingest_location(location(0.0, 0.0, 16_000), 6_000)
+            .unwrap();
+        assert_eq!(first_duplicate.snapshot.status, JourneyStatus::Tracking);
+        assert_eq!(first_duplicate.snapshot.current_speed_mps, Some(0.0));
+
+        let second_duplicate = engine
+            .ingest_location(location(0.0, 0.0, 22_000), 12_000)
+            .unwrap();
+        assert_eq!(second_duplicate.snapshot.status, JourneyStatus::PausedAuto);
+        assert!(second_duplicate.snapshot.stopped_duration_ms >= 6_000);
+    }
+
+    #[test]
+    fn queued_location_after_manual_pause_cannot_change_distance_or_speed() {
+        let mut engine =
+            JourneyEngine::start(config(), TransportMode::Walking, 10_000, 100).unwrap();
+        engine
+            .ingest_location(location(0.0, 0.0, 10_100), 200)
+            .unwrap();
+        engine.pause(PauseReason::Manual, 11_000, 1_100).unwrap();
+
+        let update = engine
+            .ingest_location(location(0.0, 0.001, 12_000), 2_100)
+            .unwrap();
+
+        assert_eq!(
+            update.decision,
+            SampleDecision::Rejected(mtrack_gps_engine::RejectionReason::JourneyPaused)
+        );
+        assert_eq!(update.snapshot.total_distance_m, 0.0);
+        assert_eq!(update.snapshot.current_speed_mps, None);
+        assert_eq!(update.snapshot.status, JourneyStatus::PausedManual);
+    }
+
+    #[test]
     fn runtime_auto_pause_toggle_disables_stationary_pause() {
         let mut auto_config = config();
         auto_config.auto_pause_enabled = true;
@@ -609,6 +698,22 @@ mod tests {
         assert_eq!(engine.segments().len(), 2);
         assert_eq!(engine.segments()[0].ended_at_epoch_ms, Some(20_000));
         assert_eq!(engine.segments()[1].mode, TransportMode::Bus);
+    }
+
+    #[test]
+    fn current_speed_becomes_unavailable_after_gps_fixes_go_stale() {
+        let mut engine =
+            JourneyEngine::start(config(), TransportMode::Walking, 10_000, 100).unwrap();
+        engine
+            .ingest_location(location(0.0, 0.0, 1_000), 1_000)
+            .unwrap();
+        let moving = engine
+            .ingest_location(location(0.0, 0.000_02, 2_000), 2_000)
+            .unwrap();
+        assert!(moving.snapshot.current_speed_mps.unwrap_or(0.0) > 0.0);
+
+        let stale = engine.tick(32_001).unwrap();
+        assert_eq!(stale.current_speed_mps, None);
     }
 
     #[test]

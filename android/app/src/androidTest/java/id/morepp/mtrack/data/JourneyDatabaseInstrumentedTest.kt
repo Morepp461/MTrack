@@ -78,6 +78,7 @@ class JourneyDatabaseInstrumentedTest {
         assertEquals(4, journey.status)
         assertEquals(2, samples.size)
         assertEquals("imported", samples.first().validationStatus)
+        assertTrue(journey!!.isImported)
         assertTrue(journey.distanceM > 0.0)
         assertEquals(10_000L, journey.totalMs)
     }
@@ -96,6 +97,24 @@ class JourneyDatabaseInstrumentedTest {
         assertEquals("rejected", samples.last().validationStatus)
         assertEquals("gps_filter_rejected", samples.last().rejectionReason)
         assertEquals(-7.95, database.journeyById(id)!!.endLatitude!!, 0.000001)
+    }
+
+    @Test
+    fun routeOrderingUsesMonotonicTimeWhenWallClockMovesBackward() {
+        val id = database.createJourney(mode = 0)
+        database.appendLocation(
+            id, -7.950, 112.620, 2_000L, 5f, null, null, null,
+            elapsedRealtimeMs = 1_000L
+        )
+        database.appendLocation(
+            id, -7.951, 112.621, 1_000L, 5f, null, null, null,
+            elapsedRealtimeMs = 2_000L
+        )
+
+        val route = database.routePoints(id)
+        assertEquals(2, route.size)
+        assertEquals(-7.950, route.first().latitude, 0.000001)
+        assertEquals(-7.951, route.last().latitude, 0.000001)
     }
 
     @Test
@@ -131,6 +150,27 @@ class JourneyDatabaseInstrumentedTest {
         val estimate = database.journeyById(id)!!.caloriesEstimate
         assertNotNull(estimate)
         assertTrue(estimate!! > 4.0 && estimate < 4.6)
+    }
+
+    @Test
+    fun deleteAllJourneysRemovesEveryJourneySampleAndSegmentAtomically() {
+        val recordedId = database.createJourney(mode = 0)
+        database.appendLocation(recordedId, -7.95, 112.62, 1_800_000_000_000, 5f, null, null, null)
+        val importedId = database.importJourney(
+            "Imported",
+            listOf(
+                ImportedRoutePoint(-7.95, 112.62, 1_800_000_000_000, 0, null),
+                ImportedRoutePoint(-7.951, 112.621, 1_800_000_001_000, 1_000, null)
+            )
+        )
+
+        database.deleteAllJourneys()
+
+        assertEquals(0, database.recentJourneys().size)
+        assertEquals(0, database.routePoints(recordedId).size)
+        assertEquals(0, database.exportSamples(importedId).size)
+        assertEquals(0, database.journeySegments(recordedId).size)
+        assertEquals(0, database.journeySegments(importedId).size)
     }
 
     @Test

@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class JourneyExportTest {
-    private fun journey(name: String = "Morning ride") = JourneyRecord(
+    private fun journey(name: String = "Morning ride", isImported: Boolean = false) = JourneyRecord(
         id = 7L,
         name = name,
         mode = 2,
@@ -22,7 +22,8 @@ class JourneyExportTest {
         note = "test note",
         averageSpeedMovingMps = 4.16,
         averageSpeedTotalMps = 3.61,
-        caloriesEstimate = 45.0
+        caloriesEstimate = 45.0,
+        isImported = isImported
     )
 
     private fun samples() = listOf(
@@ -65,7 +66,21 @@ class JourneyExportTest {
         assertTrue(output.contains("-7.95,112.62"))
         assertTrue(output.contains("accepted"))
         val rows = output.trim().lines()
-        assertTrue(rows.all { it.split(",").size == 28 })
+        assertTrue(rows.all { it.split(",").size == 29 })
+    }
+
+    @Test
+    fun gpxMetadataPreservesImportedSource() {
+        val output = JourneyExport.toGpx(journey(isImported = true), samples())
+        assertTrue(output.contains("<desc>Imported GPX</desc>"))
+    }
+
+    @Test
+    fun csvIdentifiesImportedGpxSourceInSummaryAndSamples() {
+        val output = JourneyExport.toCsv(journey(isImported = true), samples())
+        assertTrue(output.contains("journey_source"))
+        assertTrue(output.contains("journey,7,Morning ride,2,imported_gpx"))
+        assertTrue(output.contains("sample,7,Morning ride,2,imported_gpx"))
     }
 
     @Test

@@ -11,6 +11,8 @@ This document separates code implementation from verified behavior. A feature is
 - [x] Multi-mode journey segments; mode can be changed while tracking or paused.
 - [x] Rust GPS engine with coordinate/range checks, accuracy validation, duplicate filtering, mode-aware plausibility checks, and Haversine distance.
 - [x] Rust journey engine with monotonic elapsed-time accounting, separate moving/stopped/paused time, manual pause/resume/stop, auto-pause, and auto-resume confirmation.
+- [x] Stationary duplicate GPS fixes contribute to stopped-time detection and can trigger Auto Pause; manual-pause callbacks are rejected without changing route distance.
+- [x] Current speed becomes unavailable after 30 seconds without a valid GPS fix; a regression test covers stale-speed clearing.
 - [x] JNI bridge between Kotlin and Rust.
 - [x] Android location foreground service using the platform GPS provider and precise-location permission.
 - [x] Balanced and High Accuracy GPS sampling profiles.
@@ -22,7 +24,10 @@ This document separates code implementation from verified behavior. A feature is
 - [x] Interrupted-session prompt with Recover, Finish, and Discard. Recovery starts paused and excludes interruption downtime; manual resume clears the previous route anchor to avoid connecting across the pause gap.
 - [x] Live OpenStreetMap raster basemap, GPS route overlay, start/latest markers, attribution, and app-identifying User-Agent.
 - [x] History list, detail dialog with route map and metrics, rename, notes, delete confirmation, two-journey comparison, and text sharing.
-- [x] GPX export and GPX import through Android document pickers.
+- [x] History/detail map frames the saved route bounds instead of remaining at the default map center.
+- [x] Live and imported route points are ordered by monotonic elapsed time so a wall-clock adjustment cannot reorder a recorded route.
+- [x] Users can transactionally delete all saved journeys, GPS samples, and transport segments after confirming; deletion is blocked while a journey is active.
+- [x] GPX export and GPX import through Android document pickers, with route preview, explicit import confirmation, parsing/persistence on an IO dispatcher, and a visible Imported GPX source label in history/details and GPX/CSV/PDF/PNG exports.
 - [x] CSV export with journey summary and GPS sample/validation columns.
 - [x] PDF journey report and shareable PNG summary image through scoped FileProvider cache access.
 - [x] Separate small and large Android home-screen widgets showing actual local tracking status, duration, distance, and speed metrics.
@@ -32,7 +37,10 @@ This document separates code implementation from verified behavior. A feature is
 
 ## Automated validation evidence
 
-- [x] Rust formatting, unit tests, and Clippy passed on commit `4e8b631c3f49ccf4ab0e35ba0a0c7159b7d5eb02`.
+- [x] Rust formatting, unit tests, and Clippy passed on commit `aac4d65d602bef269b3d724a3bfc0bd2b8645775`; subsequent commits on this branch changed Android/Kotlin, database, and documentation files only.
+- [x] Rust regression tests cover stationary duplicate samples triggering Auto Pause and queued GPS callbacks after Manual Pause.
+- [x] Android instrumentation coverage added for route ordering when the wall clock moves backward.
+- [x] Android instrumentation coverage added for atomic deletion of all journey records, samples, and segments.
 - [x] Rust Android native library cross-compilation passed in the Android workflow associated with that validation.
 - [x] A previous Android workflow failed because several declared AndroidX dependency versions were not published. Dependencies were corrected to published stable versions; the resulting Android build still needs a fresh successful run.
 - [x] Instrumentation coverage exists for fresh database persistence, v1-to-v3 migration, GPX import persistence, GPX parsing, and PDF/share-image rendering. These tests still need a successful current emulator run.
@@ -59,6 +67,7 @@ This document separates code implementation from verified behavior. A feature is
 - [x] Calculate elevation gain from reliable accepted altitude pairs with a noise deadband; GPX imports calculate gain from available elevation points.
 - [ ] Verify start/end timestamp presentation and all journey summary fields against the PRD.
 - [ ] Add/verify additional end-to-end tests for notification controls, tracking lifecycle, recovery, and export/share flows.
+- [ ] Execute the physical-device test matrix in `docs/DEVICE_QA.md`; the checklist is prepared but no physical-device result is claimed.
 - [ ] Complete privacy/network review for third-party map tiles and the selected Android TTS engine.
 - [ ] Review and publish the privacy policy at a public URL; add a monitored support email and effective date.
 - [ ] Prepare final store icon/feature graphic/screenshots and complete Play Console declarations.
@@ -72,6 +81,10 @@ This document separates code implementation from verified behavior. A feature is
 - Online OpenStreetMap tile requests require internet and disclose the requested map tiles and device network metadata to the tile provider. This is separate from uploading a recorded journey.
 - Recovery is offered when the app next opens; Android/OEM restrictions mean the app must not promise uninterrupted tracking after force-stop, device power-off, or system denial.
 - Calorie estimates are not medical measurements. If required personal inputs are unavailable, the UI must say Unavailable rather than fabricate a number.
+
+## Additional QA documentation
+
+- Physical-device execution checklist: `docs/DEVICE_QA.md`.
 
 ## Release gate
 

@@ -21,6 +21,8 @@ A checkbox is complete only when backed by code and evidence. Source implementat
 - [x] Manual pause/resume/stop and monotonic elapsed-time accounting.
 - [x] Separate moving, stopped, and paused time.
 - [x] Auto-pause and auto-resume confirmation logic.
+- [x] Stationary duplicate fixes drive Auto Pause; queued callbacks after Manual Pause cannot add route distance.
+- [x] Stale current speed is cleared after 30 seconds without a valid GPS fix.
 - [x] Avoid route-distance bridging across manual pauses and interrupted recovery.
 - [x] Persist accepted and rejected GPS sample validation state.
 - [ ] Validate filtering thresholds using recorded traces for each transport mode.
@@ -41,8 +43,11 @@ A checkbox is complete only when backed by code and evidence. Source implementat
 ## Phase 4 — Maps, history, analytics, and sharing
 - [x] Live OpenStreetMap basemap and current route overlay.
 - [x] History list and journey detail with route map.
+- [x] Saved journey detail maps frame the complete route bounds.
+- [x] Route ordering uses monotonic elapsed time rather than wall-clock time.
+- [x] Confirmed delete-all journeys action removes all local journey records, GPS samples, and segments, and is blocked while a journey is active.
 - [x] Rename, notes, delete, compare, and text sharing.
-- [x] GPX import and export.
+- [x] GPX import and export, including route preview, explicit confirmation, off-main-thread parsing/persistence, and visible imported-source labeling across history, GPX metadata, CSV, PDF, and share image.
 - [x] CSV export with summary and sample validation fields.
 - [x] PDF report and shareable PNG summary.
 - [x] Speed and elevation graphs for the latest journey.
@@ -59,8 +64,8 @@ A checkbox is complete only when backed by code and evidence. Source implementat
 - [ ] Verify all settings persist and take effect during an active session, including metric/imperial updates.
 
 ## Phase 6 — Hardening and release
-- [ ] Current branch-head Rust CI, Android lint/unit tests, emulator instrumentation tests, debug APK build, and artifact upload all pass.
-- [ ] Physical GPS, background, screen-off, notification, TTS, auto-pause, recovery, and widget test matrix passes.
+- [ ] Current branch-head Android CI, emulator instrumentation tests, debug APK build, and artifact upload all pass. Rust formatting, tests, and Clippy passed on `570beb6f41cacc1c46be7aa664341efc69540500`; later branch commits did not change Rust sources.
+- [ ] Physical GPS, background, screen-off, notification, TTS, auto-pause, recovery, and widget test matrix passes using `docs/DEVICE_QA.md`.
 - [ ] Battery, thermal, long-duration, and Infinix/XOS tests pass.
 - [ ] Privacy/network audit and public privacy policy completed.
 - [ ] Signed release AAB built with publisher-managed upload key.
