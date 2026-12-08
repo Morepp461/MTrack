@@ -79,6 +79,9 @@ private fun MTrackApp() {
     var language by remember { mutableStateOf(prefs.getString("language", "id") ?: "id") }
     var theme by remember { mutableStateOf(prefs.getString("theme", "system") ?: "system") }
     var tts by remember { mutableStateOf(prefs.getBoolean("tts_enabled", false)) }
+    var gpsProfile by remember { mutableStateOf(prefs.getString("gps_profile", "balanced") ?: "balanced") }
+    var autoPause by remember { mutableStateOf(prefs.getBoolean("auto_pause_enabled", true)) }
+    var autoResume by remember { mutableStateOf(prefs.getBoolean("auto_resume_enabled", true)) }
     var confirmStop by remember { mutableStateOf(false) }
     var recoveryJourney by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
     val db = remember { JourneyDatabase.get(context) }
@@ -131,16 +134,47 @@ private fun MTrackApp() {
                 when (tab) {
                     1 -> HistoryScreen(db, language)
                     2 -> StatisticsScreen(db, ui, language)
-                    3 -> SettingsScreen(language, theme, tts, { value ->
-                        language = value
-                        prefs.edit().putString("language", value).apply()
-                    }, { value ->
-                        theme = value
-                        prefs.edit().putString("theme", value).apply()
-                    }, { value ->
-                        tts = value
-                        prefs.edit().putBoolean("tts_enabled", value).apply()
-                    })
+                    3 -> SettingsScreen(
+                        language = language,
+                        theme = theme,
+                        tts = tts,
+                        gpsProfile = gpsProfile,
+                        autoPause = autoPause,
+                        autoResume = autoResume,
+                        onLanguage = { value ->
+                            language = value
+                            prefs.edit().putString("language", value).apply()
+                        },
+                        onTheme = { value ->
+                            theme = value
+                            prefs.edit().putString("theme", value).apply()
+                        },
+                        onTts = { value ->
+                            tts = value
+                            prefs.edit().putBoolean("tts_enabled", value).apply()
+                        },
+                        onGpsProfile = { value ->
+                            gpsProfile = value
+                            prefs.edit().putString("gps_profile", value).apply()
+                            if (ui.status in 1..3) context.startService(
+                                Intent(context, TrackingService::class.java).setAction(TrackingService.ACTION_UPDATE_SETTINGS)
+                            )
+                        },
+                        onAutoPause = { value ->
+                            autoPause = value
+                            prefs.edit().putBoolean("auto_pause_enabled", value).apply()
+                            if (ui.status in 1..3) context.startService(
+                                Intent(context, TrackingService::class.java).setAction(TrackingService.ACTION_UPDATE_SETTINGS)
+                            )
+                        },
+                        onAutoResume = { value ->
+                            autoResume = value
+                            prefs.edit().putBoolean("auto_resume_enabled", value).apply()
+                            if (ui.status in 1..3) context.startService(
+                                Intent(context, TrackingService::class.java).setAction(TrackingService.ACTION_UPDATE_SETTINGS)
+                            )
+                        }
+                    )
                     else -> HomeScreen(
                         ui, mode, language, db,
                         onMode = { next ->
@@ -638,15 +672,26 @@ private fun StatisticsScreen(db: JourneyDatabase, ui: TrackingUiState, language:
 
 @Composable
 private fun SettingsScreen(
-    language: String, theme: String, tts: Boolean,
-    onLanguage: (String) -> Unit, onTheme: (String) -> Unit, onTts: (Boolean) -> Unit
+    language: String,
+    theme: String,
+    tts: Boolean,
+    gpsProfile: String,
+    autoPause: Boolean,
+    autoResume: Boolean,
+    onLanguage: (String) -> Unit,
+    onTheme: (String) -> Unit,
+    onTts: (Boolean) -> Unit,
+    onGpsProfile: (String) -> Unit,
+    onAutoPause: (Boolean) -> Unit,
+    onAutoResume: (Boolean) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
+    var gpsExpanded by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(tr("Pengaturan", "Settings", language), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Card {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(tr("Bahasa", "Language", language), fontWeight = FontWeight.SemiBold)
+                Text(tr("Bahasa aplikasi", "App language", language), fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { onLanguage("id") }) { Text(if (language == "id") "✓ Indonesia" else "Indonesia") }
                     OutlinedButton(onClick = { onLanguage("en") }) { Text(if (language == "en") "✓ English" else "English") }
@@ -662,6 +707,33 @@ private fun SettingsScreen(
                             DropdownMenuItem(text = { Text(value.replaceFirstChar { it.uppercase() }) }, onClick = { onTheme(value); expanded = false })
                         }
                     }
+                }
+                Divider()
+                Text(tr("Akurasi GPS", "GPS accuracy", language), fontWeight = FontWeight.SemiBold)
+                Box {
+                    OutlinedButton(onClick = { gpsExpanded = true }) {
+                        Text(if (gpsProfile == "high_accuracy") tr("Akurasi tinggi", "High accuracy", language) else tr("Seimbang", "Balanced", language))
+                    }
+                    DropdownMenu(gpsExpanded, { gpsExpanded = false }) {
+                        DropdownMenuItem(text = { Text(tr("Seimbang", "Balanced", language)) }, onClick = { onGpsProfile("balanced"); gpsExpanded = false })
+                        DropdownMenuItem(text = { Text(tr("Akurasi tinggi", "High accuracy", language)) }, onClick = { onGpsProfile("high_accuracy"); gpsExpanded = false })
+                    }
+                }
+                Text(tr("Akurasi tinggi dapat menggunakan lebih banyak baterai.", "High accuracy may use more battery.", language), style = MaterialTheme.typography.bodySmall)
+                Divider()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Auto Pause", fontWeight = FontWeight.SemiBold)
+                        Text(tr("Jeda otomatis ketika berhenti.", "Pause automatically when stationary.", language), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(checked = autoPause, onCheckedChange = onAutoPause)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Auto Resume", fontWeight = FontWeight.SemiBold)
+                        Text(tr("Lanjutkan setelah pergerakan terdeteksi konsisten.", "Resume after consistent movement is detected.", language), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(checked = autoResume, onCheckedChange = onAutoResume)
                 }
                 Divider()
                 Row(verticalAlignment = Alignment.CenterVertically) {
