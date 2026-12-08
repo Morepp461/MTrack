@@ -95,13 +95,20 @@ class JourneyDatabase internal constructor(context: Context) :
 
     fun createJourney(mode: Int): Long {
         val now = System.currentTimeMillis()
-        val id = writableDatabase.insertOrThrow("journeys", null, ContentValues().apply {
-            put("name", "Journey"); put("mode", mode); put("started_at", now); put("status", 1)
-        })
-        writableDatabase.insertOrThrow("journey_segments", null, ContentValues().apply {
-            put("journey_id", id); put("mode", mode); put("started_at", now)
-        })
-        return id
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val id = db.insertOrThrow("journeys", null, ContentValues().apply {
+                put("name", "Journey"); put("mode", mode); put("started_at", now); put("status", 1)
+            })
+            db.insertOrThrow("journey_segments", null, ContentValues().apply {
+                put("journey_id", id); put("mode", mode); put("started_at", now)
+            })
+            db.setTransactionSuccessful()
+            return id
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun importJourney(name: String, points: List<ImportedRoutePoint>): Long {
@@ -234,24 +241,37 @@ class JourneyDatabase internal constructor(context: Context) :
     fun finishJourney(journeyId: Long, values: LongArray?) {
         val db = writableDatabase
         val now = System.currentTimeMillis()
-        val content = ContentValues().apply {
-            put("ended_at", now); put("status", 4)
-            if (values != null && values.size >= 12) {
-                put("distance_m", values[1] / 1_000.0); put("total_ms", values[2])
-                put("moving_ms", values[3]); put("stopped_ms", values[4]); put("paused_ms", values[5])
-                if (values[7] >= 0) put("average_speed_moving_mps", values[7] / 1_000.0)
-                if (values[8] >= 0) put("average_speed_total_mps", values[8] / 1_000.0)
-                if (values[9] >= 0) put("max_speed_mps", values[9] / 1_000.0)
+        db.beginTransaction()
+        try {
+            val content = ContentValues().apply {
+                put("ended_at", now); put("status", 4)
+                if (values != null && values.size >= 12) {
+                    put("distance_m", values[1] / 1_000.0); put("total_ms", values[2])
+                    put("moving_ms", values[3]); put("stopped_ms", values[4]); put("paused_ms", values[5])
+                    if (values[7] >= 0) put("average_speed_moving_mps", values[7] / 1_000.0)
+                    if (values[8] >= 0) put("average_speed_total_mps", values[8] / 1_000.0)
+                    if (values[9] >= 0) put("max_speed_mps", values[9] / 1_000.0)
+                }
             }
-        }
-        db.update("journeys", content, "id = ?", arrayOf(journeyId.toString()))
-        db.execSQL("UPDATE journey_segments SET ended_at = ? WHERE journey_id = ? AND ended_at IS NULL", arrayOf(now, journeyId))
-        val finished = journeyById(journeyId)
-        if (finished != null) {
-            estimateCaloriesForJourney(journeyId, finished.mode, finished.movingMs)?.let { estimate ->
-                db.update("journeys", ContentValues().apply { put("calories_estimate", estimate) },
-                    "id = ?", arrayOf(journeyId.toString()))
+            db.update("journeys", content, "id = ?", arrayOf(journeyId.toString()))
+            db.execSQL(
+                "UPDATE journey_segments SET ended_at = ? WHERE journey_id = ? AND ended_at IS NULL",
+                arrayOf(now, journeyId)
+            )
+            val finished = journeyById(journeyId)
+            if (finished != null) {
+                estimateCaloriesForJourney(journeyId, finished.mode, finished.movingMs)?.let { estimate ->
+                    db.update(
+                        "journeys",
+                        ContentValues().apply { put("calories_estimate", estimate) },
+                        "id = ?",
+                        arrayOf(journeyId.toString())
+                    )
+                }
             }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
         }
     }
 
