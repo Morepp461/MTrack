@@ -9,6 +9,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -61,6 +62,26 @@ class JourneyDatabaseInstrumentedTest {
         assertEquals(0, database.recentJourneys().size)
         assertEquals(0, database.routePoints(journeyId).size)
     }
+    @Test
+    fun importedJourneyStoresRouteAndCalculatedDistanceAtomically() {
+        val id = database.importJourney(
+            "Imported GPX",
+            listOf(
+                ImportedRoutePoint(-7.95, 112.62, 1_800_000_000_000, 0, 450.0),
+                ImportedRoutePoint(-7.951, 112.621, 1_800_000_010_000, 10_000, 452.0)
+            )
+        )
+        val journey = database.journeyById(id)
+        val samples = database.exportSamples(id)
+        assertNotNull(journey)
+        assertEquals("Imported GPX", journey!!.name)
+        assertEquals(4, journey.status)
+        assertEquals(2, samples.size)
+        assertEquals("imported", samples.first().validationStatus)
+        assertTrue(journey.distanceM > 0.0)
+        assertEquals(10_000L, journey.totalMs)
+    }
+
     @Test
     fun versionOneDatabaseMigratesWithoutLosingJourneyOrGpsSamples() {
         database.close()
