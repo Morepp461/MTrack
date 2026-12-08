@@ -63,6 +63,7 @@ class JourneyDatabaseInstrumentedTest {
     }
     @Test
     fun versionOneDatabaseMigratesWithoutLosingJourneyOrGpsSamples() {
+        database.close()
         context.deleteDatabase("mtrack.db")
         val legacy = object : SQLiteOpenHelper(context, "mtrack.db", null, 1) {
             override fun onCreate(db: SQLiteDatabase) {
@@ -108,6 +109,7 @@ class JourneyDatabaseInstrumentedTest {
         legacy.close()
 
         val upgraded = JourneyDatabase(context)
+        database = upgraded
         try {
             val journey = upgraded.journeyById(journeyId)
             val sample = upgraded.latestSample(journeyId)
@@ -119,7 +121,6 @@ class JourneyDatabaseInstrumentedTest {
             assertEquals(112.62, sample.longitude, 0.000001)
             assertEquals(0L, sample.elapsedRealtimeMs)
         } finally {
-            upgraded.close()
             context.deleteDatabase("mtrack.db")
         }
     }
