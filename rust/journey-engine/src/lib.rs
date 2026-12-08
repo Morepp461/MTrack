@@ -238,6 +238,14 @@ impl JourneyEngine {
         })
     }
 
+    pub fn set_auto_pause_enabled(&mut self, enabled: bool) {
+        self.config.auto_pause_enabled = enabled;
+    }
+
+    pub fn set_auto_resume_enabled(&mut self, enabled: bool) {
+        self.config.auto_resume_enabled = enabled;
+    }
+
     fn advance_clock(&mut self, elapsed_realtime_ms: u64) -> Result<(), JourneyError> {
         let delta = elapsed_realtime_ms
             .checked_sub(self.last_elapsed_realtime_ms)
