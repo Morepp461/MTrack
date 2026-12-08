@@ -78,7 +78,7 @@ class JourneyDatabaseInstrumentedTest {
         assertEquals(4, journey.status)
         assertEquals(2, samples.size)
         assertEquals("imported", samples.first().validationStatus)
-        assertTrue(journey.isImported)
+        assertTrue(journey!!.isImported)
         assertTrue(journey.distanceM > 0.0)
         assertEquals(10_000L, journey.totalMs)
     }
