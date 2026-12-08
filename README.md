@@ -18,7 +18,7 @@ MTrack is an offline-first Android GPS journey tracker built from the Smart GPS 
 - Minute-based TTS with language/field/pause settings and audio-focus ducking request.
 - Local journey history, route detail, rename, notes, delete, comparison, and sharing.
 - OpenStreetMap live basemap, GPX import/export, CSV export, PDF report, shareable PNG image.
-- Speed/elevation graphs and a resizable home-screen widget.
+- Speed/elevation graphs, mode-weighted rough calorie estimates, and separate small/large home-screen widgets.
 - Interrupted-session recovery prompt that restores a session paused.
 
 ## Repository layout
