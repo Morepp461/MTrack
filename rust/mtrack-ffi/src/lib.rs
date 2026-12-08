@@ -44,8 +44,10 @@ fn snapshot_values(engine: &JourneyEngine) -> [jlong; 12] {
         s.stopped_duration_ms as jlong,
         s.paused_duration_ms as jlong,
         s.current_speed_mps.map_or(-1, |v| (v * 1_000.0) as jlong),
-        s.average_speed_mps_moving.map_or(-1, |v| (v * 1_000.0) as jlong),
-        s.average_speed_mps_total.map_or(-1, |v| (v * 1_000.0) as jlong),
+        s.average_speed_mps_moving
+            .map_or(-1, |v| (v * 1_000.0) as jlong),
+        s.average_speed_mps_total
+            .map_or(-1, |v| (v * 1_000.0) as jlong),
         s.max_speed_mps.map_or(-1, |v| (v * 1_000.0) as jlong),
         s.accepted_samples as jlong,
         s.rejected_samples as jlong,
@@ -97,10 +99,19 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativePa
     epoch_ms: jlong,
     elapsed_ms: jlong,
 ) -> jboolean {
-    let Ok(mut guard) = engine().lock() else { return JNI_FALSE; };
-    let Some(value) = guard.as_mut() else { return JNI_FALSE; };
-    if epoch_ms < 0 || elapsed_ms < 0 { return JNI_FALSE; }
-    if value.pause(PauseReason::Manual, epoch_ms, elapsed_ms as u64).is_ok() {
+    let Ok(mut guard) = engine().lock() else {
+        return JNI_FALSE;
+    };
+    let Some(value) = guard.as_mut() else {
+        return JNI_FALSE;
+    };
+    if epoch_ms < 0 || elapsed_ms < 0 {
+        return JNI_FALSE;
+    }
+    if value
+        .pause(PauseReason::Manual, epoch_ms, elapsed_ms as u64)
+        .is_ok()
+    {
         JNI_TRUE
     } else {
         JNI_FALSE
@@ -114,9 +125,15 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeRe
     epoch_ms: jlong,
     elapsed_ms: jlong,
 ) -> jboolean {
-    let Ok(mut guard) = engine().lock() else { return JNI_FALSE; };
-    let Some(value) = guard.as_mut() else { return JNI_FALSE; };
-    if epoch_ms < 0 || elapsed_ms < 0 { return JNI_FALSE; }
+    let Ok(mut guard) = engine().lock() else {
+        return JNI_FALSE;
+    };
+    let Some(value) = guard.as_mut() else {
+        return JNI_FALSE;
+    };
+    if epoch_ms < 0 || elapsed_ms < 0 {
+        return JNI_FALSE;
+    }
     if value.resume(epoch_ms, elapsed_ms as u64).is_ok() {
         JNI_TRUE
     } else {
@@ -130,9 +147,15 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeTi
     _class: JClass,
     elapsed_ms: jlong,
 ) -> jlongArray {
-    let Ok(mut guard) = engine().lock() else { return std::ptr::null_mut(); };
-    let Some(value) = guard.as_mut() else { return std::ptr::null_mut(); };
-    if elapsed_ms < 0 { return std::ptr::null_mut(); }
+    let Ok(mut guard) = engine().lock() else {
+        return std::ptr::null_mut();
+    };
+    let Some(value) = guard.as_mut() else {
+        return std::ptr::null_mut();
+    };
+    if elapsed_ms < 0 {
+        return std::ptr::null_mut();
+    }
     match value.tick(elapsed_ms as u64) {
         Ok(_) => write_array(&mut env, &snapshot_values(value)),
         Err(_) => std::ptr::null_mut(),
@@ -146,9 +169,15 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeSt
     epoch_ms: jlong,
     elapsed_ms: jlong,
 ) -> jboolean {
-    let Ok(mut guard) = engine().lock() else { return JNI_FALSE; };
-    let Some(value) = guard.as_mut() else { return JNI_FALSE; };
-    if epoch_ms < 0 || elapsed_ms < 0 { return JNI_FALSE; }
+    let Ok(mut guard) = engine().lock() else {
+        return JNI_FALSE;
+    };
+    let Some(value) = guard.as_mut() else {
+        return JNI_FALSE;
+    };
+    if epoch_ms < 0 || elapsed_ms < 0 {
+        return JNI_FALSE;
+    }
     if value.stop(epoch_ms, elapsed_ms as u64).is_ok() {
         JNI_TRUE
     } else {
@@ -164,10 +193,19 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeCh
     epoch_ms: jlong,
     elapsed_ms: jlong,
 ) -> jboolean {
-    let Ok(mut guard) = engine().lock() else { return JNI_FALSE; };
-    let Some(value) = guard.as_mut() else { return JNI_FALSE; };
-    if epoch_ms < 0 || elapsed_ms < 0 { return JNI_FALSE; }
-    if value.change_transport_mode(mode_from_int(mode), epoch_ms, elapsed_ms as u64).is_ok() {
+    let Ok(mut guard) = engine().lock() else {
+        return JNI_FALSE;
+    };
+    let Some(value) = guard.as_mut() else {
+        return JNI_FALSE;
+    };
+    if epoch_ms < 0 || elapsed_ms < 0 {
+        return JNI_FALSE;
+    }
+    if value
+        .change_transport_mode(mode_from_int(mode), epoch_ms, elapsed_ms as u64)
+        .is_ok()
+    {
         JNI_TRUE
     } else {
         JNI_FALSE
@@ -184,9 +222,15 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeIn
     elapsed_ms: jlong,
     accuracy_m: jdouble,
 ) -> jlongArray {
-    let Ok(mut guard) = engine().lock() else { return std::ptr::null_mut(); };
-    let Some(value) = guard.as_mut() else { return std::ptr::null_mut(); };
-    if epoch_ms < 0 || elapsed_ms < 0 { return std::ptr::null_mut(); }
+    let Ok(mut guard) = engine().lock() else {
+        return std::ptr::null_mut();
+    };
+    let Some(value) = guard.as_mut() else {
+        return std::ptr::null_mut();
+    };
+    if epoch_ms < 0 || elapsed_ms < 0 {
+        return std::ptr::null_mut();
+    }
 
     let sample = LocationSample {
         latitude_deg: latitude,
@@ -198,7 +242,14 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeIn
     match value.ingest_location(sample, elapsed_ms as u64) {
         Ok(update) => {
             let mut values = [0_i64; 13];
-            values[0] = if matches!(update.decision, mtrack_gps_engine::SampleDecision::Accepted { .. }) { 1 } else { 0 };
+            values[0] = if matches!(
+                update.decision,
+                mtrack_gps_engine::SampleDecision::Accepted { .. }
+            ) {
+                1
+            } else {
+                0
+            };
             values[1..].copy_from_slice(&snapshot_values(value));
             write_array(&mut env, &values)
         }
@@ -211,8 +262,12 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeSn
     mut env: JNIEnv,
     _class: JClass,
 ) -> jlongArray {
-    let Ok(guard) = engine().lock() else { return std::ptr::null_mut(); };
-    let Some(value) = guard.as_ref() else { return std::ptr::null_mut(); };
+    let Ok(guard) = engine().lock() else {
+        return std::ptr::null_mut();
+    };
+    let Some(value) = guard.as_ref() else {
+        return std::ptr::null_mut();
+    };
     write_array(&mut env, &snapshot_values(value))
 }
 
