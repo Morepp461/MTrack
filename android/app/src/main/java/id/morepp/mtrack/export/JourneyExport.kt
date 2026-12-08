@@ -3,7 +3,6 @@ package id.morepp.mtrack.export
 import id.morepp.mtrack.data.JourneyRecord
 import id.morepp.mtrack.data.JourneySample
 import java.time.Instant
-import java.util.Locale
 
 object JourneyExport {
     fun toGpx(journey: JourneyRecord, samples: List<JourneySample>): String = buildString {
@@ -15,7 +14,6 @@ object JourneyExport {
             append("    <trkpt lat=\"").append(sample.latitude).append("\" lon=\"").append(sample.longitude).append("\">")
             sample.altitudeM?.let { append("<ele>").append(it).append("</ele>") }
             append("<time>").append(Instant.ofEpochMilli(sample.timestampMs)).append("</time>")
-            sample.accuracyM?.let { append("<extensions><accuracy>").append(it).append("</accuracy></extensions>") }
             appendLine("</trkpt>")
         }
         appendLine("  </trkseg></trk>")
