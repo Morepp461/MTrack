@@ -102,10 +102,10 @@ For each suitable mode:
 
 - [ ] Import a valid GPX, inspect its route preview, cancel once to confirm no journey is inserted, then confirm import and verify the History list and detail explicitly label it as Imported GPX, not a live GPS recording.
 - [ ] Reject malformed, oversized, invalid-coordinate, or non-chronological GPX input with a clear message.
-- [ ] Export GPX and open it in a compatible viewer.
-- [ ] Export CSV and open it in a spreadsheet.
-- [ ] Export PDF and inspect pagination, units, route, and notes.
-- [ ] Share a PNG summary and confirm it is not clipped.
+- [ ] Export GPX and open it in a compatible viewer; verify metadata preserves whether the journey was imported.
+- [ ] Export CSV and open it in a spreadsheet; verify the journey_source column distinguishes imported GPX from MTrack GPS recordings.
+- [ ] Export PDF and inspect pagination, units, route, notes, and imported-source label.
+- [ ] Share a PNG summary and confirm it is not clipped and carries the correct source label.
 - [ ] Confirm export and sharing do not upload journey data to an MTrack server.
 
 ## Settings, widgets, and device behavior
