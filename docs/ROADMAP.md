@@ -69,8 +69,8 @@ A checkbox is complete only when backed by code and evidence. Source implementat
 - [ ] Publisher review and release approval.
 
 ## Approved extensions after core release gate
-- [ ] Mountain Mode with temperature and trip context.
-- [ ] Supported smartwatch interoperability.
+- [ ] Mountain Mode must include temperature information and trip-support functionality. Detailed data fields and UX behavior are not yet approved, so do not invent them during implementation.
+- [ ] Smartwatch interoperability is a cross-brand goal only through integrations actually supported by the device/platform. Do not claim universal compatibility or invent device protocols.
 
 ## Definition of done
 
