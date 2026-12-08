@@ -348,6 +348,7 @@ class TrackingService : Service(), LocationListener {
         val distance = state.getOrElse(1) { 0 } / if (imperial) 1_609_344.0 else 1_000_000.0
         val speedFactor = if (imperial) 2.236936 else 3.6
         val distanceUnit = if (imperial) "mi" else "km"
+        val speedUnit = if (imperial) "mph" else "km/h"
         val speed = state.getOrNull(6)?.takeIf { it >= 0 }?.div(1_000.0)?.times(speedFactor)
         val average = state.getOrNull(7)?.takeIf { it >= 0 }?.div(1_000.0)?.times(speedFactor)
         val body = "${formatDuration(state.getOrElse(2) { 0 })} · ${"%.2f".format(Locale.US, distance)} $distanceUnit" +
