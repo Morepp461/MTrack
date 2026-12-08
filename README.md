@@ -49,6 +49,12 @@ gradle --no-daemon assembleDebug
 
 The debug APK is written to `android/app/build/outputs/apk/debug/`. GitHub Actions builds the native libraries, runs Rust checks, Android lint/unit tests, emulator instrumentation tests, and uploads a debug APK artifact when successful.
 
+## QA and release readiness
+
+- Physical-device execution checklist: [`docs/DEVICE_QA.md`](docs/DEVICE_QA.md).
+- Implementation evidence and unresolved release gates: [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).
+- Detailed milestones: [`docs/ROADMAP.md`](docs/ROADMAP.md).
+
 ## Release status
 
 The current branch contains substantial implementation, but it is **not yet declared ready to publish**. Current branch-head Android CI, emulator instrumentation, physical-device GPS/background/recovery tests, signed release build, privacy review, and store declarations remain release gates. A CI debug APK is not a substitute for a signed and physically tested release build.
