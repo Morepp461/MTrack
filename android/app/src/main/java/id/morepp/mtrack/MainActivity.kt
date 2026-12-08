@@ -341,7 +341,7 @@ private fun HomeScreen(
             }
         }
         Text(
-            tr("GPS: " + gpsStatusLabel(ui.gpsStatus, language), "GPS: " + gpsStatusLabel(ui.gpsStatus, language), language),
+            tr("GPS: " + gpsStatusLabel(if (ui.status == 0) -1 else ui.gpsStatus, language), "GPS: " + gpsStatusLabel(if (ui.status == 0) -1 else ui.gpsStatus, language), language),
             style = MaterialTheme.typography.labelMedium,
             color = when (ui.gpsStatus) { 1 -> Color(0xFF43A047); 2 -> Color(0xFFFFA000); 3 -> Red; else -> MaterialTheme.colorScheme.onSurfaceVariant }
         )
@@ -1066,6 +1066,7 @@ else listOf("Jalan kaki", "Lari", "Sepeda", "Sepeda motor", "Mobil", "Bus", "Ker
 
 private fun modeName(mode: Int, language: String) = modeNames(language).getOrElse(mode) { modeNames(language).last() }
 private fun gpsStatusLabel(status: Int, language: String) = when (status) {
+    -1 -> tr("Tidak aktif", "Not active", language)
     1 -> tr("Baik", "Good", language)
     2 -> tr("Lemah", "Weak", language)
     3 -> tr("Tidak tersedia", "Unavailable", language)
