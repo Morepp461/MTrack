@@ -1,23 +1,33 @@
 # MTrack
 
-MTrack is an offline-first Android GPS journey tracker, rebuilt from the original Smart GPS Tracker requirements. The legacy repository remains separate and untouched.
+MTrack is an offline-first Android GPS journey tracker built from the Smart GPS Tracker product requirements. The legacy repository remains separate and untouched.
 
 ## Product constraints
 
-- Android native application.
-- Rust owns GPS validation, journey state, movement timing, distance, and statistics logic.
-- Kotlin + Jetpack Compose owns Android framework integration and the application UI.
-- Local SQLite storage; no account, cloud sync, location upload, or advertising.
-- Indonesian and English; Light, Dark, and System themes.
-- All original initial-release requirements remain in scope.
+- Native Android application using Kotlin and Jetpack Compose.
+- Rust owns GPS validation, journey state, distance, and monotonic movement timing.
+- Local SQLite storage; no account, cloud sync, advertising, or MTrack-operated location upload.
+- Indonesian and English interface; Light, Dark, and System themes.
+- All original PRD Initial Release requirements remain the acceptance baseline.
+
+## Current source capabilities
+
+- Eight transport modes and multi-mode journey segments.
+- GPS foreground service, balanced/high-accuracy profiles, GPS signal status, and notification controls.
+- Manual and automatic pause/resume with separate moving, stopped, and paused time.
+- Minute-based TTS with language/field/pause settings and audio-focus ducking request.
+- Local journey history, route detail, rename, notes, delete, comparison, and sharing.
+- OpenStreetMap live basemap, GPX import/export, CSV export, PDF report, shareable PNG image.
+- Speed/elevation graphs and a resizable home-screen widget.
+- Interrupted-session recovery prompt that restores a session paused.
 
 ## Repository layout
 
-- `android/app`: Android application, Compose UI, foreground tracking service, local SQLite store.
-- `rust/gps-engine`: coordinate validation, GPS filtering, distance calculation.
+- `android/app`: Android application, Compose UI, foreground tracking service, SQLite store, widget, import/export.
+- `rust/gps-engine`: coordinate validation, GPS filtering, distance primitives.
 - `rust/journey-engine`: journey state machine, multi-mode segments, monotonic timers.
-- `rust/mtrack-ffi`: Android JNI bridge to the Rust journey engine.
-- `docs`: product, architecture, data, UI/UX, API, testing, and roadmap specifications.
+- `rust/mtrack-ffi`: Android JNI bridge.
+- `docs`: implementation status, roadmap, privacy, terms, store listing, and release checklist.
 
 ## Build requirements
 
@@ -25,26 +35,26 @@ MTrack is an offline-first Android GPS journey tracker, rebuilt from the origina
 - Android SDK Platform 36
 - Android NDK 28.2.13676358
 - Gradle 9.6.0
-- Rust stable (minimum 1.82)
-- Android Rust target `aarch64-linux-android`
+- Rust stable
+- Android Rust targets `aarch64-linux-android` and `x86_64-linux-android`
 - `cargo-ndk`
 
-Build the native Rust library, then the Android debug APK:
+Build the Rust Android libraries and debug APK:
 
 ```bash
 cargo install cargo-ndk --locked
-cargo ndk -t arm64-v8a -o android/app/src/main/jniLibs build --release -p mtrack-ffi
+cargo ndk -t arm64-v8a -t x86_64 -o android/app/src/main/jniLibs build --release -p mtrack-ffi
 gradle --no-daemon assembleDebug
 ```
 
-The debug APK is written to `android/app/build/outputs/apk/debug/`. GitHub Actions performs the same native and Android build and publishes the APK as a workflow artifact.
+The debug APK is written to `android/app/build/outputs/apk/debug/`. GitHub Actions builds the native libraries, runs Rust checks, Android lint/unit tests, emulator instrumentation tests, and uploads a debug APK artifact when successful.
 
-## Current status
+## Release status
 
-The repository now contains the Android project shell, Rust GPS and journey engines, a JNI bridge, local SQLite journey/sample storage, a location foreground service, and an initial Compose dashboard/navigation shell.
+The current branch contains substantial implementation, but it is **not yet declared ready to publish**. Current branch-head Android CI, emulator instrumentation, physical-device GPS/background/recovery tests, signed release build, privacy review, and store declarations remain release gates. A CI debug APK is not a substitute for a signed and physically tested release build.
 
-This is an implementation milestone, **not a release-complete application**. The map basemap/provider, checkpoint recovery, full history editing/comparison, detailed analytics/graphs/calorie estimate, GPX/CSV/PDF/share exports, widgets, GPX import, Mountain Mode, and supported smartwatch integrations still require implementation. Physical-device GPS, battery, OEM background behavior, and release-signing tests are also outstanding. See [Implementation Status](docs/IMPLEMENTATION_STATUS.md) and [Roadmap](docs/ROADMAP.md).
+See [Implementation Status](docs/IMPLEMENTATION_STATUS.md), [Roadmap](docs/ROADMAP.md), and [Release Checklist](docs/RELEASE_CHECKLIST.md).
 
 ## Privacy
 
-MTrack records location only after the user explicitly starts a journey. Journey records and accepted location samples are stored locally. No account or app-owned location upload is implemented. Online map tile requests, once a provider is selected, must be reviewed and documented separately.
+Journey data is stored locally. Online OpenStreetMap tile requests require internet and may expose the requested map tiles and device network metadata to the tile provider. Text-to-speech privacy depends on the Android TTS engine selected on the device. See [Privacy Policy draft](docs/PRIVACY_POLICY.md).
