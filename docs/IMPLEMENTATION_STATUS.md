@@ -28,8 +28,10 @@ Status is evidence-based. A screen or documented requirement is not considered i
 - [ ] Verify Android compilation and APK artifact from GitHub Actions.
 - [ ] Verify JNI library loading and Rust calls on an actual Android arm64 device.
 - [ ] Verify live GPS, permissions, notification actions, and foreground tracking.
-- [ ] Persist and restore a versioned Rust engine checkpoint after process death/reboot.
-- [ ] Correctly recover interrupted sessions with Recover / Finish / Discard.
+- [x] Restore the Rust journey engine from persisted local metrics and the last accepted GPS sample.
+- [x] Detect stale active sessions across process death/reboot and present Recover / Finish / Discard.
+- [x] Recover into a paused state and exclude device/app downtime from journey duration.
+- [ ] Verify recovery behavior under real process termination and device reboot on physical devices.
 - [ ] Verify monotonic timestamp handling across all location providers and reboot boundaries.
 - [ ] Verify live basemap tile delivery, caching behavior, and route usability on physical devices and poor networks.
 - [ ] Implement full history detail with route map and export/share-image; rename, notes, delete, text share, and two-journey comparison are implemented.
@@ -41,7 +43,8 @@ Status is evidence-based. A screen or documented requirement is not considered i
 - [ ] Implement complete GPS profile controls and adaptive sampling.
 - [ ] Implement TTS field selection, pause announcements, and language/voice availability UX.
 - [ ] Implement Mountain Mode and supported smartwatch integrations as approved extensions.
-- [ ] Add legacy-v1-to-v2 database migration instrumentation test and broader end-to-end tests.
+- [x] Add instrumentation coverage for legacy-v1-to-v3 migration without losing journey/sample records.
+- [ ] Add broader end-to-end tests for background lifecycle, recovery, exports, and notification controls.
 - [ ] Test battery usage, screen-off tracking, process termination, Android restrictions, and Infinix/XOS behavior on physical devices.
 - [ ] Complete privacy review, release signing, APK install/upgrade test, and final release notes.
 
