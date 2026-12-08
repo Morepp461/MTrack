@@ -7,6 +7,9 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.net.Uri
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.provider.Settings as AndroidSettings
 import android.speech.tts.TextToSpeech
 import android.widget.Toast
@@ -1079,6 +1082,16 @@ private fun SettingsScreen(
                 }
                 val ttsContext = LocalContext.current
                 TextButton(onClick = {
+                    val audioManager = ttsContext.getSystemService(AudioManager::class.java)
+                    val focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                        .setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                .build()
+                        )
+                        .setOnAudioFocusChangeListener { }
+                        .build()
                     var testEngine: TextToSpeech? = null
                     testEngine = TextToSpeech(ttsContext) { status ->
                         val engine = testEngine
@@ -1089,12 +1102,20 @@ private fun SettingsScreen(
                                 else -> if (language == "en") Locale.US else Locale("id", "ID")
                             }
                             val availability = engine.setLanguage(locale)
-                            if (availability >= TextToSpeech.LANG_AVAILABLE) {
+                            if (availability >= TextToSpeech.LANG_AVAILABLE &&
+                                audioManager.requestAudioFocus(focusRequest) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+                            ) {
                                 engine.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                                     override fun onStart(utteranceId: String?) = Unit
-                                    override fun onDone(utteranceId: String?) { engine.shutdown() }
+                                    override fun onDone(utteranceId: String?) {
+                                        audioManager.abandonAudioFocusRequest(focusRequest)
+                                        engine.shutdown()
+                                    }
                                     @Deprecated("Deprecated in Java")
-                                    override fun onError(utteranceId: String?) { engine.shutdown() }
+                                    override fun onError(utteranceId: String?) {
+                                        audioManager.abandonAudioFocusRequest(focusRequest)
+                                        engine.shutdown()
+                                    }
                                 })
                                 engine.speak(
                                     if (locale.language == "en") "MTrack voice test. Your journey data stays on this device."
@@ -1102,7 +1123,8 @@ private fun SettingsScreen(
                                     TextToSpeech.QUEUE_FLUSH, null, "mtrack-test-voice"
                                 )
                             } else {
-                                Toast.makeText(ttsContext, tr("Bahasa suara tidak tersedia.", "Selected voice language is unavailable.", language), Toast.LENGTH_LONG).show()
+                                audioManager.abandonAudioFocusRequest(focusRequest)
+                                Toast.makeText(ttsContext, tr("Bahasa suara atau fokus audio tidak tersedia.", "Voice language or audio focus is unavailable.", language), Toast.LENGTH_LONG).show()
                                 engine.shutdown()
                             }
                         } else {
