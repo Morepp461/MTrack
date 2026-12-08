@@ -79,6 +79,12 @@ private fun MTrackApp() {
     var language by remember { mutableStateOf(prefs.getString("language", "id") ?: "id") }
     var theme by remember { mutableStateOf(prefs.getString("theme", "system") ?: "system") }
     var tts by remember { mutableStateOf(prefs.getBoolean("tts_enabled", false)) }
+    var ttsLanguage by remember { mutableStateOf(prefs.getString("tts_language", "app") ?: "app") }
+    var ttsAnnouncePause by remember { mutableStateOf(prefs.getBoolean("tts_announce_pause", false)) }
+    var ttsDuration by remember { mutableStateOf(prefs.getBoolean("tts_duration", true)) }
+    var ttsDistance by remember { mutableStateOf(prefs.getBoolean("tts_distance", true)) }
+    var ttsCurrentSpeed by remember { mutableStateOf(prefs.getBoolean("tts_current_speed", true)) }
+    var ttsAverageSpeed by remember { mutableStateOf(prefs.getBoolean("tts_average_speed", true)) }
     var gpsProfile by remember { mutableStateOf(prefs.getString("gps_profile", "balanced") ?: "balanced") }
     var autoPause by remember { mutableStateOf(prefs.getBoolean("auto_pause_enabled", true)) }
     var autoResume by remember { mutableStateOf(prefs.getBoolean("auto_resume_enabled", true)) }
@@ -138,6 +144,12 @@ private fun MTrackApp() {
                         language = language,
                         theme = theme,
                         tts = tts,
+                        ttsLanguage = ttsLanguage,
+                        ttsAnnouncePause = ttsAnnouncePause,
+                        ttsDuration = ttsDuration,
+                        ttsDistance = ttsDistance,
+                        ttsCurrentSpeed = ttsCurrentSpeed,
+                        ttsAverageSpeed = ttsAverageSpeed,
                         gpsProfile = gpsProfile,
                         autoPause = autoPause,
                         autoResume = autoResume,
@@ -152,6 +164,30 @@ private fun MTrackApp() {
                         onTts = { value ->
                             tts = value
                             prefs.edit().putBoolean("tts_enabled", value).apply()
+                        },
+                        onTtsLanguage = { value ->
+                            ttsLanguage = value
+                            prefs.edit().putString("tts_language", value).apply()
+                        },
+                        onTtsAnnouncePause = { value ->
+                            ttsAnnouncePause = value
+                            prefs.edit().putBoolean("tts_announce_pause", value).apply()
+                        },
+                        onTtsDuration = { value ->
+                            ttsDuration = value
+                            prefs.edit().putBoolean("tts_duration", value).apply()
+                        },
+                        onTtsDistance = { value ->
+                            ttsDistance = value
+                            prefs.edit().putBoolean("tts_distance", value).apply()
+                        },
+                        onTtsCurrentSpeed = { value ->
+                            ttsCurrentSpeed = value
+                            prefs.edit().putBoolean("tts_current_speed", value).apply()
+                        },
+                        onTtsAverageSpeed = { value ->
+                            ttsAverageSpeed = value
+                            prefs.edit().putBoolean("tts_average_speed", value).apply()
                         },
                         onGpsProfile = { value ->
                             gpsProfile = value
@@ -675,12 +711,24 @@ private fun SettingsScreen(
     language: String,
     theme: String,
     tts: Boolean,
+    ttsLanguage: String,
+    ttsAnnouncePause: Boolean,
+    ttsDuration: Boolean,
+    ttsDistance: Boolean,
+    ttsCurrentSpeed: Boolean,
+    ttsAverageSpeed: Boolean,
     gpsProfile: String,
     autoPause: Boolean,
     autoResume: Boolean,
     onLanguage: (String) -> Unit,
     onTheme: (String) -> Unit,
     onTts: (Boolean) -> Unit,
+    onTtsLanguage: (String) -> Unit,
+    onTtsAnnouncePause: (Boolean) -> Unit,
+    onTtsDuration: (Boolean) -> Unit,
+    onTtsDistance: (Boolean) -> Unit,
+    onTtsCurrentSpeed: (Boolean) -> Unit,
+    onTtsAverageSpeed: (Boolean) -> Unit,
     onGpsProfile: (String) -> Unit,
     onAutoPause: (Boolean) -> Unit,
     onAutoResume: (Boolean) -> Unit
@@ -743,11 +791,31 @@ private fun SettingsScreen(
                     }
                     Switch(checked = tts, onCheckedChange = onTts)
                 }
+                Text(tr("Bahasa suara", "Voice language", language), fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(onClick = { onTtsLanguage("app") }) { Text(if (ttsLanguage == "app") "✓ App" else "App") }
+                    OutlinedButton(onClick = { onTtsLanguage("id") }) { Text(if (ttsLanguage == "id") "✓ ID" else "ID") }
+                    OutlinedButton(onClick = { onTtsLanguage("en") }) { Text(if (ttsLanguage == "en") "✓ EN" else "EN") }
+                }
+                Text(tr("Informasi yang dibacakan", "Spoken information", language), fontWeight = FontWeight.SemiBold)
+                SettingSwitch(tr("Durasi", "Duration", language), ttsDuration, onTtsDuration)
+                SettingSwitch(tr("Jarak", "Distance", language), ttsDistance, onTtsDistance)
+                SettingSwitch(tr("Kecepatan saat ini", "Current speed", language), ttsCurrentSpeed, onTtsCurrentSpeed)
+                SettingSwitch(tr("Kecepatan rata-rata", "Average speed", language), ttsAverageSpeed, onTtsAverageSpeed)
+                SettingSwitch(tr("Umumkan jeda dan lanjutkan", "Announce pause and resume", language), ttsAnnouncePause, onTtsAnnouncePause)
             }
         }
         Text(tr("MTrack menyimpan perjalanan di perangkat. Tidak perlu akun dan tidak mengunggah riwayat lokasi.",
             "MTrack stores journeys on this device. No account and no location-history uploads.", language))
         Text("MTrack 0.1.0 · Morepp", style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun SettingSwitch(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
