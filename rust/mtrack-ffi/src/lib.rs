@@ -1,7 +1,7 @@
 #![allow(unsafe_code)]
 #![allow(non_snake_case)]
 
-use jni::objects::JClass;
+use jni::objects::JObject;
 use jni::sys::{jboolean, jdouble, jint, jlong, jlongArray, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
 use mtrack_gps_engine::LocationSample;
@@ -68,7 +68,7 @@ fn write_array(env: &mut JNIEnv<'_>, values: &[jlong]) -> jlongArray {
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeStart(
     _env: JNIEnv,
-    _class: JClass,
+    _this: JObject<'_>,
     mode: jint,
     epoch_ms: jlong,
     elapsed_ms: jlong,
@@ -96,7 +96,7 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeSt
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativePause(
     _env: JNIEnv,
-    _class: JClass,
+    _this: JObject<'_>,
     epoch_ms: jlong,
     elapsed_ms: jlong,
 ) -> jboolean {
@@ -122,7 +122,7 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativePa
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeResume(
     _env: JNIEnv,
-    _class: JClass,
+    _this: JObject<'_>,
     epoch_ms: jlong,
     elapsed_ms: jlong,
 ) -> jboolean {
@@ -145,7 +145,7 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeRe
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeTick(
     mut env: JNIEnv,
-    _class: JClass,
+    _this: JObject<'_>,
     elapsed_ms: jlong,
 ) -> jlongArray {
     let Ok(mut guard) = engine().lock() else {
@@ -166,7 +166,7 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeTi
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeStop(
     _env: JNIEnv,
-    _class: JClass,
+    _this: JObject<'_>,
     epoch_ms: jlong,
     elapsed_ms: jlong,
 ) -> jboolean {
@@ -189,7 +189,7 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeSt
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeChangeMode(
     _env: JNIEnv,
-    _class: JClass,
+    _this: JObject<'_>,
     mode: jint,
     epoch_ms: jlong,
     elapsed_ms: jlong,
@@ -216,7 +216,7 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeCh
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeIngest(
     mut env: JNIEnv,
-    _class: JClass,
+    _this: JObject<'_>,
     latitude: jdouble,
     longitude: jdouble,
     epoch_ms: jlong,
@@ -262,7 +262,7 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeIn
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeSnapshot(
     mut env: JNIEnv,
-    _class: JClass,
+    _this: JObject<'_>,
 ) -> jlongArray {
     let Ok(guard) = engine().lock() else {
         return std::ptr::null_mut();
@@ -276,7 +276,7 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeSn
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeReset(
     _env: JNIEnv,
-    _class: JClass,
+    _this: JObject<'_>,
 ) {
     if let Ok(mut guard) = engine().lock() {
         *guard = None;
