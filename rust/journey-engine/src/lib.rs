@@ -395,6 +395,7 @@ mod tests {
             latitude_deg: lat,
             longitude_deg: lon,
             timestamp_epoch_ms: time,
+            elapsed_realtime_ms: time as u64,
             horizontal_accuracy_m: Some(4.0),
             reported_speed_mps: None,
         }
