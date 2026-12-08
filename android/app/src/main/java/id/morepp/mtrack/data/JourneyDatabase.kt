@@ -384,12 +384,20 @@ class JourneyDatabase internal constructor(context: Context) :
     }
 
     fun routePoints(journeyId: Long, limit: Int = 2_000): List<RoutePoint> {
-        val points = mutableListOf<RoutePoint>()
+        val all = mutableListOf<RoutePoint>()
         readableDatabase.rawQuery(
-            "SELECT latitude,longitude FROM location_samples WHERE journey_id=? AND validation_status IN ('accepted','imported') ORDER BY timestamp_ms ASC LIMIT ?",
-            arrayOf(journeyId.toString(), limit.toString())
-        ).use { c -> while (c.moveToNext()) points += RoutePoint(c.getDouble(0), c.getDouble(1)) }
-        return points
+            "SELECT latitude,longitude FROM location_samples WHERE journey_id=? AND validation_status IN ('accepted','imported') ORDER BY timestamp_ms ASC",
+            arrayOf(journeyId.toString())
+        ).use { cursor ->
+            while (cursor.moveToNext()) all += RoutePoint(cursor.getDouble(0), cursor.getDouble(1))
+        }
+        val safeLimit = limit.coerceAtLeast(2)
+        if (all.size <= safeLimit) return all
+        val lastIndex = all.lastIndex
+        return List(safeLimit) { index ->
+            val sourceIndex = (index * lastIndex / (safeLimit - 1.0)).toInt().coerceIn(0, lastIndex)
+            all[sourceIndex]
+        }
     }
 
     fun exportSamples(journeyId: Long): List<JourneySample> {
