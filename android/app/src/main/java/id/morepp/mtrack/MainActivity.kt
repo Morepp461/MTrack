@@ -755,7 +755,25 @@ private fun StatisticsScreen(db: JourneyDatabase, ui: TrackingUiState, language:
     val distance = rows.sumOf { it.distanceM }
     val duration = rows.sumOf { it.totalMs }
     val moving = rows.sumOf { it.movingMs }
-    Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val latest = rows.firstOrNull()
+    val samples = remember(latest?.id) { latest?.let { db.exportSamples(it.id) }.orEmpty() }
+    val speedValues = remember(samples) {
+        samples.zipWithNext().mapNotNull { (a, b) ->
+            val elapsedSeconds = (b.elapsedRealtimeMs - a.elapsedRealtimeMs) / 1_000.0
+            if (elapsedSeconds <= 0.0) null else {
+                val lat1 = Math.toRadians(a.latitude)
+                val lat2 = Math.toRadians(b.latitude)
+                val dLat = Math.toRadians(b.latitude - a.latitude)
+                val dLon = Math.toRadians(b.longitude - a.longitude)
+                val h = kotlin.math.sin(dLat / 2).let { it * it } +
+                    kotlin.math.cos(lat1) * kotlin.math.cos(lat2) * kotlin.math.sin(dLon / 2).let { it * it }
+                (2 * 6_371_000.0 * kotlin.math.asin(kotlin.math.sqrt(h.coerceIn(0.0, 1.0))) / elapsedSeconds) * 3.6
+            }
+        }.filter { it.isFinite() && it >= 0.0 }
+    }
+    val elevationValues = remember(samples) { samples.mapNotNull { it.altitudeM?.takeIf { v -> v.isFinite() } } }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(tr("Statistik", "Statistics", language), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Metric(tr("Jumlah perjalanan", "Journeys", language), rows.size.toString(), Modifier.fillMaxWidth())
         Metric(tr("Total jarak", "Total distance", language), "%.2f km".format(Locale.US, distance / 1_000), Modifier.fillMaxWidth())
@@ -765,9 +783,45 @@ private fun StatisticsScreen(db: JourneyDatabase, ui: TrackingUiState, language:
         Text(tr("Sesi saat ini", "Current session", language), fontWeight = FontWeight.SemiBold)
         Metric(tr("Jarak aktif", "Current distance", language), "%.2f km".format(Locale.US, ui.distanceM / 1_000), Modifier.fillMaxWidth())
         Metric(tr("Durasi aktif", "Current duration", language), formatDuration(ui.totalMs), Modifier.fillMaxWidth())
-        Text(tr("Grafik kecepatan, elevasi, dan estimasi kalori masih dalam pengerjaan.",
-            "Speed/elevation charts and calorie estimates are still in development.", language),
-            style = MaterialTheme.typography.bodySmall)
+        Divider()
+        Text(tr("Perjalanan terbaru", "Latest journey", language), fontWeight = FontWeight.SemiBold)
+        if (latest == null) {
+            Text(tr("Belum ada perjalanan tersimpan.", "No saved journeys yet.", language), style = MaterialTheme.typography.bodySmall)
+        } else {
+            Text(latest.name, fontWeight = FontWeight.SemiBold)
+            Metric(tr("Kecepatan rata-rata saat bergerak", "Average moving speed", language),
+                latest.averageSpeedMovingMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—", Modifier.fillMaxWidth())
+            Metric(tr("Kecepatan rata-rata total", "Average total speed", language),
+                latest.averageSpeedTotalMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—", Modifier.fillMaxWidth())
+            Metric(tr("Kecepatan maksimum", "Maximum speed", language),
+                latest.maxSpeedMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—", Modifier.fillMaxWidth())
+            Text(tr("Grafik kecepatan · perjalanan terbaru", "Speed graph · latest journey", language), fontWeight = FontWeight.SemiBold)
+            if (speedValues.size >= 2) MiniLineGraph(speedValues) else Text(tr("Data kecepatan tidak tersedia.", "Speed data unavailable.", language), style = MaterialTheme.typography.bodySmall)
+            Text(tr("Grafik elevasi · perjalanan terbaru", "Elevation graph · latest journey", language), fontWeight = FontWeight.SemiBold)
+            if (elevationValues.size >= 2) MiniLineGraph(elevationValues) else Text(tr("Data elevasi tidak tersedia.", "Elevation data unavailable.", language), style = MaterialTheme.typography.bodySmall)
+            Metric(tr("Estimasi kalori", "Calories estimate", language), tr("Tidak tersedia", "Unavailable", language), Modifier.fillMaxWidth())
+            Text(tr("Estimasi kalori tidak ditampilkan karena belum ada data personal yang cukup untuk menghitungnya secara bertanggung jawab.",
+                "Calories are unavailable because there is not enough personal information to calculate a meaningful estimate.", language),
+                style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun MiniLineGraph(values: List<Double>) {
+    Canvas(Modifier.fillMaxWidth().height(116.dp)) {
+        if (values.size < 2) return@Canvas
+        val minValue = values.minOrNull() ?: return@Canvas
+        val maxValue = values.maxOrNull() ?: return@Canvas
+        val range = (maxValue - minValue).takeIf { it > 0.000001 } ?: 1.0
+        val path = Path()
+        values.forEachIndexed { index, value ->
+            val x = size.width * index / (values.size - 1).toFloat()
+            val y = size.height - ((value - minValue) / range).toFloat() * (size.height - 8.dp.toPx()) - 4.dp.toPx()
+            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        drawLine(Color.Gray.copy(alpha = 0.35f), Offset(0f, size.height - 1f), Offset(size.width, size.height - 1f), 1.dp.toPx())
+        drawPath(path, Red, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
     }
 }
 
