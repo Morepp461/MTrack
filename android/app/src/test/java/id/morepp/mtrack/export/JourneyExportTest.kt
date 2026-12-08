@@ -63,6 +63,8 @@ class JourneyExportTest {
         assertTrue(output.contains("sample,7,Morning ride,2"))
         assertTrue(output.contains("-7.95,112.62"))
         assertTrue(output.contains("accepted"))
+        val rows = output.trim().lines()
+        assertTrue(rows.all { it.split(",").size == 27 })
     }
 
     @Test
