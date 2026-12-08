@@ -8,7 +8,6 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.net.Uri
 import android.provider.Settings
-import android.view.WindowManager
 import android.speech.tts.TextToSpeech
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -42,6 +41,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -87,6 +87,7 @@ private val Light = lightColorScheme(primary = Color(0xFFC62828), background = C
 @Composable
 private fun MTrackApp() {
     val context = LocalContext.current
+    val currentView = LocalView.current
     val prefs = remember { context.getSharedPreferences("mtrack_tracking", 0) }
     var ui by remember { mutableStateOf(TrackingState.read(context)) }
     var tab by remember { mutableIntStateOf(0) }
@@ -129,8 +130,7 @@ private fun MTrackApp() {
         }
     }
     LaunchedEffect(keepScreenOn) {
-        if (keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        currentView.keepScreenOn = keepScreenOn
     }
     LaunchedEffect(Unit) {
         fun checkInterruptedJourney() {
