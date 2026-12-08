@@ -109,8 +109,16 @@ private fun MTrackApp() {
         )
     }
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        if (result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            result[Manifest.permission.ACCESS_COARSE_LOCATION] == true) start()
+        val preciseGranted = result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (preciseGranted) {
+            start()
+            if (Build.VERSION.SDK_INT >= 33 && result[Manifest.permission.POST_NOTIFICATIONS] == false) {
+                Toast.makeText(context, tr("Izin notifikasi ditolak. Kontrol tracking mungkin tidak muncul di panel notifikasi.", "Notification permission was denied. Tracking controls may not appear in the notification shade.", language), Toast.LENGTH_LONG).show()
+            }
+        } else {
+            Toast.makeText(context, tr("Izin lokasi presisi diperlukan untuk merekam rute GPS.", "Precise location permission is required to record GPS routes.", language), Toast.LENGTH_LONG).show()
+        }
     }
     LaunchedEffect(Unit) {
         fun checkInterruptedJourney() {
@@ -232,10 +240,17 @@ private fun MTrackApp() {
                         },
                         onStart = {
                             val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                            val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                            if (fine || coarse) start() else {
-                                val requested = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-                                if (Build.VERSION.SDK_INT >= 33) requested += Manifest.permission.POST_NOTIFICATIONS
+                            val notificationGranted = Build.VERSION.SDK_INT < 33 ||
+                                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                            if (fine && notificationGranted) {
+                                start()
+                            } else {
+                                val requested = mutableListOf<String>()
+                                if (!fine) {
+                                    requested += Manifest.permission.ACCESS_FINE_LOCATION
+                                    requested += Manifest.permission.ACCESS_COARSE_LOCATION
+                                }
+                                if (!notificationGranted) requested += Manifest.permission.POST_NOTIFICATIONS
                                 permissions.launch(requested.toTypedArray())
                             }
                         },
