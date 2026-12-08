@@ -46,14 +46,20 @@ object TrackingState {
     fun isInterrupted(context: Context): Boolean {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getLong("journey_id", -1) <= 0 || prefs.getInt("status", 0) !in 1..3) return false
-        if (prefs.getInt("boot_count", -1) != currentBootCount(context)) return true
+        if (!sameBoot(context)) return true
         val heartbeat = prefs.getLong("heartbeat_elapsed_ms", -1)
-        return heartbeat < 0 || SystemClock.elapsedRealtime() - heartbeat > INTERRUPTED_AFTER_MS
+        val now = SystemClock.elapsedRealtime()
+        return heartbeat < 0 || now < heartbeat || now - heartbeat > INTERRUPTED_AFTER_MS
     }
 
-    fun sameBoot(context: Context): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getInt("boot_count", -1) == currentBootCount(context)
+    fun sameBoot(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val storedBoot = prefs.getInt("boot_count", -1)
+        val currentBoot = currentBootCount(context)
+        if (storedBoot >= 0 && currentBoot >= 0) return storedBoot == currentBoot
+        val heartbeat = prefs.getLong("heartbeat_elapsed_ms", -1)
+        return heartbeat >= 0 && SystemClock.elapsedRealtime() >= heartbeat
+    }
 
     fun clearActive(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
