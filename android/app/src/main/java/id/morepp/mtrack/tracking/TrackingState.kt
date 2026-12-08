@@ -54,6 +54,13 @@ object TrackingState {
             .putInt("gps_status", status.coerceIn(0, 3)).apply()
     }
 
+    fun markInterrupted(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putInt("status", 2)
+            .putLong("heartbeat_elapsed_ms", 0L)
+            .apply()
+    }
+
     fun isInterrupted(context: Context): Boolean {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getLong("journey_id", -1) <= 0 || prefs.getInt("status", 0) !in 1..3) return false
