@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.provider.Settings
 import id.morepp.mtrack.widget.MTrackWidgetProvider
+import id.morepp.mtrack.widget.MTrackSmallWidgetProvider
 
 data class TrackingUiState(
     val journeyId: Long = -1, val status: Int = 0, val distanceM: Double = 0.0,
@@ -45,6 +46,7 @@ object TrackingState {
             .putInt("boot_count", currentBootCount(context))
             .apply()
         MTrackWidgetProvider.updateAll(context)
+        MTrackSmallWidgetProvider.updateAll(context)
     }
 
     fun setGpsStatus(context: Context, status: Int) {
