@@ -153,7 +153,8 @@ class JourneyDatabase private constructor(context: Context) :
             if (values != null && values.size >= 12) {
                 put("distance_m", values[1] / 1_000.0); put("total_ms", values[2])
                 put("moving_ms", values[3]); put("stopped_ms", values[4]); put("paused_ms", values[5])
-                if (values[7] >= 0) put("average_speed_mps", values[7] / 1_000.0)
+                if (values[7] >= 0) put("average_speed_moving_mps", values[7] / 1_000.0)
+                if (values[8] >= 0) put("average_speed_total_mps", values[8] / 1_000.0)
                 if (values[9] >= 0) put("max_speed_mps", values[9] / 1_000.0)
             }
         }
