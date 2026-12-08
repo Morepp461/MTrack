@@ -12,6 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -40,9 +41,13 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import id.morepp.mtrack.data.JourneyDatabase
+import id.morepp.mtrack.data.ImportedRoutePoint
 import id.morepp.mtrack.data.RoutePoint
 import id.morepp.mtrack.export.JourneyExport
+import id.morepp.mtrack.export.GpxImporter
+import id.morepp.mtrack.export.JourneyReportExporter
 import id.morepp.mtrack.tracking.TrackingService
 import id.morepp.mtrack.tracking.TrackingState
 import id.morepp.mtrack.tracking.TrackingUiState
@@ -50,6 +55,7 @@ import kotlinx.coroutines.delay
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import java.io.File
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -543,6 +549,36 @@ private fun HistoryScreen(db: JourneyDatabase, language: String) {
         exportTarget = null
     }
 
+    val pdfExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        val journey = exportTarget
+        if (uri != null && journey != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { output ->
+                    JourneyReportExporter.writePdf(output, journey, db.exportSamples(journey.id))
+                } ?: error("Unable to open destination")
+            }.onSuccess { Toast.makeText(context, tr("PDF berhasil diekspor", "PDF exported", language), Toast.LENGTH_SHORT).show() }
+                .onFailure { Toast.makeText(context, tr("Ekspor gagal", "Export failed", language) + ": " + it.localizedMessage, Toast.LENGTH_LONG).show() }
+        }
+        exportTarget = null
+    }
+    val gpxImporter = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                val imported = context.contentResolver.openInputStream(uri)?.use { GpxImporter.parse(it) }
+                    ?: error("Unable to read GPX file")
+                val points = imported.points.map {
+                    ImportedRoutePoint(it.latitude, it.longitude, it.timestampMs, it.elapsedRealtimeMs, it.altitudeM)
+                }
+                db.importJourney(imported.name, points)
+            }.onSuccess {
+                reload()
+                Toast.makeText(context, tr("GPX berhasil diimpor", "GPX imported", language), Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                Toast.makeText(context, tr("Impor GPX gagal", "GPX import failed", language) + ": " + it.localizedMessage, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     fun reload() {
         rows.clear()
         rows.addAll(db.recentJourneys())
@@ -556,6 +592,9 @@ private fun HistoryScreen(db: JourneyDatabase, language: String) {
         Text(tr("Riwayat perjalanan", "Journey history", language), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Text(tr("Pilih dua perjalanan untuk membandingkan statistik.", "Select two journeys to compare their statistics.", language), style = MaterialTheme.typography.bodySmall)
+        OutlinedButton(onClick = { gpxImporter.launch(arrayOf("application/gpx+xml", "application/xml", "text/xml")) }) {
+            Text(tr("Impor GPX", "Import GPX", language))
+        }
         Spacer(Modifier.height(10.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.weight(1f)) {
             items(rows, key = { it.id }) { row ->
@@ -585,7 +624,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String) {
                             fontWeight = FontWeight.Bold
                         )
                         if (row.note.isNotBlank()) Text(row.note, style = MaterialTheme.typography.bodySmall)
-                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             TextButton(onClick = {
                                 editing = row
                                 editName = row.name
@@ -607,6 +646,29 @@ private fun HistoryScreen(db: JourneyDatabase, language: String) {
                                 exportTarget = row
                                 csvExporter.launch("mtrack-" + row.id + ".csv")
                             }) { Text("CSV") }
+                            TextButton(onClick = {
+                                exportTarget = row
+                                pdfExporter.launch("mtrack-" + row.id + ".pdf")
+                            }) { Text("PDF") }
+                            TextButton(onClick = {
+                                runCatching {
+                                    val bitmap = JourneyReportExporter.createShareImage(row, db.exportSamples(row.id))
+                                    val directory = File(context.cacheDir, "mtrack-share").apply { mkdirs() }
+                                    val file = File(directory, "journey-${row.id}.png")
+                                    file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                                    bitmap.recycle()
+                                    val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+                                    val share = Intent(Intent.ACTION_SEND).apply {
+                                        type = "image/png"
+                                        putExtra(Intent.EXTRA_STREAM, uri)
+                                        clipData = android.content.ClipData.newUri(context.contentResolver, "MTrack journey", uri)
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    context.startActivity(Intent.createChooser(share, tr("Bagikan gambar perjalanan", "Share journey image", language)))
+                                }.onFailure {
+                                    Toast.makeText(context, tr("Gambar gagal dibuat", "Image generation failed", language) + ": " + it.localizedMessage, Toast.LENGTH_LONG).show()
+                                }
+                            }) { Text("Image") }
                             TextButton(onClick = {
                                 val summary = row.name + "\n" +
                                     "%.2f km · %s".format(Locale.US, row.distanceM / 1_000, formatDuration(row.totalMs)) + "\n" +
