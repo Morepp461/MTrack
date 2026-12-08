@@ -100,6 +100,7 @@ class TrackingService : Service(), LocationListener {
         startAsForeground(buildNotification(null))
         val result = engine.nativeStart(mode, System.currentTimeMillis(), SystemClock.elapsedRealtime())
         if (result != 0) {
+            engine.nativeReset()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return
@@ -112,6 +113,7 @@ class TrackingService : Service(), LocationListener {
             Log.e(TAG, "Unable to create journey", error)
             val message = if (preferredLocale().language == "en") "Storage unavailable. Free space and try again." else "Penyimpanan tidak tersedia. Kosongkan ruang lalu coba lagi."
             updateNotification(null, warningText = message)
+            engine.nativeReset()
             stopForeground(STOP_FOREGROUND_DETACH)
             stopSelf()
             return
@@ -265,6 +267,9 @@ class TrackingService : Service(), LocationListener {
         handler.removeCallbacks(minuteTick)
         runCatching { locationManager.removeUpdates(this) }
         TrackingState.markInterrupted(this)
+        releaseTtsFocus()
+        tts?.stop()
+        engine.nativeReset()
         val message = if (preferredLocale().language == "en") {
             "Storage write failed. Tracking stopped. Open MTrack to recover or finish this journey."
         } else {
