@@ -369,8 +369,14 @@ private fun HomeScreen(
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Metric(tr("Rata-rata", "Average", language), ui.averageSpeedMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—", Modifier.weight(1f))
+            Metric(tr("Maksimum", "Maximum", language), ui.maxSpeedMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—", Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Metric(tr("Bergerak", "Moving", language), formatDuration(ui.movingMs), Modifier.weight(1f))
             Metric(tr("Berhenti", "Stopped", language), formatDuration(ui.stoppedMs), Modifier.weight(1f))
+            Metric(tr("Jeda", "Paused", language), formatDuration(ui.pausedMs), Modifier.weight(1f))
         }
         Spacer(Modifier.height(10.dp))
         Card {
