@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_idle">MTrack · Idle</string>
+    <string name="widget_tracking">MTrack · Tracking</string>
+    <string name="widget_paused">MTrack · Paused</string>
+    <string name="widget_auto_paused">MTrack · Auto paused</string>
+    <string name="widget_speed_unavailable">Speed unavailable</string>
+</resources>
