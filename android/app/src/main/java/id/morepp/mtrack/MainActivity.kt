@@ -869,14 +869,14 @@ private fun StatisticsScreen(db: JourneyDatabase, ui: TrackingUiState, language:
         while (true) {
             rows.clear()
             rows.addAll(db.recentJourneys(500))
-            delay(10_000)
+            delay(30_000)
         }
     }
     val distance = rows.sumOf { it.distanceM }
     val duration = rows.sumOf { it.totalMs }
     val moving = rows.sumOf { it.movingMs }
     val latest = rows.firstOrNull()
-    val samples = remember(latest?.id, latest?.totalMs, latest?.endedAt) { latest?.let { db.exportSamples(it.id).filter { sample -> sample.validationStatus == "accepted" || sample.validationStatus == "imported" } }.orEmpty() }
+    val samples = remember(latest?.id, latest?.totalMs, latest?.endedAt) { latest?.let { downsampleSamples(db.exportSamples(it.id).filter { sample -> sample.validationStatus == "accepted" || sample.validationStatus == "imported" }, 2_000) }.orEmpty() }
     val speedValues = remember(samples) {
         samples.zipWithNext().mapNotNull { (a, b) ->
             val deltaMs = if (a.validationStatus == "imported" || b.validationStatus == "imported")
@@ -1122,6 +1122,17 @@ private fun modeNames(language: String) = if (language == "en")
 else listOf("Jalan kaki", "Lari", "Sepeda", "Sepeda motor", "Mobil", "Bus", "Kereta", "Lainnya")
 
 private fun modeName(mode: Int, language: String) = modeNames(language).getOrElse(mode) { modeNames(language).last() }
+private fun downsampleSamples(
+    samples: List<id.morepp.mtrack.data.JourneySample>,
+    maximum: Int
+): List<id.morepp.mtrack.data.JourneySample> {
+    if (samples.size <= maximum || maximum < 2) return samples
+    val lastIndex = samples.lastIndex
+    return List(maximum) { index ->
+        samples[(index * lastIndex / (maximum - 1.0)).toInt().coerceIn(0, lastIndex)]
+    }
+}
+
 private fun distanceText(meters: Double, units: String): String =
     if (units == "imperial") "%.2f mi".format(Locale.US, meters / 1_609.344)
     else "%.2f km".format(Locale.US, meters / 1_000.0)
