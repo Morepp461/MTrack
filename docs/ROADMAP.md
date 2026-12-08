@@ -42,6 +42,7 @@ A checkbox is complete only when backed by code and evidence. Source implementat
 ## Phase 4 — Maps, history, analytics, and sharing
 - [x] Live OpenStreetMap basemap and current route overlay.
 - [x] History list and journey detail with route map.
+- [x] Saved journey detail maps frame the complete route bounds.
 - [x] Route ordering uses monotonic elapsed time rather than wall-clock time.
 - [x] Rename, notes, delete, compare, and text sharing.
 - [x] GPX import and export.
