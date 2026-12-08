@@ -387,12 +387,12 @@ private fun HomeScreen(
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Metric(tr("Jarak", "Distance", language), "%.2f km".format(Locale.US, ui.distanceM / 1_000), Modifier.weight(1f))
-            Metric(tr("Kecepatan", "Speed", language), ui.currentSpeedMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—", Modifier.weight(1f))
+            Metric(tr("Jarak", "Distance", language), distanceText(ui.distanceM, units), Modifier.weight(1f))
+            Metric(tr("Kecepatan", "Speed", language), ui.currentSpeedMps?.let { speedText(it, units) } ?: "—", Modifier.weight(1f))
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Metric(tr("Rata-rata", "Average", language), ui.averageSpeedMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—", Modifier.weight(1f))
+            Metric(tr("Rata-rata", "Average", language), ui.averageSpeedMps?.let { speedText(it, units) } ?: "—", Modifier.weight(1f))
             Metric(tr("Maksimum", "Maximum", language), ui.maxSpeedMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—", Modifier.weight(1f))
         }
         Spacer(Modifier.height(10.dp))
@@ -563,7 +563,7 @@ private fun RoutePreview(points: List<RoutePoint>, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun HistoryScreen(db: JourneyDatabase, language: String) {
+private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) {
     val context = LocalContext.current
     val rows = remember { mutableStateListOf<id.morepp.mtrack.data.JourneyRecord>() }
     val selected = remember { mutableStateListOf<Long>() }
@@ -605,7 +605,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String) {
         if (uri != null && journey != null) {
             runCatching {
                 context.contentResolver.openOutputStream(uri)?.use { output ->
-                    JourneyReportExporter.writePdf(output, journey, db.exportSamples(journey.id))
+                    JourneyReportExporter.writePdf(output, journey, db.exportSamples(journey.id), units)
                 } ?: error("Unable to open destination")
             }.onSuccess { Toast.makeText(context, tr("PDF berhasil diekspor", "PDF exported", language), Toast.LENGTH_SHORT).show() }
                 .onFailure { Toast.makeText(context, tr("Ekspor gagal", "Export failed", language) + ": " + it.localizedMessage, Toast.LENGTH_LONG).show() }
@@ -673,7 +673,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String) {
                             }
                         }
                         Text(
-                            "%.2f km · %s".format(Locale.US, row.distanceM / 1_000, formatDuration(row.totalMs)),
+                            distanceText(row.distanceM, units) + " · " + formatDuration(row.totalMs),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -706,7 +706,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String) {
                             }) { Text("PDF") }
                             TextButton(onClick = {
                                 runCatching {
-                                    val bitmap = JourneyReportExporter.createShareImage(row, db.exportSamples(row.id))
+                                    val bitmap = JourneyReportExporter.createShareImage(row, db.exportSamples(row.id), units)
                                     val directory = File(context.cacheDir, "mtrack-share").apply { mkdirs() }
                                     val file = File(directory, "journey-${row.id}.png")
                                     file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
@@ -725,7 +725,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String) {
                             }) { Text("Image") }
                             TextButton(onClick = {
                                 val summary = row.name + "\n" +
-                                    "%.2f km · %s".format(Locale.US, row.distanceM / 1_000, formatDuration(row.totalMs)) + "\n" +
+                                    distanceText(row.distanceM, units) + " · " + formatDuration(row.totalMs) + "\n" +
                                     tr("Waktu bergerak", "Moving time", language) + ": " + formatDuration(row.movingMs) + "\n" +
                                     tr("Moda", "Mode", language) + ": " + modeName(row.mode, language) +
                                     if (row.note.isNotBlank()) "\n" + row.note else ""
@@ -747,15 +747,15 @@ private fun HistoryScreen(db: JourneyDatabase, language: String) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(tr("Perbandingan perjalanan", "Journey comparison", language), fontWeight = FontWeight.Bold)
                     Text(first.name + " vs " + second.name, style = MaterialTheme.typography.bodySmall)
-                    Text(tr("Jarak", "Distance", language) + ": " + "%.2f km / %.2f km".format(Locale.US, first.distanceM / 1_000, second.distanceM / 1_000))
+                    Text(tr("Jarak", "Distance", language) + ": " + distanceText(first.distanceM, units) + " / " + distanceText(second.distanceM, units))
                     Text(tr("Durasi", "Duration", language) + ": " + formatDuration(first.totalMs) + " / " + formatDuration(second.totalMs))
                     Text(tr("Waktu bergerak", "Moving time", language) + ": " + formatDuration(first.movingMs) + " / " + formatDuration(second.movingMs))
                     Text(tr("Rata-rata", "Average speed", language) + ": " +
-                        (first.averageSpeedMovingMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—") + " / " +
-                        (second.averageSpeedMovingMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—"))
+                        (first.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—") + " / " +
+                        (second.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—"))
                     Text(tr("Maksimum", "Maximum speed", language) + ": " +
-                        (first.maxSpeedMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—") + " / " +
-                        (second.maxSpeedMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—"))
+                        (first.maxSpeedMps?.let { speedText(it, units) } ?: "—") + " / " +
+                        (second.maxSpeedMps?.let { speedText(it, units) } ?: "—"))
                     Text(tr("Moda", "Mode", language) + ": " + modeName(first.mode, language) + " / " + modeName(second.mode, language))
                 }
             }
@@ -791,7 +791,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String) {
                     Text(tr("Kecepatan maksimum", "Maximum speed", language) + ": " +
                         (row.maxSpeedMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—"))
                     Text(tr("Total tanjakan", "Elevation gain", language) + ": " +
-                        (row.elevationGainM?.let { "%.0f m".format(Locale.US, it) } ?: "—"))
+                        (row.elevationGainM?.let { elevationText(it, units) } ?: "—"))
                     Text(tr("Estimasi kalori", "Calories estimate", language) + ": " +
                         (row.caloriesEstimate?.let { "%.0f kcal".format(Locale.US, it) } ?: tr("Tidak tersedia", "Unavailable", language)))
                     Text(tr("Titik awal", "Start point", language) + ": " +
@@ -850,7 +850,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String) {
 }
 
 @Composable
-private fun StatisticsScreen(db: JourneyDatabase, ui: TrackingUiState, language: String) {
+private fun StatisticsScreen(db: JourneyDatabase, ui: TrackingUiState, language: String, units: String) {
     val rows = remember { mutableStateListOf<id.morepp.mtrack.data.JourneyRecord>() }
     LaunchedEffect(db) {
         while (true) {
@@ -885,12 +885,12 @@ private fun StatisticsScreen(db: JourneyDatabase, ui: TrackingUiState, language:
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(tr("Statistik", "Statistics", language), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Metric(tr("Jumlah perjalanan", "Journeys", language), rows.size.toString(), Modifier.fillMaxWidth())
-        Metric(tr("Total jarak", "Total distance", language), "%.2f km".format(Locale.US, distance / 1_000), Modifier.fillMaxWidth())
+        Metric(tr("Total jarak", "Total distance", language), distanceText(distance, units), Modifier.fillMaxWidth())
         Metric(tr("Total durasi", "Total duration", language), formatDuration(duration), Modifier.fillMaxWidth())
         Metric(tr("Waktu bergerak", "Moving time", language), formatDuration(moving), Modifier.fillMaxWidth())
         Divider()
         Text(tr("Sesi saat ini", "Current session", language), fontWeight = FontWeight.SemiBold)
-        Metric(tr("Jarak aktif", "Current distance", language), "%.2f km".format(Locale.US, ui.distanceM / 1_000), Modifier.fillMaxWidth())
+        Metric(tr("Jarak aktif", "Current distance", language), distanceText(ui.distanceM, units), Modifier.fillMaxWidth())
         Metric(tr("Durasi aktif", "Current duration", language), formatDuration(ui.totalMs), Modifier.fillMaxWidth())
         Divider()
         Text(tr("Perjalanan terbaru", "Latest journey", language), fontWeight = FontWeight.SemiBold)
@@ -1109,6 +1109,18 @@ private fun modeNames(language: String) = if (language == "en")
 else listOf("Jalan kaki", "Lari", "Sepeda", "Sepeda motor", "Mobil", "Bus", "Kereta", "Lainnya")
 
 private fun modeName(mode: Int, language: String) = modeNames(language).getOrElse(mode) { modeNames(language).last() }
+private fun distanceText(meters: Double, units: String): String =
+    if (units == "imperial") "%.2f mi".format(Locale.US, meters / 1_609.344)
+    else "%.2f km".format(Locale.US, meters / 1_000.0)
+
+private fun speedText(metersPerSecond: Double, units: String): String =
+    if (units == "imperial") "%.1f mph".format(Locale.US, metersPerSecond * 2.236936)
+    else "%.1f km/h".format(Locale.US, metersPerSecond * 3.6)
+
+private fun elevationText(meters: Double, units: String): String =
+    if (units == "imperial") "%.0f ft".format(Locale.US, meters * 3.28084)
+    else "%.0f m".format(Locale.US, meters)
+
 private fun gpsStatusLabel(status: Int, language: String) = when (status) {
     -1 -> tr("Tidak aktif", "Not active", language)
     1 -> tr("Baik", "Good", language)
