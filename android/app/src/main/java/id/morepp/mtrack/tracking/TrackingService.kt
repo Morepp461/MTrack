@@ -164,16 +164,18 @@ class TrackingService : Service(), LocationListener {
         snapshot?.let {
             persistSnapshot(it)
             updateNotification(it)
+            if (it[0] == 2L || it[0] == 3L) speakPauseAnnouncement(true)
         }
     }
 
     private fun resumeJourney() {
         if (!tracking) return
-        engine.nativeResume(System.currentTimeMillis(), SystemClock.elapsedRealtime())
+        if (!engine.nativeResume(System.currentTimeMillis(), SystemClock.elapsedRealtime())) return
         requestLocationUpdates()
         engine.nativeSnapshot()?.let {
             persistSnapshot(it)
             updateNotification(it)
+            if (it[0] == 1L) speakPauseAnnouncement(false)
         }
     }
 
@@ -373,17 +375,49 @@ class TrackingService : Service(), LocationListener {
             ?.let { "%.1f".format(Locale.US, it) } ?: "tidak tersedia"
         val average = values[7].takeIf { it >= 0 }?.div(1_000.0)?.times(3.6)
             ?.let { "%.1f".format(Locale.US, it) } ?: "tidak tersedia"
-        val text = if (prefs.getString("language", "id") == "en") {
-            "Journey duration $duration. Distance $distance kilometers. Current speed $speed kilometers per hour. Average speed $average kilometers per hour."
-        } else {
-            "Durasi perjalanan $duration. Jarak $distance kilometer. Kecepatan saat ini $speed kilometer per jam. Kecepatan rata-rata $average kilometer per jam."
+        val english = preferredLocale().language == "en"
+        val parts = mutableListOf<String>()
+        if (prefs.getBoolean("tts_duration", true)) {
+            parts += if (english) "Duration $duration" else "Durasi $duration"
         }
+        if (prefs.getBoolean("tts_distance", true)) {
+            parts += if (english) "Distance $distance kilometers" else "Jarak $distance kilometer"
+        }
+        if (prefs.getBoolean("tts_current_speed", true)) {
+            parts += if (english) "Current speed $speed kilometers per hour" else "Kecepatan saat ini $speed kilometer per jam"
+        }
+        if (prefs.getBoolean("tts_average_speed", true)) {
+            parts += if (english) "Average speed $average kilometers per hour" else "Kecepatan rata-rata $average kilometer per jam"
+        }
+        if (parts.isEmpty()) return
+        tts?.language = preferredLocale()
         requestTtsFocus()
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "mtrack-minute-update")
+        tts?.speak(parts.joinToString(". "), TextToSpeech.QUEUE_FLUSH, null, "mtrack-minute-update")
     }
 
-    private fun preferredLocale(): Locale =
-        if (getSharedPreferences(PREFS, MODE_PRIVATE).getString("language", "id") == "en") Locale.US else Locale("id", "ID")
+    private fun speakPauseAnnouncement(paused: Boolean) {
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        if (!prefs.getBoolean("tts_enabled", false) || !prefs.getBoolean("tts_announce_pause", false)) return
+        val english = preferredLocale().language == "en"
+        val message = when {
+            paused && english -> "Journey paused"
+            paused -> "Perjalanan dijeda"
+            english -> "Journey resumed"
+            else -> "Perjalanan dilanjutkan"
+        }
+        tts?.language = preferredLocale()
+        requestTtsFocus()
+        tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "mtrack-state-update")
+    }
+
+    private fun preferredLocale(): Locale {
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        return when (prefs.getString("tts_language", "app")) {
+            "en" -> Locale.US
+            "id" -> Locale("id", "ID")
+            else -> if (prefs.getString("language", "id") == "en") Locale.US else Locale("id", "ID")
+        }
+    }
 
     private fun requestTtsFocus() {
         val manager = audioManager ?: return
