@@ -87,6 +87,7 @@ object JourneyReportExporter {
             "Average speed (moving)" to (journey.averageSpeedMovingMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "Unavailable"),
             "Average speed (total)" to (journey.averageSpeedTotalMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "Unavailable"),
             "Maximum speed" to (journey.maxSpeedMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "Unavailable"),
+            "Elevation gain" to (journey.elevationGainM?.let { "%.0f m".format(Locale.US, it) } ?: "Unavailable"),
             "Calories estimate (generic reference)" to (journey.caloriesEstimate?.let { "%.0f kcal".format(Locale.US, it) } ?: "Unavailable")
         )
         metrics.forEach { (label, value) ->
