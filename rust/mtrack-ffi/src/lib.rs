@@ -94,6 +94,73 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeSt
 }
 
 #[unsafe(no_mangle)]
+pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeRestore(
+    _env: JNIEnv,
+    _this: JObject<'_>,
+    mode: jint,
+    start_epoch_ms: jlong,
+    elapsed_ms: jlong,
+    distance_mm: jlong,
+    total_ms: jlong,
+    moving_ms: jlong,
+    stopped_ms: jlong,
+    paused_ms: jlong,
+    max_speed_mmps: jlong,
+    last_latitude: jdouble,
+    last_longitude: jdouble,
+    last_epoch_ms: jlong,
+    last_elapsed_ms: jlong,
+    accuracy_m: jdouble,
+) -> jboolean {
+    if start_epoch_ms < 0
+        || elapsed_ms < 0
+        || distance_mm < 0
+        || total_ms < 0
+        || moving_ms < 0
+        || stopped_ms < 0
+        || paused_ms < 0
+    {
+        return JNI_FALSE;
+    }
+
+    let last_sample = if last_epoch_ms >= 0 && last_elapsed_ms >= 0 {
+        Some(LocationSample {
+            latitude_deg: last_latitude,
+            longitude_deg: last_longitude,
+            timestamp_epoch_ms: last_epoch_ms,
+            elapsed_realtime_ms: last_elapsed_ms as u64,
+            horizontal_accuracy_m: (accuracy_m >= 0.0).then_some(accuracy_m),
+            reported_speed_mps: None,
+        })
+    } else {
+        None
+    };
+
+    let Ok(mut guard) = engine().lock() else {
+        return JNI_FALSE;
+    };
+    match JourneyEngine::restore(
+        JourneyConfig::default(),
+        mode_from_int(mode),
+        start_epoch_ms,
+        elapsed_ms as u64,
+        distance_mm as f64 / 1_000.0,
+        total_ms as u64,
+        moving_ms as u64,
+        stopped_ms as u64,
+        paused_ms as u64,
+        (max_speed_mmps >= 0).then_some(max_speed_mmps as f64 / 1_000.0),
+        last_sample,
+    ) {
+        Ok(restored) => {
+            *guard = Some(restored);
+            JNI_TRUE
+        }
+        Err(_) => JNI_FALSE,
+    }
+}
+
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativePause(
     _env: JNIEnv,
     _this: JObject<'_>,
