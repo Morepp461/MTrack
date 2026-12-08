@@ -192,7 +192,10 @@ impl JourneyEngine {
             || config.movement_threshold_mps < 0.0
             || !total_distance_m.is_finite()
             || total_distance_m < 0.0
-            || moving_duration_ms.saturating_add(stopped_duration_ms).saturating_add(paused_duration_ms) > total_duration_ms
+            || moving_duration_ms
+                .saturating_add(stopped_duration_ms)
+                .saturating_add(paused_duration_ms)
+                > total_duration_ms
             || max_speed_mps.is_some_and(|speed| !speed.is_finite() || speed < 0.0)
         {
             return Err(JourneyError::InvalidConfiguration);
@@ -495,7 +498,8 @@ mod tests {
             5_000,
             Some(18.0),
             Some(location(0.0, 0.0, 29_000)),
-        ).unwrap();
+        )
+        .unwrap();
 
         let snapshot = restored.snapshot();
         assert_eq!(snapshot.status, JourneyStatus::PausedManual);
