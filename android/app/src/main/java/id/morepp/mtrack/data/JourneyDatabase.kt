@@ -10,7 +10,7 @@ data class JourneyRecord(
     val endedAt: Long?, val status: Int, val distanceM: Double,
     val totalMs: Long, val movingMs: Long, val stoppedMs: Long,
     val pausedMs: Long, val maxSpeedMps: Double?, val note: String,
-    val averageSpeedMps: Double? = null,
+    val averageSpeedMovingMps: Double? = null, val averageSpeedTotalMps: Double? = null,
     val startLatitude: Double? = null, val startLongitude: Double? = null,
     val endLatitude: Double? = null, val endLongitude: Double? = null,
     val elevationGainM: Double? = null, val caloriesEstimate: Double? = null
@@ -28,7 +28,7 @@ class JourneyDatabase private constructor(context: Context) :
             distance_m REAL NOT NULL DEFAULT 0, total_ms INTEGER NOT NULL DEFAULT 0,
             moving_ms INTEGER NOT NULL DEFAULT 0, stopped_ms INTEGER NOT NULL DEFAULT 0,
             paused_ms INTEGER NOT NULL DEFAULT 0, max_speed_mps REAL, note TEXT NOT NULL DEFAULT '',
-            average_speed_mps REAL, start_latitude REAL, start_longitude REAL,
+            average_speed_moving_mps REAL, average_speed_total_mps REAL, start_latitude REAL, start_longitude REAL,
             end_latitude REAL, end_longitude REAL, elevation_gain_m REAL, calories_estimate REAL
         )""".trimIndent())
         db.execSQL("""CREATE TABLE location_samples (
@@ -68,6 +68,10 @@ class JourneyDatabase private constructor(context: Context) :
             db.execSQL("ALTER TABLE journeys ADD COLUMN elevation_gain_m REAL")
             db.execSQL("ALTER TABLE journeys ADD COLUMN calories_estimate REAL")
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_samples_journey_elapsed ON location_samples(journey_id, elapsed_realtime_ms)")
+        }
+        if (oldVersion < 3) {
+            db.execSQL("ALTER TABLE journeys ADD COLUMN average_speed_moving_mps REAL")
+            db.execSQL("ALTER TABLE journeys ADD COLUMN average_speed_total_mps REAL")
         }
     }
 
@@ -135,7 +139,8 @@ class JourneyDatabase private constructor(context: Context) :
             put("status", values[0].toInt()); put("distance_m", values[1] / 1_000.0)
             put("total_ms", values[2]); put("moving_ms", values[3])
             put("stopped_ms", values[4]); put("paused_ms", values[5])
-            if (values[7] >= 0) put("average_speed_mps", values[7] / 1_000.0)
+            if (values[7] >= 0) put("average_speed_moving_mps", values[7] / 1_000.0)
+            if (values[8] >= 0) put("average_speed_total_mps", values[8] / 1_000.0)
             if (values[9] >= 0) put("max_speed_mps", values[9] / 1_000.0)
         }, "id = ?", arrayOf(journeyId.toString()))
     }
@@ -159,7 +164,7 @@ class JourneyDatabase private constructor(context: Context) :
     fun recentJourneys(limit: Int = 100): List<JourneyRecord> {
         val rows = mutableListOf<JourneyRecord>()
         readableDatabase.rawQuery(
-            "SELECT id,name,mode,started_at,ended_at,status,distance_m,total_ms,moving_ms,stopped_ms,paused_ms,max_speed_mps,note,average_speed_mps,start_latitude,start_longitude,end_latitude,end_longitude,elevation_gain_m,calories_estimate FROM journeys ORDER BY started_at DESC LIMIT ?",
+            "SELECT id,name,mode,started_at,ended_at,status,distance_m,total_ms,moving_ms,stopped_ms,paused_ms,max_speed_mps,note,average_speed_moving_mps,average_speed_total_mps,start_latitude,start_longitude,end_latitude,end_longitude,elevation_gain_m,calories_estimate FROM journeys ORDER BY started_at DESC LIMIT ?",
             arrayOf(limit.toString())
         ).use { c ->
             while (c.moveToNext()) rows += JourneyRecord(
@@ -173,7 +178,8 @@ class JourneyDatabase private constructor(context: Context) :
                 if (c.isNull(16)) null else c.getDouble(16),
                 if (c.isNull(17)) null else c.getDouble(17),
                 if (c.isNull(18)) null else c.getDouble(18),
-                if (c.isNull(19)) null else c.getDouble(19)
+                if (c.isNull(19)) null else c.getDouble(19),
+                if (c.isNull(20)) null else c.getDouble(20)
             )
         }
         return rows
@@ -205,7 +211,7 @@ class JourneyDatabase private constructor(context: Context) :
     }
 
     companion object {
-        private const val DATABASE_VERSION = 2
+        private const val DATABASE_VERSION = 3
         @Volatile private var instance: JourneyDatabase? = null
         fun get(context: Context): JourneyDatabase = instance ?: synchronized(this) {
             instance ?: JourneyDatabase(context.applicationContext).also { instance = it }
