@@ -37,7 +37,7 @@ Status is evidence-based. A screen or documented requirement is not considered i
 - [ ] Implement complete GPS profile controls and adaptive sampling.
 - [ ] Implement TTS field selection, pause announcements, and language/voice availability UX.
 - [ ] Implement Mountain Mode and supported smartwatch integrations as approved extensions.
-- [ ] Add database migration tests, instrumentation tests, and end-to-end tests.
+- [ ] Add legacy-v1-to-v2 database migration instrumentation test and broader end-to-end tests.
 - [ ] Test battery usage, screen-off tracking, process termination, Android restrictions, and Infinix/XOS behavior on physical devices.
 - [ ] Complete privacy review, release signing, APK install/upgrade test, and final release notes.
 
