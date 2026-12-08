@@ -5,6 +5,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.net.Uri
+import android.provider.Settings
+import android.view.WindowManager
 import android.speech.tts.TextToSpeech
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -87,6 +90,8 @@ private fun MTrackApp() {
     var mode by remember { mutableIntStateOf(ui.mode) }
     var language by remember { mutableStateOf(prefs.getString("language", "id") ?: "id") }
     var theme by remember { mutableStateOf(prefs.getString("theme", "system") ?: "system") }
+    var units by remember { mutableStateOf(prefs.getString("units", "metric") ?: "metric") }
+    var keepScreenOn by remember { mutableStateOf(prefs.getBoolean("keep_screen_on", false)) }
     var tts by remember { mutableStateOf(prefs.getBoolean("tts_enabled", false)) }
     var ttsLanguage by remember { mutableStateOf(prefs.getString("tts_language", "app") ?: "app") }
     var ttsAnnouncePause by remember { mutableStateOf(prefs.getBoolean("tts_announce_pause", false)) }
@@ -119,6 +124,10 @@ private fun MTrackApp() {
         } else {
             Toast.makeText(context, tr("Izin lokasi presisi diperlukan untuk merekam rute GPS.", "Precise location permission is required to record GPS routes.", language), Toast.LENGTH_LONG).show()
         }
+    }
+    LaunchedEffect(keepScreenOn) {
+        if (keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
     LaunchedEffect(Unit) {
         fun checkInterruptedJourney() {
@@ -155,11 +164,13 @@ private fun MTrackApp() {
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
                 when (tab) {
-                    1 -> HistoryScreen(db, language)
-                    2 -> StatisticsScreen(db, ui, language)
+                    1 -> HistoryScreen(db, language, units)
+                    2 -> StatisticsScreen(db, ui, language, units)
                     3 -> SettingsScreen(
                         language = language,
                         theme = theme,
+                        units = units,
+                        keepScreenOn = keepScreenOn,
                         tts = tts,
                         ttsLanguage = ttsLanguage,
                         ttsAnnouncePause = ttsAnnouncePause,
@@ -177,6 +188,20 @@ private fun MTrackApp() {
                         onTheme = { value ->
                             theme = value
                             prefs.edit().putString("theme", value).apply()
+                        },
+                        onUnits = { value ->
+                            units = value
+                            prefs.edit().putString("units", value).apply()
+                            TrackingState.write(context, ui.journeyId, ui.mode, longArrayOf(
+                                ui.status.toLong(), (ui.distanceM * 1_000).toLong(), ui.totalMs, ui.movingMs,
+                                ui.stoppedMs, ui.pausedMs, (ui.currentSpeedMps?.times(1_000) ?: -1.0).toLong(),
+                                (ui.averageSpeedMps?.times(1_000) ?: -1.0).toLong(), -1,
+                                (ui.maxSpeedMps?.times(1_000) ?: -1.0).toLong(), 0, 0
+                            ))
+                        },
+                        onKeepScreenOn = { value ->
+                            keepScreenOn = value
+                            prefs.edit().putBoolean("keep_screen_on", value).apply()
                         },
                         onTts = { value ->
                             tts = value
@@ -229,7 +254,7 @@ private fun MTrackApp() {
                         }
                     )
                     else -> HomeScreen(
-                        ui, mode, language, db,
+                        ui, mode, language, db, units,
                         onMode = { next ->
                             mode = next
                             if (ui.status in 1..3) {
