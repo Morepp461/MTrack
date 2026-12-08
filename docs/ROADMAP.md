@@ -53,7 +53,7 @@ A checkbox is complete only when backed by code and evidence. Source implementat
 ## Phase 5 — Settings and widgets
 - [x] Indonesian/English UI and Light/Dark/System themes.
 - [x] GPS profile and auto-pause/resume controls.
-- [x] TTS language, spoken-field, pause announcement, and test voice settings.
+- [x] TTS frequency, language, spoken-field, pause announcement, and test voice settings.
 - [x] Separate small and large home-screen widgets backed by actual local tracking state.
 - [ ] Verify widget refresh and layout across supported launchers and screen sizes.
 - [ ] Verify all settings persist and take effect during an active session, including metric/imperial updates.
