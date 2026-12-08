@@ -578,8 +578,12 @@ mod tests {
         let mut engine =
             JourneyEngine::start(auto_config, TransportMode::Walking, 10_000, 100).unwrap();
         engine.set_auto_pause_enabled(false);
-        engine.ingest_location(location(0.0, 0.0, 11_000), 1_000).unwrap();
-        engine.ingest_location(location(0.000_011, 0.0, 12_000), 2_000).unwrap();
+        engine
+            .ingest_location(location(0.0, 0.0, 11_000), 1_000)
+            .unwrap();
+        engine
+            .ingest_location(location(0.000_011, 0.0, 12_000), 2_000)
+            .unwrap();
         let update = engine
             .ingest_location(location(0.000_022, 0.0, 14_000), 4_000)
             .unwrap();
