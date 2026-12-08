@@ -25,7 +25,7 @@ This document separates code implementation from verified behavior. A feature is
 - [x] GPX export and GPX import through Android document pickers.
 - [x] CSV export with journey summary and GPS sample/validation columns.
 - [x] PDF journey report and shareable PNG summary image through scoped FileProvider cache access.
-- [x] Resizable Android home-screen widget showing actual local tracking status, duration, distance, and speed metrics.
+- [x] Separate small and large Android home-screen widgets showing actual local tracking status, duration, distance, and speed metrics.
 - [x] Statistics screen with route-derived speed/elevation graphs and elevation-gain summary for the latest journey.
 - [x] Release signing configuration that reads publisher-managed CI environment variables; no signing key is stored in the repository.
 - [x] Draft privacy policy, terms, Play Store listing, release checklist, and release AAB workflow.
