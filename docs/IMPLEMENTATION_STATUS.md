@@ -27,7 +27,7 @@ This document separates code implementation from verified behavior. A feature is
 - [x] History/detail map frames the saved route bounds instead of remaining at the default map center.
 - [x] Live and imported route points are ordered by monotonic elapsed time so a wall-clock adjustment cannot reorder a recorded route.
 - [x] Users can transactionally delete all saved journeys, GPS samples, and transport segments after confirming; deletion is blocked while a journey is active.
-- [x] GPX export and GPX import through Android document pickers, with route preview, explicit import confirmation, parsing/persistence on an IO dispatcher, and a visible Imported GPX source label in history/details.
+- [x] GPX export and GPX import through Android document pickers, with route preview, explicit import confirmation, parsing/persistence on an IO dispatcher, and a visible Imported GPX source label in history/details and GPX/CSV/PDF/PNG exports.
 - [x] CSV export with journey summary and GPS sample/validation columns.
 - [x] PDF journey report and shareable PNG summary image through scoped FileProvider cache access.
 - [x] Separate small and large Android home-screen widgets showing actual local tracking status, duration, distance, and speed metrics.
