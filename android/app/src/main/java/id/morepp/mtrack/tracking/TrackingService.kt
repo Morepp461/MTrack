@@ -569,7 +569,12 @@ class TrackingService : Service(), LocationListener {
 
     override fun onDestroy() {
         handler.removeCallbacks(minuteTick)
-        locationManager.removeUpdates(this)
+        if (tracking) {
+            TrackingState.markInterrupted(this)
+            tracking = false
+            engine.nativeReset()
+        }
+        runCatching { locationManager.removeUpdates(this) }
         releaseTtsFocus()
         tts?.stop()
         tts?.shutdown()
