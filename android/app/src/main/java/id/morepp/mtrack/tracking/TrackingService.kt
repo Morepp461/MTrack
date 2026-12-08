@@ -58,7 +58,7 @@ class TrackingService : Service(), LocationListener {
                 }
                 val values = engine.nativeTick(nowElapsed)
                 if (values != null) {
-                    persistSnapshot(values)
+                    if (!persistSnapshot(values)) return
                     updateNotification(values)
                     speakUpdate(values)
                 }
@@ -106,13 +106,22 @@ class TrackingService : Service(), LocationListener {
         }
 
         updateTrackingSettings()
-        journeyId = database.createJourney(mode)
+        journeyId = try {
+            database.createJourney(mode)
+        } catch (error: Exception) {
+            Log.e(TAG, "Unable to create journey", error)
+            val message = if (preferredLocale().language == "en") "Storage unavailable. Free space and try again." else "Penyimpanan tidak tersedia. Kosongkan ruang lalu coba lagi."
+            updateNotification(null, warningText = message)
+            stopForeground(STOP_FOREGROUND_DETACH)
+            stopSelf()
+            return
+        }
         tracking = true
         lastGpsFixElapsedMs = SystemClock.elapsedRealtime()
         TrackingState.setGpsStatus(this, GPS_ACQUIRING)
         requestLocationUpdates()
         engine.nativeSnapshot()?.let {
-            persistSnapshot(it)
+            if (!persistSnapshot(it)) return
             updateNotification(it)
         }
         handler.removeCallbacks(minuteTick)
@@ -176,7 +185,7 @@ class TrackingService : Service(), LocationListener {
         val snapshot = engine.nativeSnapshot()
         if (snapshot?.getOrNull(0) != 3L) locationManager.removeUpdates(this)
         snapshot?.let {
-            persistSnapshot(it)
+            if (!persistSnapshot(it)) return
             updateNotification(it)
             if (it[0] == 2L || it[0] == 3L) speakPauseAnnouncement(true)
         }
@@ -187,7 +196,7 @@ class TrackingService : Service(), LocationListener {
         if (!engine.nativeResume(System.currentTimeMillis(), SystemClock.elapsedRealtime())) return
         requestLocationUpdates()
         engine.nativeSnapshot()?.let {
-            persistSnapshot(it)
+            if (!persistSnapshot(it)) return
             updateNotification(it)
             if (it[0] == 1L) speakPauseAnnouncement(false)
         }
@@ -199,8 +208,14 @@ class TrackingService : Service(), LocationListener {
         if (normalized == mode) return
         if (engine.nativeChangeMode(normalized, System.currentTimeMillis(), SystemClock.elapsedRealtime())) {
             mode = normalized
-            database.changeMode(journeyId, mode)
-            engine.nativeSnapshot()?.let { persistSnapshot(it) }
+            try {
+                database.changeMode(journeyId, mode)
+            } catch (error: Exception) {
+                Log.e(TAG, "Unable to persist transport mode change", error)
+                stopForStorageFailure()
+                return
+            }
+            engine.nativeSnapshot()?.let { if (!persistSnapshot(it)) return }
         }
     }
 
@@ -213,7 +228,15 @@ class TrackingService : Service(), LocationListener {
         locationManager.removeUpdates(this)
         engine.nativeStop(System.currentTimeMillis(), SystemClock.elapsedRealtime())
         val values = engine.nativeSnapshot()
-        if (values != null) database.finishJourney(journeyId, values)
+        if (values != null) {
+            try {
+                database.finishJourney(journeyId, values)
+            } catch (error: Exception) {
+                Log.e(TAG, "Unable to finish journey in database", error)
+                stopForStorageFailure()
+                return
+            }
+        }
         tracking = false
         handler.removeCallbacks(minuteTick)
         releaseTtsFocus()
@@ -312,7 +335,7 @@ class TrackingService : Service(), LocationListener {
             }
         }
         val snapshot = values.copyOfRange(1, values.size)
-        persistSnapshot(snapshot)
+        if (!persistSnapshot(snapshot)) return
         if (snapshot[0].toInt() != previousStatus) {
             updateNotification(snapshot)
             if (snapshot[0] == 3L) speakPauseAnnouncement(true)
@@ -334,10 +357,17 @@ class TrackingService : Service(), LocationListener {
     @Suppress("DEPRECATION")
     override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
 
-    private fun persistSnapshot(values: LongArray) {
-        if (journeyId <= 0) return
-        database.updateSnapshot(journeyId, values)
-        TrackingState.write(this, journeyId, mode, values)
+    private fun persistSnapshot(values: LongArray): Boolean {
+        if (journeyId <= 0) return false
+        return try {
+            database.updateSnapshot(journeyId, values)
+            TrackingState.write(this, journeyId, mode, values)
+            true
+        } catch (error: Exception) {
+            Log.e(TAG, "Unable to persist journey snapshot", error)
+            stopForStorageFailure()
+            false
+        }
     }
 
     private fun startAsForeground(notification: Notification) {
