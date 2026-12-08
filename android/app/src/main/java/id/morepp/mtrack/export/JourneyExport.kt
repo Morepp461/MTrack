@@ -10,7 +10,7 @@ object JourneyExport {
         appendLine("""<gpx version="1.1" creator="MTrack" xmlns="http://www.topografix.com/GPX/1/1">""")
         appendLine("  <metadata><name>${xml(journey.name)}</name><time>${Instant.ofEpochMilli(journey.startedAt)}</time></metadata>")
         appendLine("  <trk><name>${xml(journey.name)}</name><trkseg>")
-        samples.forEach { sample ->
+        samples.filter { it.validationStatus == "accepted" || it.validationStatus == "imported" }.forEach { sample ->
             append("    <trkpt lat=\"").append(sample.latitude).append("\" lon=\"").append(sample.longitude).append("\">")
             sample.altitudeM?.let { append("<ele>").append(it).append("</ele>") }
             append("<time>").append(Instant.ofEpochMilli(sample.timestampMs)).append("</time>")
