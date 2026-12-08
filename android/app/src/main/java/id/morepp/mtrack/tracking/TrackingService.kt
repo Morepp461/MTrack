@@ -21,6 +21,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.core.app.NotificationCompat
@@ -236,6 +237,21 @@ class TrackingService : Service(), LocationListener {
         engine.nativeSnapshot()?.let { updateNotification(it) }
     }
 
+    private fun stopForStorageFailure() {
+        tracking = false
+        handler.removeCallbacks(minuteTick)
+        runCatching { locationManager.removeUpdates(this) }
+        TrackingState.markInterrupted(this)
+        val message = if (preferredLocale().language == "en") {
+            "Storage write failed. Tracking stopped. Open MTrack to recover or finish this journey."
+        } else {
+            "Penyimpanan gagal. Tracking dihentikan. Buka MTrack untuk memulihkan atau mengakhiri perjalanan."
+        }
+        updateNotification(null, warningText = message)
+        stopForeground(STOP_FOREGROUND_DETACH)
+        stopSelf()
+    }
+
     private fun requestLocationUpdates() {
         if (!hasLocationPermission()) {
             TrackingState.setGpsStatus(this, GPS_UNAVAILABLE)
@@ -277,17 +293,23 @@ class TrackingService : Service(), LocationListener {
             location.latitude in -90.0..90.0 && location.longitude in -180.0..180.0
         if (validCoordinates) {
             val accepted = values[0] == 1L
-            database.appendLocation(
-                journeyId, location.latitude, location.longitude, location.time,
-                if (location.hasAccuracy()) location.accuracy else null,
-                if (location.hasAltitude()) location.altitude else null,
-                if (location.hasSpeed()) location.speed else null,
-                if (location.hasBearing()) location.bearing else null,
-                location.elapsedRealtimeNanos / 1_000_000L,
-                if (Build.VERSION.SDK_INT >= 26 && location.hasVerticalAccuracy()) location.verticalAccuracyMeters else null,
-                validationStatus = if (accepted) "accepted" else "rejected",
-                rejectionReason = if (accepted) null else "gps_filter_rejected"
-            )
+            try {
+                database.appendLocation(
+                    journeyId, location.latitude, location.longitude, location.time,
+                    if (location.hasAccuracy()) location.accuracy else null,
+                    if (location.hasAltitude()) location.altitude else null,
+                    if (location.hasSpeed()) location.speed else null,
+                    if (location.hasBearing()) location.bearing else null,
+                    location.elapsedRealtimeNanos / 1_000_000L,
+                    if (Build.VERSION.SDK_INT >= 26 && location.hasVerticalAccuracy()) location.verticalAccuracyMeters else null,
+                    validationStatus = if (accepted) "accepted" else "rejected",
+                    rejectionReason = if (accepted) null else "gps_filter_rejected"
+                )
+            } catch (error: Exception) {
+                Log.e(TAG, "Unable to persist GPS sample; stopping tracking safely", error)
+                stopForStorageFailure()
+                return
+            }
         }
         val snapshot = values.copyOfRange(1, values.size)
         persistSnapshot(snapshot)
@@ -328,7 +350,7 @@ class TrackingService : Service(), LocationListener {
         }
     }
 
-    private fun buildNotification(values: LongArray?, gpsUnavailable: Boolean = false): Notification {
+    private fun buildNotification(values: LongArray?, gpsUnavailable: Boolean = false, warningText: String? = null): Notification {
         val state = values ?: TrackingState.read(this).let {
             longArrayOf(
                 it.status.toLong(), (it.distanceM * 1_000).toLong(), it.totalMs, it.movingMs,
@@ -340,6 +362,7 @@ class TrackingService : Service(), LocationListener {
         val status = state.getOrNull(0)?.toInt() ?: 1
         val paused = status == 2 || status == 3
         val title = when {
+            warningText != null -> "MTrack · Tracking stopped"
             gpsUnavailable -> "MTrack · GPS unavailable"
             paused -> "MTrack · Paused"
             else -> "MTrack · Tracking"
@@ -353,7 +376,8 @@ class TrackingService : Service(), LocationListener {
         val average = state.getOrNull(7)?.takeIf { it >= 0 }?.div(1_000.0)?.times(speedFactor)
         val body = "${formatDuration(state.getOrElse(2) { 0 })} · ${"%.2f".format(Locale.US, distance)} $distanceUnit" +
             (speed?.let { " · ${"%.1f".format(Locale.US, it)} $speedUnit" } ?: "") +
-            (average?.let { " · avg ${"%.1f".format(Locale.US, it)} $speedUnit" } ?: "")
+            (average?.let { " · avg ${"%.1f".format(Locale.US, it)} $speedUnit" } ?: "") +
+            (warningText?.let { " · $it" } ?: "")
         val openIntent = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -364,19 +388,27 @@ class TrackingService : Service(), LocationListener {
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setContentTitle(title)
             .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText("$body\n${if (paused) "Journey paused" else "Journey active"}"))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(if (warningText != null) body else "$body\n${if (paused) "Journey paused" else "Journey active"}"))
             .setContentIntent(openIntent)
-            .setOngoing(true)
+            .setOngoing(warningText == null)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .addAction(0, pauseLabel, servicePendingIntent(pauseAction, 1))
-            .addAction(0, "Stop", servicePendingIntent(ACTION_STOP, 2))
+            .apply {
+                if (warningText == null) {
+                    addAction(0, pauseLabel, servicePendingIntent(pauseAction, 1))
+                    addAction(0, "Stop", servicePendingIntent(ACTION_STOP, 2))
+                }
+            }
             .build()
     }
 
-    private fun updateNotification(values: LongArray?, gpsUnavailable: Boolean = false) {
+    private fun updateNotification(
+        values: LongArray?,
+        gpsUnavailable: Boolean = false,
+        warningText: String? = null
+    ) {
         getSystemService(NotificationManager::class.java)
-            .notify(NOTIFICATION_ID, buildNotification(values, gpsUnavailable))
+            .notify(NOTIFICATION_ID, buildNotification(values, gpsUnavailable, warningText))
     }
 
     private fun servicePendingIntent(action: String, requestCode: Int): PendingIntent =
@@ -517,6 +549,7 @@ class TrackingService : Service(), LocationListener {
     }
 
     companion object {
+        private const val TAG = "MTrackTrackingService"
         private const val GPS_ACQUIRING = 0
         private const val GPS_GOOD = 1
         private const val GPS_WEAK = 2
