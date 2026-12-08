@@ -70,6 +70,12 @@ class JourneyExportTest {
     }
 
     @Test
+    fun gpxMetadataPreservesImportedSource() {
+        val output = JourneyExport.toGpx(journey(isImported = true), samples())
+        assertTrue(output.contains("<desc>Imported GPX</desc>"))
+    }
+
+    @Test
     fun csvIdentifiesImportedGpxSourceInSummaryAndSamples() {
         val output = JourneyExport.toCsv(journey(isImported = true), samples())
         assertTrue(output.contains("journey_source"))
