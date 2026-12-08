@@ -26,6 +26,7 @@ This document separates code implementation from verified behavior. A feature is
 - [x] History list, detail dialog with route map and metrics, rename, notes, delete confirmation, two-journey comparison, and text sharing.
 - [x] History/detail map frames the saved route bounds instead of remaining at the default map center.
 - [x] Live and imported route points are ordered by monotonic elapsed time so a wall-clock adjustment cannot reorder a recorded route.
+- [x] Users can transactionally delete all saved journeys, GPS samples, and transport segments after confirming; deletion is blocked while a journey is active.
 - [x] GPX export and GPX import through Android document pickers, with route preview, explicit import confirmation, and parsing/persistence on an IO dispatcher.
 - [x] CSV export with journey summary and GPS sample/validation columns.
 - [x] PDF journey report and shareable PNG summary image through scoped FileProvider cache access.
@@ -36,9 +37,10 @@ This document separates code implementation from verified behavior. A feature is
 
 ## Automated validation evidence
 
-- [x] Rust formatting, unit tests, and Clippy passed on release-readiness commit `570beb6f41cacc1c46be7aa664341efc69540500`; subsequent commits on this branch did not modify Rust sources.
+- [x] Rust formatting, unit tests, and Clippy passed on commit `aac4d65d602bef269b3d724a3bfc0bd2b8645775`; subsequent commits on this branch changed Android/Kotlin, database, and documentation files only.
 - [x] Rust regression tests cover stationary duplicate samples triggering Auto Pause and queued GPS callbacks after Manual Pause.
 - [x] Android instrumentation coverage added for route ordering when the wall clock moves backward.
+- [x] Android instrumentation coverage added for atomic deletion of all journey records, samples, and segments.
 - [x] Rust Android native library cross-compilation passed in the Android workflow associated with that validation.
 - [x] A previous Android workflow failed because several declared AndroidX dependency versions were not published. Dependencies were corrected to published stable versions; the resulting Android build still needs a fresh successful run.
 - [x] Instrumentation coverage exists for fresh database persistence, v1-to-v3 migration, GPX import persistence, GPX parsing, and PDF/share-image rendering. These tests still need a successful current emulator run.
