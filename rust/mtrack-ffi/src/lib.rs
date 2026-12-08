@@ -236,6 +236,7 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeIn
         latitude_deg: latitude,
         longitude_deg: longitude,
         timestamp_epoch_ms: epoch_ms,
+        elapsed_realtime_ms: elapsed_ms as u64,
         horizontal_accuracy_m: (accuracy_m >= 0.0).then_some(accuracy_m),
         reported_speed_mps: None,
     };
