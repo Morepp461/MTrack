@@ -18,6 +18,7 @@ class RustJourneyEngine {
         lastElapsedRealtimeMs: Long,
         accuracyM: Double
     ): Boolean
+    external fun nativeConfigure(autoPauseEnabled: Boolean, autoResumeEnabled: Boolean): Boolean
     external fun nativePause(epochMs: Long, elapsedRealtimeMs: Long): Boolean
     external fun nativeResume(epochMs: Long, elapsedRealtimeMs: Long): Boolean
     external fun nativeStop(epochMs: Long, elapsedRealtimeMs: Long): Boolean
