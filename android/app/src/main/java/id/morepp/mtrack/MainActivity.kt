@@ -490,6 +490,8 @@ private fun LiveMap(points: List<RoutePoint>, followLatest: Boolean, modifier: M
             controller.setZoom(15.0)
         }
     }
+    val routeKey = points.hashCode()
+    var framedRouteKey by remember(mapView) { mutableIntStateOf(Int.MIN_VALUE) }
 
     DisposableEffect(mapView, lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -536,9 +538,10 @@ private fun LiveMap(points: List<RoutePoint>, followLatest: Boolean, modifier: M
                     if (geoPoints.size > 1) map.overlays.add(latest)
                     if (followLatest) {
                         map.controller.setCenter(geoPoints.last())
-                    } else {
-                        // History/detail maps must frame the saved route, not the default (0,0) view.
+                    } else if (framedRouteKey != routeKey) {
+                        // Frame a saved route once, then preserve the user's map pan/zoom.
                         map.zoomToBoundingBox(BoundingBox.fromGeoPoints(geoPoints), false, 48)
+                        framedRouteKey = routeKey
                     }
                 }
                 map.invalidate()
@@ -602,6 +605,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) 
     var pendingDelete by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
     var exportTarget by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
     var detailTarget by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
+    var pendingGpx by remember { mutableStateOf<id.morepp.mtrack.export.ImportedGpx?>(null) }
 
     val gpxExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gpx+xml")) { uri ->
         val journey = exportTarget
@@ -643,16 +647,10 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) 
     val gpxImporter = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching {
-                val imported = context.contentResolver.openInputStream(uri)?.use { GpxImporter.parse(it) }
+                context.contentResolver.openInputStream(uri)?.use { GpxImporter.parse(it) }
                     ?: error("Unable to read GPX file")
-                val points = imported.points.map {
-                    ImportedRoutePoint(it.latitude, it.longitude, it.timestampMs, it.elapsedRealtimeMs, it.altitudeM)
-                }
-                db.importJourney(imported.name, points)
-            }.onSuccess {
-                rows.clear()
-                rows.addAll(db.recentJourneys())
-                Toast.makeText(context, tr("GPX berhasil diimpor", "GPX imported", language), Toast.LENGTH_SHORT).show()
+            }.onSuccess { imported ->
+                pendingGpx = imported
             }.onFailure {
                 Toast.makeText(context, tr("Impor GPX gagal", "GPX import failed", language) + ": " + it.localizedMessage, Toast.LENGTH_LONG).show()
             }
@@ -790,7 +788,65 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) 
         }
     }
 
+    pendingGpx?.let { imported ->
+        val sourcePoints = imported.points
+        val previewPoints = remember(imported) {
+            val maxPreviewPoints = 300
+            val selected = if (sourcePoints.size <= maxPreviewPoints) {
+                sourcePoints
+            } else {
+                List(maxPreviewPoints) { index ->
+                    sourcePoints[index * sourcePoints.lastIndex / (maxPreviewPoints - 1)]
+                }
+            }
+            selected.map { RoutePoint(it.latitude, it.longitude) }
+        }
+        AlertDialog(
+            onDismissRequest = { pendingGpx = null },
+            title = { Text(tr("Pratinjau GPX", "GPX preview", language)) },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(imported.name, fontWeight = FontWeight.SemiBold)
+                    RoutePreview(previewPoints, Modifier.fillMaxWidth().height(170.dp))
+                    Text(tr("${sourcePoints.size} titik rute", "${sourcePoints.size} route points", language))
+                    Text(tr("Mulai", "Start", language) + ": " +
+                        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(sourcePoints.first().timestampMs)))
+                    Text(tr("Selesai", "End", language) + ": " +
+                        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(sourcePoints.last().timestampMs)))
+                    Text(tr(
+                        "Rute ini akan disimpan sebagai perjalanan impor. Data tidak akan dianggap sebagai rekaman GPS langsung.",
+                        "This route will be saved as an imported journey, not as a live GPS recording.",
+                        language
+                    ))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    runCatching {
+                        val points = sourcePoints.map {
+                            ImportedRoutePoint(it.latitude, it.longitude, it.timestampMs, it.elapsedRealtimeMs, it.altitudeM)
+                        }
+                        db.importJourney(imported.name, points)
+                    }.onSuccess {
+                        pendingGpx = null
+                        reload()
+                        Toast.makeText(context, tr("GPX berhasil diimpor", "GPX imported", language), Toast.LENGTH_SHORT).show()
+                    }.onFailure {
+                        Toast.makeText(context, tr("Impor GPX gagal", "GPX import failed", language) + ": " + it.localizedMessage, Toast.LENGTH_LONG).show()
+                    }
+                }) { Text(tr("Impor perjalanan", "Import journey", language)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingGpx = null }) { Text(tr("Batal", "Cancel", language)) }
+            }
+        )
+    }
+
     detailTarget?.let { row ->
+        val detailRoutePoints = remember(row.id) { db.routePoints(row.id) }
         AlertDialog(
             onDismissRequest = { detailTarget = null },
             title = { Text(row.name) },
@@ -799,7 +855,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) 
                     Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    LiveMap(db.routePoints(row.id), false, Modifier.fillMaxWidth().height(190.dp))
+                    LiveMap(detailRoutePoints, false, Modifier.fillMaxWidth().height(190.dp))
                     Text(tr("Mulai", "Started", language) + ": " +
                         DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(row.startedAt)))
                     row.endedAt?.let {
