@@ -5,7 +5,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -38,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import id.morepp.mtrack.data.JourneyDatabase
 import id.morepp.mtrack.data.RoutePoint
+import id.morepp.mtrack.export.JourneyExport
 import id.morepp.mtrack.tracking.TrackingService
 import id.morepp.mtrack.tracking.TrackingState
 import id.morepp.mtrack.tracking.TrackingUiState
@@ -304,6 +307,32 @@ private fun HistoryScreen(db: JourneyDatabase, language: String) {
     var editNote by remember { mutableStateOf("") }
     var editNoteMode by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
+    var exportTarget by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
+
+    val gpxExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gpx+xml")) { uri ->
+        val journey = exportTarget
+        if (uri != null && journey != null) {
+            runCatching {
+                val content = JourneyExport.toGpx(journey, db.exportSamples(journey.id))
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(content) }
+                    ?: error("Unable to open destination")
+            }.onSuccess { Toast.makeText(context, tr("GPX berhasil diekspor", "GPX exported", language), Toast.LENGTH_SHORT).show() }
+                .onFailure { Toast.makeText(context, tr("Ekspor gagal", "Export failed", language) + ": " + it.localizedMessage, Toast.LENGTH_LONG).show() }
+        }
+        exportTarget = null
+    }
+    val csvExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        val journey = exportTarget
+        if (uri != null && journey != null) {
+            runCatching {
+                val content = JourneyExport.toCsv(journey, db.exportSamples(journey.id))
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(content) }
+                    ?: error("Unable to open destination")
+            }.onSuccess { Toast.makeText(context, tr("CSV berhasil diekspor", "CSV exported", language), Toast.LENGTH_SHORT).show() }
+                .onFailure { Toast.makeText(context, tr("Ekspor gagal", "Export failed", language) + ": " + it.localizedMessage, Toast.LENGTH_LONG).show() }
+        }
+        exportTarget = null
+    }
 
     fun reload() {
         rows.clear()
@@ -361,6 +390,14 @@ private fun HistoryScreen(db: JourneyDatabase, language: String) {
                                 editNoteMode = true
                             }) { Text(tr("Catatan", "Notes", language)) }
                             TextButton(onClick = { pendingDelete = row }) { Text(tr("Hapus", "Delete", language)) }
+                            TextButton(onClick = {
+                                exportTarget = row
+                                gpxExporter.launch("mtrack-" + row.id + ".gpx")
+                            }) { Text("GPX") }
+                            TextButton(onClick = {
+                                exportTarget = row
+                                csvExporter.launch("mtrack-" + row.id + ".csv")
+                            }) { Text("CSV") }
                             TextButton(onClick = {
                                 val summary = row.name + "\n" +
                                     "%.2f km · %s".format(Locale.US, row.distanceM / 1_000, formatDuration(row.totalMs)) + "\n" +
