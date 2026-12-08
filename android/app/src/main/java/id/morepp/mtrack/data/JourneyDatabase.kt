@@ -27,7 +27,9 @@ class JourneyDatabase private constructor(context: Context) :
             started_at INTEGER NOT NULL, ended_at INTEGER, status INTEGER NOT NULL,
             distance_m REAL NOT NULL DEFAULT 0, total_ms INTEGER NOT NULL DEFAULT 0,
             moving_ms INTEGER NOT NULL DEFAULT 0, stopped_ms INTEGER NOT NULL DEFAULT 0,
-            paused_ms INTEGER NOT NULL DEFAULT 0, max_speed_mps REAL, note TEXT NOT NULL DEFAULT ''
+            paused_ms INTEGER NOT NULL DEFAULT 0, max_speed_mps REAL, note TEXT NOT NULL DEFAULT '',
+            average_speed_mps REAL, start_latitude REAL, start_longitude REAL,
+            end_latitude REAL, end_longitude REAL, elevation_gain_m REAL, calories_estimate REAL
         )""".trimIndent())
         db.execSQL("""CREATE TABLE location_samples (
             id INTEGER PRIMARY KEY AUTOINCREMENT, journey_id INTEGER NOT NULL,
@@ -38,6 +40,7 @@ class JourneyDatabase private constructor(context: Context) :
             FOREIGN KEY(journey_id) REFERENCES journeys(id) ON DELETE CASCADE
         )""".trimIndent())
         db.execSQL("CREATE INDEX idx_samples_journey_time ON location_samples(journey_id, timestamp_ms)")
+        db.execSQL("CREATE INDEX idx_samples_journey_elapsed ON location_samples(journey_id, elapsed_realtime_ms)")
         db.execSQL("""CREATE TABLE journey_segments (
             id INTEGER PRIMARY KEY AUTOINCREMENT, journey_id INTEGER NOT NULL,
             mode INTEGER NOT NULL, started_at INTEGER NOT NULL, ended_at INTEGER,
