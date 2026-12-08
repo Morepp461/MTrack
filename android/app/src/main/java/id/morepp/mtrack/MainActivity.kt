@@ -353,7 +353,7 @@ private fun HomeScreen(
 ) {
     var expanded by remember { mutableStateOf(false) }
     val points = remember { mutableStateListOf<RoutePoint>() }
-    LaunchedEffect(ui.journeyId, ui.totalMs) {
+    LaunchedEffect(ui.journeyId, ui.totalMs / 5_000L) {
         points.clear()
         if (ui.journeyId > 0) points.addAll(db.routePoints(ui.journeyId))
     }
