@@ -95,6 +95,7 @@ class JourneyDatabaseInstrumentedTest {
         assertEquals(2, samples.size)
         assertEquals("rejected", samples.last().validationStatus)
         assertEquals("gps_filter_rejected", samples.last().rejectionReason)
+        assertEquals(-7.95, database.journeyById(id)!!.endLatitude!!, 0.000001)
     }
 
     @Test
