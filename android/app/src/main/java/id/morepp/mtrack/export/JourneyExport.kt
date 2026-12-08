@@ -52,7 +52,8 @@ object JourneyExport {
                 sample.accuracyM?.toString() ?: "", sample.verticalAccuracyM?.toString() ?: "",
                 sample.altitudeM?.toString() ?: "", sample.speedMps?.toString() ?: "",
                 sample.bearingDeg?.toString() ?: "", sample.validationStatus, sample.rejectionReason ?: ""
-            )            appendLine(row.joinToString(",") { csv(it) })
+            )
+            appendLine(row.joinToString(",") { csv(it) })
         }
     }
 
