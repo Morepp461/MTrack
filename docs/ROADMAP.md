@@ -53,10 +53,10 @@ A checkbox is complete only when backed by code and evidence. Source implementat
 ## Phase 5 — Settings and widgets
 - [x] Indonesian/English UI and Light/Dark/System themes.
 - [x] GPS profile and auto-pause/resume controls.
-- [x] TTS language, spoken-field, and pause announcement settings.
-- [x] Resizable Android home-screen widget backed by actual local tracking state.
+- [x] TTS language, spoken-field, pause announcement, and test voice settings.
+- [x] Separate small and large home-screen widgets backed by actual local tracking state.
 - [ ] Verify widget refresh and layout across supported launchers and screen sizes.
-- [ ] Verify all settings persist and take effect during an active session.
+- [ ] Verify all settings persist and take effect during an active session, including metric/imperial updates.
 
 ## Phase 6 — Hardening and release
 - [ ] Current branch-head Rust CI, Android lint/unit tests, emulator instrumentation tests, debug APK build, and artifact upload all pass.
