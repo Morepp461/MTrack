@@ -71,6 +71,7 @@ import java.util.Date
 import java.util.Locale
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
@@ -533,7 +534,12 @@ private fun LiveMap(points: List<RoutePoint>, followLatest: Boolean, modifier: M
                     }
                     map.overlays.add(start)
                     if (geoPoints.size > 1) map.overlays.add(latest)
-                    if (followLatest) map.controller.setCenter(geoPoints.last())
+                    if (followLatest) {
+                        map.controller.setCenter(geoPoints.last())
+                    } else {
+                        // History/detail maps must frame the saved route, not the default (0,0) view.
+                        map.zoomToBoundingBox(BoundingBox.fromGeoPoints(geoPoints), false, 48)
+                    }
                 }
                 map.invalidate()
             }
