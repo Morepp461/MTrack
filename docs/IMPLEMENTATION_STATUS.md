@@ -23,6 +23,7 @@ This document separates code implementation from verified behavior. A feature is
 - [x] Interrupted-session prompt with Recover, Finish, and Discard. Recovery starts paused and excludes interruption downtime; manual resume clears the previous route anchor to avoid connecting across the pause gap.
 - [x] Live OpenStreetMap raster basemap, GPS route overlay, start/latest markers, attribution, and app-identifying User-Agent.
 - [x] History list, detail dialog with route map and metrics, rename, notes, delete confirmation, two-journey comparison, and text sharing.
+- [x] History/detail map frames the saved route bounds instead of remaining at the default map center.
 - [x] Live and imported route points are ordered by monotonic elapsed time so a wall-clock adjustment cannot reorder a recorded route.
 - [x] GPX export and GPX import through Android document pickers.
 - [x] CSV export with journey summary and GPS sample/validation columns.
