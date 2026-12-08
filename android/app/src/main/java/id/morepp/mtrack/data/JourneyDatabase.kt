@@ -9,7 +9,11 @@ data class JourneyRecord(
     val id: Long, val name: String, val mode: Int, val startedAt: Long,
     val endedAt: Long?, val status: Int, val distanceM: Double,
     val totalMs: Long, val movingMs: Long, val stoppedMs: Long,
-    val pausedMs: Long, val maxSpeedMps: Double?, val note: String
+    val pausedMs: Long, val maxSpeedMps: Double?, val note: String,
+    val averageSpeedMps: Double? = null,
+    val startLatitude: Double? = null, val startLongitude: Double? = null,
+    val endLatitude: Double? = null, val endLongitude: Double? = null,
+    val elevationGainM: Double? = null, val caloriesEstimate: Double? = null
 )
 
 data class RoutePoint(val latitude: Double, val longitude: Double)
@@ -29,6 +33,8 @@ class JourneyDatabase private constructor(context: Context) :
             id INTEGER PRIMARY KEY AUTOINCREMENT, journey_id INTEGER NOT NULL,
             latitude REAL NOT NULL, longitude REAL NOT NULL, timestamp_ms INTEGER NOT NULL,
             accuracy_m REAL, altitude_m REAL, speed_mps REAL, bearing_deg REAL,
+            elapsed_realtime_ms INTEGER NOT NULL DEFAULT 0, vertical_accuracy_m REAL,
+            validation_status TEXT NOT NULL DEFAULT 'accepted', rejection_reason TEXT,
             FOREIGN KEY(journey_id) REFERENCES journeys(id) ON DELETE CASCADE
         )""".trimIndent())
         db.execSQL("CREATE INDEX idx_samples_journey_time ON location_samples(journey_id, timestamp_ms)")
@@ -37,11 +43,29 @@ class JourneyDatabase private constructor(context: Context) :
             mode INTEGER NOT NULL, started_at INTEGER NOT NULL, ended_at INTEGER,
             FOREIGN KEY(journey_id) REFERENCES journeys(id) ON DELETE CASCADE
         )""".trimIndent())
+    }
+
+    override fun onConfigure(db: SQLiteDatabase) {
+        super.onConfigure(db)
         db.setForeignKeyConstraintsEnabled(true)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         // Additive migrations only. Never discard recorded journeys during upgrades.
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE location_samples ADD COLUMN elapsed_realtime_ms INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE location_samples ADD COLUMN vertical_accuracy_m REAL")
+            db.execSQL("ALTER TABLE location_samples ADD COLUMN validation_status TEXT NOT NULL DEFAULT 'accepted'")
+            db.execSQL("ALTER TABLE location_samples ADD COLUMN rejection_reason TEXT")
+            db.execSQL("ALTER TABLE journeys ADD COLUMN average_speed_mps REAL")
+            db.execSQL("ALTER TABLE journeys ADD COLUMN start_latitude REAL")
+            db.execSQL("ALTER TABLE journeys ADD COLUMN start_longitude REAL")
+            db.execSQL("ALTER TABLE journeys ADD COLUMN end_latitude REAL")
+            db.execSQL("ALTER TABLE journeys ADD COLUMN end_longitude REAL")
+            db.execSQL("ALTER TABLE journeys ADD COLUMN elevation_gain_m REAL")
+            db.execSQL("ALTER TABLE journeys ADD COLUMN calories_estimate REAL")
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_samples_journey_elapsed ON location_samples(journey_id, elapsed_realtime_ms)")
+        }
     }
 
     fun createJourney(mode: Int): Long {
@@ -71,16 +95,35 @@ class JourneyDatabase private constructor(context: Context) :
 
     fun appendLocation(
         journeyId: Long, latitude: Double, longitude: Double, timestampMs: Long,
-        accuracyM: Float?, altitudeM: Double?, speedMps: Float?, bearingDeg: Float?
+        accuracyM: Float?, altitudeM: Double?, speedMps: Float?, bearingDeg: Float?,
+        elapsedRealtimeMs: Long = 0L, verticalAccuracyM: Float? = null
     ) {
-        writableDatabase.insert("location_samples", null, ContentValues().apply {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.insertOrThrow("location_samples", null, ContentValues().apply {
             put("journey_id", journeyId); put("latitude", latitude); put("longitude", longitude)
             put("timestamp_ms", timestampMs)
             if (accuracyM != null) put("accuracy_m", accuracyM)
             if (altitudeM != null) put("altitude_m", altitudeM)
             if (speedMps != null) put("speed_mps", speedMps)
             if (bearingDeg != null) put("bearing_deg", bearingDeg)
+            put("elapsed_realtime_ms", elapsedRealtimeMs)
+            if (verticalAccuracyM != null) put("vertical_accuracy_m", verticalAccuracyM)
+            put("validation_status", "accepted")
         })
+            db.execSQL(
+                """UPDATE journeys SET
+                    start_latitude = COALESCE(start_latitude, ?),
+                    start_longitude = COALESCE(start_longitude, ?),
+                    end_latitude = ?, end_longitude = ?
+                   WHERE id = ?""".trimIndent(),
+                arrayOf(latitude, longitude, latitude, longitude, journeyId)
+            )
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun updateSnapshot(journeyId: Long, values: LongArray) {
@@ -89,6 +132,7 @@ class JourneyDatabase private constructor(context: Context) :
             put("status", values[0].toInt()); put("distance_m", values[1] / 1_000.0)
             put("total_ms", values[2]); put("moving_ms", values[3])
             put("stopped_ms", values[4]); put("paused_ms", values[5])
+            if (values[7] >= 0) put("average_speed_mps", values[7] / 1_000.0)
             if (values[9] >= 0) put("max_speed_mps", values[9] / 1_000.0)
         }, "id = ?", arrayOf(journeyId.toString()))
     }
@@ -101,6 +145,7 @@ class JourneyDatabase private constructor(context: Context) :
             if (values != null && values.size >= 12) {
                 put("distance_m", values[1] / 1_000.0); put("total_ms", values[2])
                 put("moving_ms", values[3]); put("stopped_ms", values[4]); put("paused_ms", values[5])
+                if (values[7] >= 0) put("average_speed_mps", values[7] / 1_000.0)
                 if (values[9] >= 0) put("max_speed_mps", values[9] / 1_000.0)
             }
         }
@@ -111,14 +156,21 @@ class JourneyDatabase private constructor(context: Context) :
     fun recentJourneys(limit: Int = 100): List<JourneyRecord> {
         val rows = mutableListOf<JourneyRecord>()
         readableDatabase.rawQuery(
-            "SELECT id,name,mode,started_at,ended_at,status,distance_m,total_ms,moving_ms,stopped_ms,paused_ms,max_speed_mps,note FROM journeys ORDER BY started_at DESC LIMIT ?",
+            "SELECT id,name,mode,started_at,ended_at,status,distance_m,total_ms,moving_ms,stopped_ms,paused_ms,max_speed_mps,note,average_speed_mps,start_latitude,start_longitude,end_latitude,end_longitude,elevation_gain_m,calories_estimate FROM journeys ORDER BY started_at DESC LIMIT ?",
             arrayOf(limit.toString())
         ).use { c ->
             while (c.moveToNext()) rows += JourneyRecord(
                 c.getLong(0), c.getString(1), c.getInt(2), c.getLong(3),
                 if (c.isNull(4)) null else c.getLong(4), c.getInt(5), c.getDouble(6),
                 c.getLong(7), c.getLong(8), c.getLong(9), c.getLong(10),
-                if (c.isNull(11)) null else c.getDouble(11), c.getString(12)
+                if (c.isNull(11)) null else c.getDouble(11), c.getString(12),
+                if (c.isNull(13)) null else c.getDouble(13),
+                if (c.isNull(14)) null else c.getDouble(14),
+                if (c.isNull(15)) null else c.getDouble(15),
+                if (c.isNull(16)) null else c.getDouble(16),
+                if (c.isNull(17)) null else c.getDouble(17),
+                if (c.isNull(18)) null else c.getDouble(18),
+                if (c.isNull(19)) null else c.getDouble(19)
             )
         }
         return rows
@@ -150,7 +202,7 @@ class JourneyDatabase private constructor(context: Context) :
     }
 
     companion object {
-        private const val DATABASE_VERSION = 1
+        private const val DATABASE_VERSION = 2
         @Volatile private var instance: JourneyDatabase? = null
         fun get(context: Context): JourneyDatabase = instance ?: synchronized(this) {
             instance ?: JourneyDatabase(context.applicationContext).also { instance = it }
