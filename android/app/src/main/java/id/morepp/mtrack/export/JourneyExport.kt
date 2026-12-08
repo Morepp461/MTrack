@@ -24,7 +24,7 @@ object JourneyExport {
         val headers = listOf(
             "record_type", "journey_id", "journey_name", "transport_mode", "started_at", "ended_at",
             "total_distance_m", "total_duration_ms", "moving_time_ms", "stopped_time_ms", "paused_time_ms",
-            "average_speed_moving_mps", "average_speed_total_mps", "maximum_speed_mps", "calories_estimate",
+            "average_speed_moving_mps", "average_speed_total_mps", "maximum_speed_mps", "elevation_gain_m", "calories_estimate",
             "sample_index", "latitude", "longitude", "timestamp_iso8601", "elapsed_realtime_ms",
             "horizontal_accuracy_m", "vertical_accuracy_m", "altitude_m", "speed_mps", "bearing_deg",
             "validation_status", "rejection_reason"
@@ -38,12 +38,12 @@ object JourneyExport {
             journey.stoppedMs.toString(), journey.pausedMs.toString(),
             journey.averageSpeedMovingMps?.toString() ?: "",
             journey.averageSpeedTotalMps?.toString() ?: "",
-            journey.maxSpeedMps?.toString() ?: "", journey.caloriesEstimate?.toString() ?: ""
+            journey.maxSpeedMps?.toString() ?: "", journey.elevationGainM?.toString() ?: "", journey.caloriesEstimate?.toString() ?: ""
         ) + List(12) { "" }
         appendLine(summary.joinToString(",") { csv(it) })
         samples.forEachIndexed { index, sample ->
             val row = listOf(
-                "sample", journey.id.toString(), journey.name, journey.mode.toString(), "", "", "", "", "", "", "", "", "", "", "",
+                "sample", journey.id.toString(), journey.name, journey.mode.toString(), "", "", "", "", "", "", "", "", "", "", "", "",
                 index.toString(), sample.latitude.toString(), sample.longitude.toString(),
                 Instant.ofEpochMilli(sample.timestampMs).toString(), sample.elapsedRealtimeMs.toString(),
                 sample.accuracyM?.toString() ?: "", sample.verticalAccuracyM?.toString() ?: "",
