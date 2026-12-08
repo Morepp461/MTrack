@@ -331,8 +331,10 @@ class TrackingService : Service(), LocationListener {
             else -> "MTrack · Tracking"
         }
         val speed = state.getOrNull(6)?.takeIf { it >= 0 }?.div(1_000.0)?.times(3.6)
-        val body = "\${formatDuration(state.getOrElse(2) { 0 })} · \${"%.2f".format(Locale.US, state.getOrElse(1) { 0 } / 1_000_000.0)} km" +
-            (speed?.let { " · \${"%.1f".format(Locale.US, it)} km/h" } ?: "")
+        val average = state.getOrNull(7)?.takeIf { it >= 0 }?.div(1_000.0)?.times(3.6)
+        val body = "${formatDuration(state.getOrElse(2) { 0 })} · ${"%.2f".format(Locale.US, state.getOrElse(1) { 0 } / 1_000_000.0)} km" +
+            (speed?.let { " · ${"%.1f".format(Locale.US, it)} km/h" } ?: "") +
+            (average?.let { " · avg ${"%.1f".format(Locale.US, it)} km/h" } ?: "")
         val openIntent = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -343,7 +345,7 @@ class TrackingService : Service(), LocationListener {
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setContentTitle(title)
             .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText("$body\n\${if (paused) "Journey paused" else "Journey active"}"))
+            .setStyle(NotificationCompat.BigTextStyle().bigText("$body\n${if (paused) "Journey paused" else "Journey active"}"))
             .setContentIntent(openIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
