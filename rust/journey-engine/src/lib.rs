@@ -7,6 +7,8 @@ use mtrack_gps_engine::{
     GpsFilter, LocationSample, SampleDecision, TransportMode as GpsTransportMode,
 };
 
+const CURRENT_SPEED_STALE_AFTER_MS: u64 = 30_000;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TransportMode {
     Walking,
@@ -440,6 +442,14 @@ impl JourneyEngine {
             return Err(JourneyError::InvalidState);
         }
         self.advance_clock(elapsed_realtime_ms)?;
+        if self.status == JourneyStatus::Tracking
+            && self.last_sample.is_none_or(|sample| {
+                elapsed_realtime_ms.saturating_sub(sample.elapsed_realtime_ms)
+                    > CURRENT_SPEED_STALE_AFTER_MS
+            })
+        {
+            self.current_speed_mps = None;
+        }
         Ok(self.snapshot())
     }
 
@@ -688,6 +698,22 @@ mod tests {
         assert_eq!(engine.segments().len(), 2);
         assert_eq!(engine.segments()[0].ended_at_epoch_ms, Some(20_000));
         assert_eq!(engine.segments()[1].mode, TransportMode::Bus);
+    }
+
+    #[test]
+    fn current_speed_becomes_unavailable_after_gps_fixes_go_stale() {
+        let mut engine =
+            JourneyEngine::start(config(), TransportMode::Walking, 10_000, 100).unwrap();
+        engine
+            .ingest_location(location(0.0, 0.0, 1_000), 1_000)
+            .unwrap();
+        let moving = engine
+            .ingest_location(location(0.0, 0.000_02, 2_000), 2_000)
+            .unwrap();
+        assert!(moving.snapshot.current_speed_mps.unwrap_or(0.0) > 0.0);
+
+        let stale = engine.tick(32_001).unwrap();
+        assert_eq!(stale.current_speed_mps, None);
     }
 
     #[test]
