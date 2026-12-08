@@ -762,6 +762,8 @@ private fun HistoryScreen(db: JourneyDatabase, language: String) {
                         (row.averageSpeedTotalMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—"))
                     Text(tr("Kecepatan maksimum", "Maximum speed", language) + ": " +
                         (row.maxSpeedMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—"))
+                    Text(tr("Estimasi kalori", "Calories estimate", language) + ": " +
+                        (row.caloriesEstimate?.let { "%.0f kcal".format(Locale.US, it) } ?: tr("Tidak tersedia", "Unavailable", language)))
                     Text(tr("Titik awal", "Start point", language) + ": " +
                         if (row.startLatitude != null && row.startLongitude != null)
                             "%.5f, %.5f".format(Locale.US, row.startLatitude, row.startLongitude) else "—")
@@ -869,9 +871,13 @@ private fun StatisticsScreen(db: JourneyDatabase, ui: TrackingUiState, language:
             if (speedValues.size >= 2) MiniLineGraph(speedValues) else Text(tr("Data kecepatan tidak tersedia.", "Speed data unavailable.", language), style = MaterialTheme.typography.bodySmall)
             Text(tr("Grafik elevasi · perjalanan terbaru", "Elevation graph · latest journey", language), fontWeight = FontWeight.SemiBold)
             if (elevationValues.size >= 2) MiniLineGraph(elevationValues) else Text(tr("Data elevasi tidak tersedia.", "Elevation data unavailable.", language), style = MaterialTheme.typography.bodySmall)
-            Metric(tr("Estimasi kalori", "Calories estimate", language), tr("Tidak tersedia", "Unavailable", language), Modifier.fillMaxWidth())
-            Text(tr("Estimasi kalori tidak ditampilkan karena belum ada data personal yang cukup untuk menghitungnya secara bertanggung jawab.",
-                "Calories are unavailable because there is not enough personal information to calculate a meaningful estimate.", language),
+            Metric(
+                tr("Estimasi kalori", "Calories estimate", language),
+                latest.caloriesEstimate?.let { "%.0f kcal".format(Locale.US, it) } ?: tr("Tidak tersedia", "Unavailable", language),
+                Modifier.fillMaxWidth()
+            )
+            Text(tr("Perkiraan kasar berdasarkan moda dan durasi dengan profil referensi umum, bukan pengukuran personal atau medis.",
+                "A rough estimate based on mode and duration using a generic reference profile, not a personal or medical measurement.", language),
                 style = MaterialTheme.typography.bodySmall)
         }
     }
