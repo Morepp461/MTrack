@@ -97,6 +97,7 @@ private fun MTrackApp() {
     var units by remember { mutableStateOf(prefs.getString("units", "metric") ?: "metric") }
     var keepScreenOn by remember { mutableStateOf(prefs.getBoolean("keep_screen_on", false)) }
     var tts by remember { mutableStateOf(prefs.getBoolean("tts_enabled", false)) }
+    var ttsIntervalMinutes by remember { mutableIntStateOf(prefs.getInt("tts_interval_minutes", 1)) }
     var ttsLanguage by remember { mutableStateOf(prefs.getString("tts_language", "app") ?: "app") }
     var ttsAnnouncePause by remember { mutableStateOf(prefs.getBoolean("tts_announce_pause", false)) }
     var ttsDuration by remember { mutableStateOf(prefs.getBoolean("tts_duration", true)) }
@@ -175,6 +176,7 @@ private fun MTrackApp() {
                         units = units,
                         keepScreenOn = keepScreenOn,
                         tts = tts,
+                        ttsIntervalMinutes = ttsIntervalMinutes,
                         ttsLanguage = ttsLanguage,
                         ttsAnnouncePause = ttsAnnouncePause,
                         ttsDuration = ttsDuration,
@@ -208,6 +210,10 @@ private fun MTrackApp() {
                         onTts = { value ->
                             tts = value
                             prefs.edit().putBoolean("tts_enabled", value).apply()
+                        },
+                        onTtsIntervalMinutes = { value ->
+                            ttsIntervalMinutes = value
+                            prefs.edit().putInt("tts_interval_minutes", value).apply()
                         },
                         onTtsLanguage = { value ->
                             ttsLanguage = value
@@ -960,6 +966,7 @@ private fun SettingsScreen(
     units: String,
     keepScreenOn: Boolean,
     tts: Boolean,
+    ttsIntervalMinutes: Int,
     ttsLanguage: String,
     ttsAnnouncePause: Boolean,
     ttsDuration: Boolean,
@@ -974,6 +981,7 @@ private fun SettingsScreen(
     onUnits: (String) -> Unit,
     onKeepScreenOn: (Boolean) -> Unit,
     onTts: (Boolean) -> Unit,
+    onTtsIntervalMinutes: (Int) -> Unit,
     onTtsLanguage: (String) -> Unit,
     onTtsAnnouncePause: (Boolean) -> Unit,
     onTtsDuration: (Boolean) -> Unit,
@@ -1054,6 +1062,14 @@ private fun SettingsScreen(
                         Text(tr("Pengumuman suara setiap menit", "Voice updates every minute", language), style = MaterialTheme.typography.bodySmall)
                     }
                     Switch(checked = tts, onCheckedChange = onTts)
+                }
+                Text(tr("Frekuensi pengumuman", "Announcement frequency", language), fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(1, 2, 5).forEach { minutes ->
+                        OutlinedButton(onClick = { onTtsIntervalMinutes(minutes) }) {
+                            Text(if (ttsIntervalMinutes == minutes) "✓ ${minutes}m" else "${minutes}m")
+                        }
+                    }
                 }
                 Text(tr("Bahasa suara", "Voice language", language), fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
