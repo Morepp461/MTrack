@@ -44,6 +44,7 @@ This document separates code implementation from verified behavior. A feature is
 - [x] Rust Android native library cross-compilation passed in the Android workflow associated with that validation.
 - [x] A previous Android workflow failed because several declared AndroidX dependency versions were not published. Dependencies were corrected to published stable versions; the resulting Android build still needs a fresh successful run.
 - [x] Instrumentation coverage exists for fresh database persistence, v1-to-v3 migration, GPX import persistence, GPX parsing, and PDF/share-image rendering. These tests still need a successful current emulator run.
+- [x] The first branch-head Android CI attempt passed Rust checks, Android unit tests, and lint, but emulator instrumentation could not start because the hosted Linux runner had no KVM and the emulator rejected software acceleration without explicit TCG opt-in. The CI workflow now enables `ANDROID_I_WANT_MY_TCG=yes` and allows a longer emulator boot window; this correction still requires a new green run.
 - [ ] Current branch-head Android CI must pass Rust checks, Android unit tests/lint, emulator instrumentation tests, debug APK build, and artifact upload.
 - [ ] Confirm the final branch-head commit and its exact CI run before marking CI complete.
 
