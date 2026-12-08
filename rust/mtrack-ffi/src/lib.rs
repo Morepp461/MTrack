@@ -1,3 +1,4 @@
+#![allow(unsafe_code)]
 #![allow(non_snake_case)]
 
 use jni::objects::JClass;
@@ -64,7 +65,7 @@ fn write_array(env: &mut JNIEnv<'_>, values: &[jlong]) -> jlongArray {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeStart(
     _env: JNIEnv,
     _class: JClass,
@@ -92,7 +93,7 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeSt
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativePause(
     _env: JNIEnv,
     _class: JClass,
@@ -118,7 +119,7 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativePa
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeResume(
     _env: JNIEnv,
     _class: JClass,
@@ -141,7 +142,7 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeRe
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeTick(
     mut env: JNIEnv,
     _class: JClass,
@@ -162,7 +163,7 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeTi
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeStop(
     _env: JNIEnv,
     _class: JClass,
@@ -185,7 +186,7 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeSt
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeChangeMode(
     _env: JNIEnv,
     _class: JClass,
@@ -212,7 +213,7 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeCh
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeIngest(
     mut env: JNIEnv,
     _class: JClass,
@@ -258,7 +259,7 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeIn
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeSnapshot(
     mut env: JNIEnv,
     _class: JClass,
@@ -272,7 +273,7 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeSn
     write_array(&mut env, &snapshot_values(value))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeReset(
     _env: JNIEnv,
     _class: JClass,
