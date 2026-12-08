@@ -1,53 +1,77 @@
 # MTrack Implementation Status
 
-Status is evidence-based. A screen or documented requirement is not considered implemented unless its behavior is connected to working code and tested.
+This document separates code implementation from verified behavior. A feature is not release-ready merely because its UI or source code exists.
 
-## Implemented in the current branch
+## Implemented in source
 
-- [x] Android Gradle project and application manifest.
-- [x] Compose shell with Home, History, Statistics, and Settings navigation.
-- [x] Indonesian/English UI text for the initial shell.
-- [x] Light, Dark, and System theme selection.
-- [x] Journey mode selection for all eight PRD modes.
-- [x] Rust GPS coordinate validation, accuracy checks, duplicate rejection, mode-aware plausibility checks, Haversine distance, and monotonic sample timing.
-- [x] Rust journey state machine with multi-mode segments, manual pause/resume/stop, elapsed-time accounting, and automatic pause/resume primitives.
-- [x] JNI bridge for Rust journey commands and snapshots.
-- [x] Android location foreground service using the platform GPS provider.
-- [x] Ongoing notification with pause/resume and stop actions.
-- [x] Local SQLite tables for journeys, location samples, and mode segments.
-- [x] Live OpenStreetMap raster basemap with GPS route polyline and start/latest markers.
-- [x] Visible OpenStreetMap attribution and app-identifying User-Agent for tile requests.
-- [x] Local route-shape preview retained as a lightweight fallback component.
-- [x] Optional minute-based TTS announcement and transient audio-focus ducking request.
-- [x] Rust formatting, tests, Clippy, and Android build CI definitions (execution still pending on the current head).
-- [x] Android foreground-service permission/startup constraints documented.
+- [x] Native Android application shell using Kotlin and Jetpack Compose.
+- [x] Home, History, Statistics, and Settings navigation.
+- [x] Indonesian/English interface selection and Light/Dark/System themes.
+- [x] Eight journey modes: Walking, Running, Bicycle, Motorcycle, Car, Bus, Train, Other/Custom.
+- [x] Multi-mode journey segments; mode can be changed while tracking or paused.
+- [x] Rust GPS engine with coordinate/range checks, accuracy validation, duplicate filtering, mode-aware plausibility checks, and Haversine distance.
+- [x] Rust journey engine with monotonic elapsed-time accounting, separate moving/stopped/paused time, manual pause/resume/stop, auto-pause, and auto-resume confirmation.
+- [x] JNI bridge between Kotlin and Rust.
+- [x] Android location foreground service using the platform GPS provider and precise-location permission.
+- [x] Balanced and High Accuracy GPS sampling profiles.
+- [x] GPS state labels: Acquiring, Good, Weak, Unavailable.
+- [x] Ongoing notification with journey status, duration, distance, current/average speed, Pause/Resume, Stop, and app-open action.
+- [x] Minute-based TTS with configurable language, spoken fields, pause announcements, test voice, and transient audio-focus ducking request.
+- [x] Local SQLite persistence for journeys, samples, and transport segments.
+- [x] Additive database migrations through schema version 3; rejected GPS samples retain a validation status/reason and are excluded from route rendering.
+- [x] Interrupted-session prompt with Recover, Finish, and Discard. Recovery starts paused and excludes interruption downtime; manual resume clears the previous route anchor to avoid connecting across the pause gap.
+- [x] Live OpenStreetMap raster basemap, GPS route overlay, start/latest markers, attribution, and app-identifying User-Agent.
+- [x] History list, detail dialog with route map and metrics, rename, notes, delete confirmation, two-journey comparison, and text sharing.
+- [x] GPX export and GPX import through Android document pickers.
+- [x] CSV export with journey summary and GPS sample/validation columns.
+- [x] PDF journey report and shareable PNG summary image through scoped FileProvider cache access.
+- [x] Resizable Android home-screen widget showing actual local tracking status, duration, distance, and speed metrics.
+- [x] Statistics screen with route-derived speed and elevation graphs for the latest journey.
+- [x] Release signing configuration that reads publisher-managed CI environment variables; no signing key is stored in the repository.
+- [x] Draft privacy policy, terms, Play Store listing, release checklist, and release AAB workflow.
 
-## In progress / not release-ready
+## Automated validation evidence
 
-- [ ] Run and fix all CI checks for the latest branch head (a previous run exposed AGP/Kotlin DSL migration issues; fixes have been committed but are not yet validated by a new run).
-- [ ] Verify Android compilation and APK artifact from GitHub Actions.
-- [ ] Verify JNI library loading and Rust calls on an actual Android arm64 device.
-- [ ] Verify live GPS, permissions, notification actions, and foreground tracking.
-- [x] Restore the Rust journey engine from persisted local metrics and the last accepted GPS sample.
-- [x] Detect stale active sessions across process death/reboot and present Recover / Finish / Discard.
-- [x] Recover into a paused state and exclude device/app downtime from journey duration.
-- [ ] Verify recovery behavior under real process termination and device reboot on physical devices.
-- [ ] Verify monotonic timestamp handling across all location providers and reboot boundaries.
-- [ ] Verify live basemap tile delivery, caching behavior, and route usability on physical devices and poor networks.
-- [ ] Implement full history detail with route map and export/share-image; rename, notes, delete, text share, and two-journey comparison are implemented.
-- [ ] Implement speed/elevation graphs and defensible calorie estimates.
-- [x] GPX export through Android Storage Access Framework.
-- [x] CSV export with journey summary and ordered GPS samples through Android Storage Access Framework.
-- [ ] Implement GPX import, PDF report, and share image.
-- [ ] Implement small and large Android home-screen widgets.
-- [ ] Implement complete GPS profile controls and adaptive sampling.
-- [ ] Implement TTS field selection, pause announcements, and language/voice availability UX.
-- [ ] Implement Mountain Mode and supported smartwatch integrations as approved extensions.
-- [x] Add instrumentation coverage for legacy-v1-to-v3 migration without losing journey/sample records.
-- [ ] Add broader end-to-end tests for background lifecycle, recovery, exports, and notification controls.
-- [ ] Test battery usage, screen-off tracking, process termination, Android restrictions, and Infinix/XOS behavior on physical devices.
-- [ ] Complete privacy review, release signing, APK install/upgrade test, and final release notes.
+- [x] Rust formatting, unit tests, and Clippy passed on commit `4e8b631c3f49ccf4ab0e35ba0a0c7159b7d5eb02`.
+- [x] Rust Android native library cross-compilation passed in the Android workflow associated with that validation.
+- [x] A previous Android workflow failed because several declared AndroidX dependency versions were not published. Dependencies were corrected to published stable versions; the resulting Android build still needs a fresh successful run.
+- [x] Instrumentation coverage exists for fresh database persistence, v1-to-v3 migration, GPX import persistence, GPX parsing, and PDF/share-image rendering. These tests still need a successful current emulator run.
+- [ ] Current branch-head Android CI must pass Rust checks, Android unit tests/lint, emulator instrumentation tests, debug APK build, and artifact upload.
+- [ ] Confirm the final branch-head commit and its exact CI run before marking CI complete.
+
+## Not yet verified on a physical device
+
+- [ ] JNI library loading and Rust calls on physical arm64 Android hardware.
+- [ ] Outdoor GPS accuracy, urban/weak-signal behavior, and all eight transport modes.
+- [ ] Screen-off/background tracking and Android foreground-service behavior.
+- [ ] Notification action behavior on the device and Android version.
+- [ ] TTS voice availability, audio ducking, pause announcements, mute/DND limitations.
+- [ ] Auto-pause/auto-resume hysteresis in real movement.
+- [ ] Process termination, interrupted-session recovery, and reboot recovery.
+- [ ] Map tile availability, route camera behavior, and poor-network behavior.
+- [ ] Widget rendering and refresh on supported launchers.
+- [ ] Battery drain, thermal behavior, long-duration sessions, and Infinix/XOS restrictions.
+- [ ] Install, upgrade, and uninstall behavior on the target device.
+
+## Remaining product/release work
+
+- [ ] Implement a defensible calorie estimate or keep the value explicitly Unavailable when required inputs are absent; no invented user measurements.
+- [ ] Verify start/end timestamp presentation and all journey summary fields against the PRD.
+- [ ] Add/verify additional end-to-end tests for notification controls, tracking lifecycle, recovery, and export/share flows.
+- [ ] Complete privacy/network review for third-party map tiles and the selected Android TTS engine.
+- [ ] Review and publish the privacy policy at a public URL; add a monitored support email and effective date.
+- [ ] Prepare final store icon/feature graphic/screenshots and complete Play Console declarations.
+- [ ] Configure the publisher's upload key as GitHub Actions secrets and build a signed release AAB.
+- [ ] Install and test the signed release build before store submission.
+- [ ] Review approved extensions such as Mountain Mode and smartwatch interoperability separately from the original PRD Initial Release gate.
+
+## Important platform limitations
+
+- Journey recording is local-first. The app does not implement an MTrack account, cloud sync, advertising, or an MTrack-operated location upload endpoint.
+- Online OpenStreetMap tile requests require internet and disclose the requested map tiles and device network metadata to the tile provider. This is separate from uploading a recorded journey.
+- Recovery is offered when the app next opens; Android/OEM restrictions mean the app must not promise uninterrupted tracking after force-stop, device power-off, or system denial.
+- Calorie estimates are not medical measurements. If required personal inputs are unavailable, the UI must say Unavailable rather than fabricate a number.
 
 ## Release gate
 
-MTrack must not be called complete until every original PRD acceptance criterion and Definition of Done item is verified. CI success alone does not prove physical-device GPS/background reliability.
+MTrack is not complete or publish-ready until every PRD Initial Release acceptance criterion is implemented, the current branch-head CI passes, physical-device QA passes, a signed release artifact installs successfully, and publisher/store requirements are complete.
