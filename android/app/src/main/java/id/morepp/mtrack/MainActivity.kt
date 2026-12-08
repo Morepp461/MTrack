@@ -571,7 +571,8 @@ private fun HistoryScreen(db: JourneyDatabase, language: String) {
                 }
                 db.importJourney(imported.name, points)
             }.onSuccess {
-                reload()
+                rows.clear()
+                rows.addAll(db.recentJourneys())
                 Toast.makeText(context, tr("GPX berhasil diimpor", "GPX imported", language), Toast.LENGTH_SHORT).show()
             }.onFailure {
                 Toast.makeText(context, tr("Impor GPX gagal", "GPX import failed", language) + ": " + it.localizedMessage, Toast.LENGTH_LONG).show()
