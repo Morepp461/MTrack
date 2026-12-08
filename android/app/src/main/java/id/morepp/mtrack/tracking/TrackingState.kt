@@ -1,6 +1,8 @@
 package id.morepp.mtrack.tracking
 
 import android.content.Context
+import android.os.SystemClock
+import android.provider.Settings
 
 data class TrackingUiState(
     val journeyId: Long = -1, val status: Int = 0, val distanceM: Double = 0.0,
@@ -35,12 +37,37 @@ object TrackingState {
             .putLong("total_ms", values[2]).putLong("moving_ms", values[3])
             .putLong("stopped_ms", values[4]).putLong("paused_ms", values[5])
             .putLong("current_speed_mmps", values[6]).putLong("average_speed_mmps", values[7])
-            .putLong("max_speed_mmps", values[9]).apply()
+            .putLong("max_speed_mmps", values[9])
+            .putLong("heartbeat_elapsed_ms", SystemClock.elapsedRealtime())
+            .putInt("boot_count", currentBootCount(context))
+            .apply()
     }
+
+    fun isInterrupted(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getLong("journey_id", -1) <= 0 || prefs.getInt("status", 0) !in 1..3) return false
+        if (prefs.getInt("boot_count", -1) != currentBootCount(context)) return true
+        val heartbeat = prefs.getLong("heartbeat_elapsed_ms", -1)
+        return heartbeat < 0 || SystemClock.elapsedRealtime() - heartbeat > INTERRUPTED_AFTER_MS
+    }
+
+    fun sameBoot(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getInt("boot_count", -1) == currentBootCount(context)
 
     fun clearActive(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putLong("journey_id", -1).putInt("status", 0)
-            .putLong("current_speed_mmps", -1).apply()
+            .putLong("distance_mm", 0).putLong("total_ms", 0)
+            .putLong("moving_ms", 0).putLong("stopped_ms", 0).putLong("paused_ms", 0)
+            .putLong("current_speed_mmps", -1).putLong("average_speed_mmps", -1)
+            .putLong("max_speed_mmps", -1).remove("heartbeat_elapsed_ms")
+            .remove("boot_count").apply()
     }
+
+    private fun currentBootCount(context: Context): Int =
+        runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT) }
+            .getOrDefault(-1)
+
+    private const val INTERRUPTED_AFTER_MS = 90_000L
 }
