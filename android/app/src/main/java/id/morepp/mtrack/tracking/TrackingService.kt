@@ -128,7 +128,6 @@ class TrackingService : Service(), LocationListener {
 
         startAsForeground(buildNotification(null))
         mode = journey.mode.coerceIn(0, 7)
-        val sample = if (TrackingState.sameBoot(this)) database.latestSample(id) else null
         val restored = engine.nativeRestore(
             mode = mode,
             startEpochMs = journey.startedAt,
@@ -139,11 +138,11 @@ class TrackingService : Service(), LocationListener {
             stoppedMs = journey.stoppedMs,
             pausedMs = journey.pausedMs,
             maxSpeedMmps = journey.maxSpeedMps?.let { (it * 1_000.0).toLong() } ?: -1L,
-            lastLatitude = sample?.latitude ?: 0.0,
-            lastLongitude = sample?.longitude ?: 0.0,
-            lastEpochMs = sample?.timestampMs ?: -1L,
-            lastElapsedRealtimeMs = sample?.elapsedRealtimeMs ?: -1L,
-            accuracyM = sample?.accuracyM ?: -1.0
+            lastLatitude = 0.0,
+            lastLongitude = 0.0,
+            lastEpochMs = -1L,
+            lastElapsedRealtimeMs = -1L,
+            accuracyM = -1.0
         )
         if (!restored) {
             stopForeground(STOP_FOREGROUND_REMOVE)
