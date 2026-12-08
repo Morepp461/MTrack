@@ -389,8 +389,8 @@ private fun HistoryScreen(db: JourneyDatabase, language: String) {
                     Text(tr("Durasi", "Duration", language) + ": " + formatDuration(first.totalMs) + " / " + formatDuration(second.totalMs))
                     Text(tr("Waktu bergerak", "Moving time", language) + ": " + formatDuration(first.movingMs) + " / " + formatDuration(second.movingMs))
                     Text(tr("Rata-rata", "Average speed", language) + ": " +
-                        (first.averageSpeedMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—") + " / " +
-                        (second.averageSpeedMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—"))
+                        (first.averageSpeedMovingMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—") + " / " +
+                        (second.averageSpeedMovingMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—"))
                     Text(tr("Maksimum", "Maximum speed", language) + ": " +
                         (first.maxSpeedMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—") + " / " +
                         (second.maxSpeedMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—"))
