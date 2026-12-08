@@ -98,6 +98,20 @@ class JourneyDatabaseInstrumentedTest {
     }
 
     @Test
+    fun elevationGainUsesOnlyReliableAcceptedAltitudeSamplesAndDeadband() {
+        val id = database.createJourney(mode = 0)
+        database.appendLocation(
+            id, -7.95, 112.62, 1_800_000_000_000, 5f, 100.0, null, null,
+            elapsedRealtimeMs = 1_000, verticalAccuracyM = 4f
+        )
+        database.appendLocation(
+            id, -7.951, 112.621, 1_800_000_005_000, 5f, 108.0, null, null,
+            elapsedRealtimeMs = 6_000, verticalAccuracyM = 4f
+        )
+        assertEquals(5.0, database.journeyById(id)!!.elevationGainM!!, 0.001)
+    }
+
+    @Test
     fun versionOneDatabaseMigratesWithoutLosingJourneyOrGpsSamples() {
         database.close()
         context.deleteDatabase("mtrack.db")
