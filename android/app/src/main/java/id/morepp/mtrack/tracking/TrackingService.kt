@@ -40,7 +40,7 @@ class TrackingService : Service(), LocationListener {
     private var mode = RustJourneyEngine.MODE_WALKING
     private var tracking = false
     private var lastGpsFixElapsedMs = 0L
-    private var lastTtsAnnouncementElapsedMs = 0L
+    private var lastTtsAnnouncementElapsedMs = SystemClock.elapsedRealtime()
     private var tts: TextToSpeech? = null
     private var audioManager: AudioManager? = null
     private var audioFocusRequest: AudioFocusRequest? = null
