@@ -113,6 +113,27 @@ class JourneyDatabaseInstrumentedTest {
     }
 
     @Test
+    fun finishPersistsModeWeightedCalorieEstimateFromMovingTime() {
+        val id = database.createJourney(mode = 0)
+        val start = System.currentTimeMillis() - 60_000L
+        database.writableDatabase.execSQL(
+            "UPDATE journey_segments SET started_at=? WHERE journey_id=?",
+            arrayOf(start, id)
+        )
+        database.writableDatabase.execSQL(
+            "UPDATE journeys SET started_at=? WHERE id=?",
+            arrayOf(start, id)
+        )
+        database.finishJourney(
+            id,
+            longArrayOf(1, 0, 60_000, 60_000, 0, 0, -1, 0, 0, -1, 0, 0)
+        )
+        val estimate = database.journeyById(id)!!.caloriesEstimate
+        assertNotNull(estimate)
+        assertTrue(estimate!! > 4.0 && estimate < 4.6)
+    }
+
+    @Test
     fun versionOneDatabaseMigratesWithoutLosingJourneyOrGpsSamples() {
         database.close()
         context.deleteDatabase("mtrack.db")
