@@ -405,10 +405,17 @@ class TrackingService : Service(), LocationListener {
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         if (!prefs.getBoolean("tts_enabled", false) || values[0] != 1L) return
         val duration = formatDuration(values[2])
-        val distance = "%.2f".format(Locale.US, values[1] / 1_000_000.0)
-        val speed = values[6].takeIf { it >= 0 }?.div(1_000.0)?.times(3.6)
+        val imperial = prefs.getString("units", "metric") == "imperial"
+        val distance = "%.2f".format(Locale.US, values[1] / if (imperial) 1_609_344.0 else 1_000_000.0)
+        val speedFactor = if (imperial) 2.236936 else 3.6
+        val speedUnit = if (imperial) "mph" else "km/h"
+        val distanceUnitId = if (imperial) "mil" else "kilometer"
+        val speedUnitId = if (imperial) "mil per jam" else "kilometer per jam"
+        val distanceUnitEn = if (imperial) "miles" else "kilometers"
+        val speedUnitEn = if (imperial) "miles per hour" else "kilometers per hour"
+        val speed = values[6].takeIf { it >= 0 }?.div(1_000.0)?.times(speedFactor)
             ?.let { "%.1f".format(Locale.US, it) } ?: "tidak tersedia"
-        val average = values[7].takeIf { it >= 0 }?.div(1_000.0)?.times(3.6)
+        val average = values[7].takeIf { it >= 0 }?.div(1_000.0)?.times(speedFactor)
             ?.let { "%.1f".format(Locale.US, it) } ?: "tidak tersedia"
         val english = preferredLocale().language == "en"
         val parts = mutableListOf<String>()
@@ -416,13 +423,13 @@ class TrackingService : Service(), LocationListener {
             parts += if (english) "Duration $duration" else "Durasi $duration"
         }
         if (prefs.getBoolean("tts_distance", true)) {
-            parts += if (english) "Distance $distance kilometers" else "Jarak $distance kilometer"
+            parts += if (english) "Distance $distance $distanceUnitEn" else "Jarak $distance $distanceUnitId"
         }
         if (prefs.getBoolean("tts_current_speed", true)) {
-            parts += if (english) "Current speed $speed kilometers per hour" else "Kecepatan saat ini $speed kilometer per jam"
+            parts += if (english) "Current speed $speed $speedUnitEn" else "Kecepatan saat ini $speed $speedUnitId"
         }
         if (prefs.getBoolean("tts_average_speed", true)) {
-            parts += if (english) "Average speed $average kilometers per hour" else "Kecepatan rata-rata $average kilometer per jam"
+            parts += if (english) "Average speed $average $speedUnitEn" else "Kecepatan rata-rata $average $speedUnitId"
         }
         if (parts.isEmpty()) return
         tts?.language = preferredLocale()
