@@ -57,6 +57,15 @@ jobs:
       - name: Run Android unit tests and lint
         run: gradle --no-daemon testDebugUnitTest lintDebug
 
+      - name: Run Android instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: gradle --no-daemon connectedDebugAndroidTest
+
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
 
