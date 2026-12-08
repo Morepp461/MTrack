@@ -749,8 +749,13 @@ private fun HistoryScreen(db: JourneyDatabase, language: String) {
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     LiveMap(db.routePoints(row.id), false, Modifier.fillMaxWidth().height(190.dp))
-                    Text(modeName(row.mode, language) + " · " +
+                    Text(tr("Mulai", "Started", language) + ": " +
                         DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(row.startedAt)))
+                    row.endedAt?.let {
+                        Text(tr("Selesai", "Finished", language) + ": " +
+                            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)))
+                    }
+                    Text(modeName(row.mode, language))
                     Text(tr("Jarak", "Distance", language) + ": %.2f km".format(Locale.US, row.distanceM / 1_000))
                     Text(tr("Durasi total", "Total duration", language) + ": " + formatDuration(row.totalMs))
                     Text(tr("Waktu bergerak", "Moving time", language) + ": " + formatDuration(row.movingMs))
