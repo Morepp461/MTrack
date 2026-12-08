@@ -282,10 +282,13 @@ impl JourneyEngine {
                     self.current_speed_mps = Some(speed);
                     self.max_speed_mps = Some(self.max_speed_mps.map_or(speed, |v| v.max(speed)));
                     if speed >= self.config.movement_threshold_mps {
-                        self.moving_confirmation_count = self.moving_confirmation_count.saturating_add(1);
+                        self.moving_confirmation_count =
+                            self.moving_confirmation_count.saturating_add(1);
                         self.stationary_since_elapsed_ms = None;
-                        if self.status == JourneyStatus::PausedAuto && self.config.auto_resume_enabled
-                            && self.moving_confirmation_count >= self.config.auto_resume_confirmation_samples
+                        if self.status == JourneyStatus::PausedAuto
+                            && self.config.auto_resume_enabled
+                            && self.moving_confirmation_count
+                                >= self.config.auto_resume_confirmation_samples
                         {
                             self.status = JourneyStatus::Tracking;
                             self.stationary_since_elapsed_ms = None;
@@ -440,7 +443,9 @@ mod tests {
         engine
             .ingest_location(location(0.0, 0.0, 10_100), 200)
             .unwrap();
-        let update = engine.ingest_location(location(0.0, 0.000_001, 11_100), 1_200).unwrap();
+        let update = engine
+            .ingest_location(location(0.0, 0.000_001, 11_100), 1_200)
+            .unwrap();
         assert_eq!(update.snapshot.total_distance_m, 0.0);
         assert_eq!(update.snapshot.rejected_samples, 1);
     }
