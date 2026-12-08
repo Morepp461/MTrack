@@ -785,11 +785,11 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) 
                     Text(tr("Waktu berhenti", "Stopped time", language) + ": " + formatDuration(row.stoppedMs))
                     Text(tr("Waktu jeda", "Paused time", language) + ": " + formatDuration(row.pausedMs))
                     Text(tr("Rata-rata saat bergerak", "Moving average", language) + ": " +
-                        (row.averageSpeedMovingMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—"))
+                        (row.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—"))
                     Text(tr("Rata-rata total", "Total average", language) + ": " +
-                        (row.averageSpeedTotalMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—"))
+                        (row.averageSpeedTotalMps?.let { speedText(it, units) } ?: "—"))
                     Text(tr("Kecepatan maksimum", "Maximum speed", language) + ": " +
-                        (row.maxSpeedMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—"))
+                        (row.maxSpeedMps?.let { speedText(it, units) } ?: "—"))
                     Text(tr("Total tanjakan", "Elevation gain", language) + ": " +
                         (row.elevationGainM?.let { elevationText(it, units) } ?: "—"))
                     Text(tr("Estimasi kalori", "Calories estimate", language) + ": " +
@@ -899,11 +899,11 @@ private fun StatisticsScreen(db: JourneyDatabase, ui: TrackingUiState, language:
         } else {
             Text(latest.name, fontWeight = FontWeight.SemiBold)
             Metric(tr("Kecepatan rata-rata saat bergerak", "Average moving speed", language),
-                latest.averageSpeedMovingMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—", Modifier.fillMaxWidth())
+                latest.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—", Modifier.fillMaxWidth())
             Metric(tr("Kecepatan rata-rata total", "Average total speed", language),
-                latest.averageSpeedTotalMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—", Modifier.fillMaxWidth())
+                latest.averageSpeedTotalMps?.let { speedText(it, units) } ?: "—", Modifier.fillMaxWidth())
             Metric(tr("Kecepatan maksimum", "Maximum speed", language),
-                latest.maxSpeedMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—", Modifier.fillMaxWidth())
+                latest.maxSpeedMps?.let { speedText(it, units) } ?: "—", Modifier.fillMaxWidth())
             Text(tr("Grafik kecepatan · perjalanan terbaru", "Speed graph · latest journey", language), fontWeight = FontWeight.SemiBold)
             if (speedValues.size >= 2) MiniLineGraph(speedValues) else Text(tr("Data kecepatan tidak tersedia.", "Speed data unavailable.", language), style = MaterialTheme.typography.bodySmall)
             Text(tr("Grafik elevasi · perjalanan terbaru", "Elevation graph · latest journey", language), fontWeight = FontWeight.SemiBold)
