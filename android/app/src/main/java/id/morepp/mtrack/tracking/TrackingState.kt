@@ -81,6 +81,7 @@ object TrackingState {
             .putLong("max_speed_mmps", -1).putInt("gps_status", 0).remove("heartbeat_elapsed_ms")
             .remove("boot_count").apply()
         MTrackWidgetProvider.updateAll(context)
+        MTrackSmallWidgetProvider.updateAll(context)
     }
 
     private fun currentBootCount(context: Context): Int =
