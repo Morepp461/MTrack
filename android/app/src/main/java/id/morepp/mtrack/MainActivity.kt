@@ -232,7 +232,7 @@ private fun MTrackApp() {
                         ui, mode, language, db,
                         onMode = { next ->
                             mode = next
-                            if (ui.status == 1 || ui.status == 3) {
+                            if (ui.status in 1..3) {
                                 context.startService(Intent(context, TrackingService::class.java)
                                     .setAction(TrackingService.ACTION_CHANGE_MODE)
                                     .putExtra(TrackingService.EXTRA_MODE, next))
@@ -387,7 +387,7 @@ private fun HomeScreen(
                     Text(points.size.toString() + " GPS", style = MaterialTheme.typography.labelSmall)
                 }
                 Spacer(Modifier.height(8.dp))
-                LiveMap(points, ui.status == 1, Modifier.fillMaxWidth().height(190.dp))
+                LiveMap(points, ui.status == 1, Modifier.fillMaxWidth().height(160.dp))
                 Text(tr("Peta memerlukan internet. Perekaman GPS tetap berjalan offline.",
                     "The map needs internet. GPS recording continues offline.", language),
                     style = MaterialTheme.typography.labelSmall)
