@@ -52,6 +52,7 @@ pub enum RejectionReason {
     AccuracyTooLow,
     DuplicatePoint,
     ImplausibleMovement,
+    JourneyPaused,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
