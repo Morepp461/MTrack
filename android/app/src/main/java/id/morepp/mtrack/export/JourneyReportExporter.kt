@@ -65,6 +65,13 @@ object JourneyReportExporter {
             .format(Date(journey.startedAt))
         canvas.drawText(date, left, y, muted)
         y += 18f * scale
+        canvas.drawText(
+            if (journey.isImported) "Source: Imported GPX" else "Source: MTrack GPS recording",
+            left,
+            y,
+            muted
+        )
+        y += 18f * scale
         journey.endedAt?.let {
             val endDate = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale.getDefault()).format(Date(it))
             canvas.drawText("Finished: $endDate", left, y, muted)
