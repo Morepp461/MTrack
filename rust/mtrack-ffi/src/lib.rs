@@ -161,6 +161,24 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeRe
 }
 
 #[unsafe(no_mangle)]
+pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeConfigure(
+    _env: JNIEnv,
+    _this: JObject<'_>,
+    auto_pause_enabled: jboolean,
+    auto_resume_enabled: jboolean,
+) -> jboolean {
+    let Ok(mut guard) = engine().lock() else {
+        return JNI_FALSE;
+    };
+    let Some(value) = guard.as_mut() else {
+        return JNI_FALSE;
+    };
+    value.set_auto_pause_enabled(auto_pause_enabled == JNI_TRUE);
+    value.set_auto_resume_enabled(auto_resume_enabled == JNI_TRUE);
+    JNI_TRUE
+}
+
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativePause(
     _env: JNIEnv,
     _this: JObject<'_>,
