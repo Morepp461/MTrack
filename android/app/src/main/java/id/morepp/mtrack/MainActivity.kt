@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.speech.tts.TextToSpeech
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -962,6 +963,40 @@ private fun SettingsScreen(
                     OutlinedButton(onClick = { onTtsLanguage("id") }) { Text(if (ttsLanguage == "id") "✓ ID" else "ID") }
                     OutlinedButton(onClick = { onTtsLanguage("en") }) { Text(if (ttsLanguage == "en") "✓ EN" else "EN") }
                 }
+                val ttsContext = LocalContext.current
+                TextButton(onClick = {
+                    var testEngine: TextToSpeech? = null
+                    testEngine = TextToSpeech(ttsContext) { status ->
+                        val engine = testEngine
+                        if (status == TextToSpeech.SUCCESS && engine != null) {
+                            val locale = when (ttsLanguage) {
+                                "en" -> Locale.US
+                                "id" -> Locale("id", "ID")
+                                else -> if (language == "en") Locale.US else Locale("id", "ID")
+                            }
+                            val availability = engine.setLanguage(locale)
+                            if (availability >= TextToSpeech.LANG_AVAILABLE) {
+                                engine.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                                    override fun onStart(utteranceId: String?) = Unit
+                                    override fun onDone(utteranceId: String?) { engine.shutdown() }
+                                    @Deprecated("Deprecated in Java")
+                                    override fun onError(utteranceId: String?) { engine.shutdown() }
+                                })
+                                engine.speak(
+                                    if (locale.language == "en") "MTrack voice test. Your journey data stays on this device."
+                                    else "Tes suara MTrack. Data perjalanan tersimpan di perangkat ini.",
+                                    TextToSpeech.QUEUE_FLUSH, null, "mtrack-test-voice"
+                                )
+                            } else {
+                                Toast.makeText(ttsContext, tr("Bahasa suara tidak tersedia.", "Selected voice language is unavailable.", language), Toast.LENGTH_LONG).show()
+                                engine.shutdown()
+                            }
+                        } else {
+                            engine?.shutdown()
+                            Toast.makeText(ttsContext, tr("Text-to-Speech tidak tersedia.", "Text-to-Speech is unavailable.", language), Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }) { Text(tr("Uji suara", "Test voice", language)) }
                 Text(tr("Informasi yang dibacakan", "Spoken information", language), fontWeight = FontWeight.SemiBold)
                 SettingSwitch(tr("Durasi", "Duration", language), ttsDuration, onTtsDuration)
                 SettingSwitch(tr("Jarak", "Distance", language), ttsDistance, onTtsDistance)
