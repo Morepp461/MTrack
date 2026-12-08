@@ -30,7 +30,7 @@ Status is evidence-based. A screen or documented requirement is not considered i
 - [ ] Correctly recover interrupted sessions with Recover / Finish / Discard.
 - [ ] Verify monotonic timestamp handling across all location providers and reboot boundaries.
 - [ ] Implement an actual map provider and route overlay, not only a local route-shape preview.
-- [ ] Implement full history detail, rename, notes, delete, comparison, and share.
+- [ ] Implement full history detail with route map and export/share-image; rename, notes, delete, text share, and two-journey comparison are implemented.
 - [ ] Implement speed/elevation graphs and defensible calorie estimates.
 - [ ] Implement GPX import/export, CSV export, PDF report, and share image.
 - [ ] Implement small and large Android home-screen widgets.
