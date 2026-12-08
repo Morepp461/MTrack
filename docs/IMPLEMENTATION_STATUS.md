@@ -55,7 +55,7 @@ This document separates code implementation from verified behavior. A feature is
 
 ## Remaining product/release work
 
-- [ ] Implement a defensible calorie estimate or keep the value explicitly Unavailable when required inputs are absent; no invented user measurements.
+- [x] Calculate a rough mode-weighted calorie estimate from moving time using a disclosed generic 70 kg reference profile; unsupported/custom modes remain Unavailable.
 - [ ] Verify start/end timestamp presentation and all journey summary fields against the PRD.
 - [ ] Add/verify additional end-to-end tests for notification controls, tracking lifecycle, recovery, and export/share flows.
 - [ ] Complete privacy/network review for third-party map tiles and the selected Android TTS engine.
