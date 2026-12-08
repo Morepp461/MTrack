@@ -1,0 +1,43 @@
+# MTrack Release Checklist
+
+## Engineering
+
+- [ ] All PRD Initial Release requirements implemented.
+- [ ] Rust formatting, unit tests, and Clippy pass on the final commit.
+- [ ] Android unit tests, lint, and emulator instrumentation tests pass on the final commit.
+- [ ] Release AAB builds from a clean checkout.
+- [ ] Release AAB is signed with the publisher-controlled upload key.
+- [ ] Install, upgrade, and uninstall behavior verified.
+- [ ] JNI library packaged for every supported ABI.
+- [ ] ProGuard/R8 behavior verified if minification is enabled.
+- [ ] No placeholder, dead, or nonfunctional controls remain.
+- [ ] No crash or data loss in GPS loss, permission denial, process death, reboot, or low-storage scenarios.
+
+## Physical-device QA
+
+- [ ] GPS accuracy tested outdoors and in weak-signal environments.
+- [ ] Walking, running, bicycle, motorcycle, car, bus, train, and custom mode tested.
+- [ ] Screen-off and background tracking tested.
+- [ ] Notification pause/resume/stop actions tested.
+- [ ] TTS language, selected fields, audio ducking, pause announcements, and DND behavior tested.
+- [ ] Auto-pause and auto-resume hysteresis tested.
+- [ ] Process-kill and device-reboot recovery tested.
+- [ ] Battery use and thermal behavior measured.
+- [ ] Tested on the publisher's actual Android/OEM devices, including relevant Infinix/XOS versions.
+
+## Store and legal
+
+- [ ] Final app icon PNG and feature graphic prepared.
+- [ ] Screenshots captured from the final tested build.
+- [ ] Privacy policy reviewed and published at a public URL.
+- [ ] Terms reviewed and published if required by the publisher's release approach.
+- [ ] Support email added and monitored.
+- [ ] Google Play Data safety form completed from the final SDK/network audit.
+- [ ] Content rating and target audience declarations completed.
+- [ ] Store description matches the actual shipped features.
+- [ ] Upload key securely stored outside the repository and configured in CI secrets.
+- [ ] Publisher has reviewed and approved the final release.
+
+## Release decision
+
+A debug APK or successful CI build alone is not a release approval. Mark this checklist complete only after the final signed AAB and physical-device QA are verified.
