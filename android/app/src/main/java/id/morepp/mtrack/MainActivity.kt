@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.net.Uri
 import android.provider.Settings
 import android.view.WindowManager
@@ -371,6 +372,15 @@ private fun HomeScreen(
             style = MaterialTheme.typography.labelMedium,
             color = when (ui.gpsStatus) { 1 -> Color(0xFF43A047); 2 -> Color(0xFFFFA000); 3 -> Red; else -> MaterialTheme.colorScheme.onSurfaceVariant }
         )
+        val powerManager = LocalContext.current.getSystemService(PowerManager::class.java)
+        if (powerManager.isPowerSaveMode) {
+            Text(
+                tr("Battery Saver aktif. Pembatasan sistem dapat memengaruhi tracking di latar belakang.",
+                    "Battery Saver is active. System restrictions may affect background tracking.", language),
+                style = MaterialTheme.typography.bodySmall,
+                color = Color(0xFFFFA000)
+            )
+        }
         Spacer(Modifier.height(12.dp))
         Card {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
