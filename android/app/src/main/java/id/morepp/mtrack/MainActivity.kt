@@ -52,6 +52,8 @@ import id.morepp.mtrack.data.RoutePoint
 import id.morepp.mtrack.export.JourneyExport
 import id.morepp.mtrack.export.GpxImporter
 import id.morepp.mtrack.export.JourneyReportExporter
+import id.morepp.mtrack.widget.MTrackWidgetProvider
+import id.morepp.mtrack.widget.MTrackSmallWidgetProvider
 import id.morepp.mtrack.tracking.TrackingService
 import id.morepp.mtrack.tracking.TrackingState
 import id.morepp.mtrack.tracking.TrackingUiState
@@ -192,12 +194,8 @@ private fun MTrackApp() {
                         onUnits = { value ->
                             units = value
                             prefs.edit().putString("units", value).apply()
-                            TrackingState.write(context, ui.journeyId, ui.mode, longArrayOf(
-                                ui.status.toLong(), (ui.distanceM * 1_000).toLong(), ui.totalMs, ui.movingMs,
-                                ui.stoppedMs, ui.pausedMs, (ui.currentSpeedMps?.times(1_000) ?: -1.0).toLong(),
-                                (ui.averageSpeedMps?.times(1_000) ?: -1.0).toLong(), -1,
-                                (ui.maxSpeedMps?.times(1_000) ?: -1.0).toLong(), 0, 0
-                            ))
+                            MTrackWidgetProvider.updateAll(context)
+                            MTrackSmallWidgetProvider.updateAll(context)
                         },
                         onKeepScreenOn = { value ->
                             keepScreenOn = value
