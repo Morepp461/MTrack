@@ -162,6 +162,7 @@ class TrackingService : Service(), LocationListener {
             accuracyM = -1.0
         )
         if (!restored) {
+            engine.nativeReset()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return
