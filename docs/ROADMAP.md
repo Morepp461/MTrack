@@ -47,7 +47,7 @@ A checkbox is complete only when backed by code and evidence. Source implementat
 - [x] Route ordering uses monotonic elapsed time rather than wall-clock time.
 - [x] Confirmed delete-all journeys action removes all local journey records, GPS samples, and segments, and is blocked while a journey is active.
 - [x] Rename, notes, delete, compare, and text sharing.
-- [x] GPX import and export, including route preview, explicit confirmation, and off-main-thread parsing/persistence.
+- [x] GPX import and export, including route preview, explicit confirmation, off-main-thread parsing/persistence, and visible imported-source labeling.
 - [x] CSV export with summary and sample validation fields.
 - [x] PDF report and shareable PNG summary.
 - [x] Speed and elevation graphs for the latest journey.
