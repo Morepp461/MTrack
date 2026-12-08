@@ -34,6 +34,9 @@ A checkbox is complete only when backed by code and evidence. A successful compi
 - [x] Location permission request from visible Activity.
 - [x] Ongoing notification and notification actions.
 - [x] SQLite journey/sample/segment persistence foundation.
+- [x] Additive v2 schema migration and persisted monotonic GPS/vertical-accuracy metadata.
+- [x] Persist journey endpoint coordinates and average-speed summary.
+- [x] Add fresh-schema Android instrumentation test for journey and location persistence.
 - [x] Minute timer updates and optional TTS/audio ducking foundation.
 - [ ] Persist/recover active engine checkpoint and interrupted session.
 - [ ] Reboot recovery using Android-permitted mechanisms.
@@ -58,7 +61,7 @@ A checkbox is complete only when backed by code and evidence. A successful compi
 - [ ] Supported smartwatch integrations.
 
 ## Phase 5 — Hardening and release
-- [ ] Unit, instrumentation, migration, and end-to-end tests.
+- [ ] Unit, legacy database migration, and end-to-end tests (fresh-schema instrumentation coverage added).
 - [ ] GPS accuracy/drift test matrix across all transport modes.
 - [ ] Background/screen-off/process-death/reboot test matrix.
 - [ ] Battery and long-duration tests.
