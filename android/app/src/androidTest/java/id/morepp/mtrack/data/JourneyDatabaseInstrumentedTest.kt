@@ -134,6 +134,24 @@ class JourneyDatabaseInstrumentedTest {
     }
 
     @Test
+    fun routePreviewDownsamplingPreservesFirstAndLastCoordinates() {
+        val points = (0..9).map { index ->
+            ImportedRoutePoint(
+                latitude = -7.95 + index * 0.001,
+                longitude = 112.62 + index * 0.001,
+                timestampMs = 1_800_000_000_000 + index * 1_000L,
+                elapsedRealtimeMs = index * 1_000L,
+                altitudeM = null
+            )
+        }
+        val id = database.importJourney("Long preview", points)
+        val preview = database.routePoints(id, limit = 4)
+        assertEquals(4, preview.size)
+        assertEquals(points.first().latitude, preview.first().latitude, 0.000001)
+        assertEquals(points.last().latitude, preview.last().latitude, 0.000001)
+    }
+
+    @Test
     fun versionOneDatabaseMigratesWithoutLosingJourneyOrGpsSamples() {
         database.close()
         context.deleteDatabase("mtrack.db")
