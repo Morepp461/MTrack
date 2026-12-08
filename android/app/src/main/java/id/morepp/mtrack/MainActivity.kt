@@ -779,7 +779,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) 
                             DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)))
                     }
                     Text(modeName(row.mode, language))
-                    Text(tr("Jarak", "Distance", language) + ": %.2f km".format(Locale.US, row.distanceM / 1_000))
+                    Text(tr("Jarak", "Distance", language) + ": " + distanceText(row.distanceM, units))
                     Text(tr("Durasi total", "Total duration", language) + ": " + formatDuration(row.totalMs))
                     Text(tr("Waktu bergerak", "Moving time", language) + ": " + formatDuration(row.movingMs))
                     Text(tr("Waktu berhenti", "Stopped time", language) + ": " + formatDuration(row.stoppedMs))
