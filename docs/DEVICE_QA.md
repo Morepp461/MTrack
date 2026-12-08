@@ -94,6 +94,7 @@ For each suitable mode:
 - [ ] Rename a journey and edit its notes.
 - [ ] Compare two journeys and verify all comparison fields.
 - [ ] Delete a journey and verify its route samples and segments are deleted.
+- [ ] With no active journey, use Delete all journeys and verify all journey rows, route samples, and segments are removed; verify the action is blocked while a journey is active.
 - [ ] Confirm speed and elevation graphs handle missing data as Unavailable.
 - [ ] Confirm calorie estimates are labelled as rough estimates and unsupported modes show Unavailable.
 
