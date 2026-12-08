@@ -944,6 +944,8 @@ private fun MiniLineGraph(values: List<Double>) {
 private fun SettingsScreen(
     language: String,
     theme: String,
+    units: String,
+    keepScreenOn: Boolean,
     tts: Boolean,
     ttsLanguage: String,
     ttsAnnouncePause: Boolean,
@@ -956,6 +958,8 @@ private fun SettingsScreen(
     autoResume: Boolean,
     onLanguage: (String) -> Unit,
     onTheme: (String) -> Unit,
+    onUnits: (String) -> Unit,
+    onKeepScreenOn: (Boolean) -> Unit,
     onTts: (Boolean) -> Unit,
     onTtsLanguage: (String) -> Unit,
     onTtsAnnouncePause: (Boolean) -> Unit,
@@ -969,6 +973,7 @@ private fun SettingsScreen(
 ) {
     var expanded by remember { mutableStateOf(false) }
     var gpsExpanded by remember { mutableStateOf(false) }
+    val settingsContext = LocalContext.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(tr("Pengaturan", "Settings", language), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Card {
@@ -990,6 +995,18 @@ private fun SettingsScreen(
                         }
                     }
                 }
+                Divider()
+                Text(tr("Satuan", "Units", language), fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { onUnits("metric") }) { Text(if (units == "metric") "✓ Metric" else "Metric") }
+                    OutlinedButton(onClick = { onUnits("imperial") }) { Text(if (units == "imperial") "✓ Imperial" else "Imperial") }
+                }
+                SettingSwitch(tr("Layar tetap menyala saat aplikasi terbuka", "Keep screen on while app is open", language), keepScreenOn, onKeepScreenOn)
+                Text(tr("Dapat meningkatkan konsumsi baterai.", "May increase battery consumption.", language), style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = {
+                    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${settingsContext.packageName}"))
+                    settingsContext.startActivity(intent)
+                }) { Text(tr("Bantuan pengaturan baterai aplikasi", "Open app battery settings", language)) }
                 Divider()
                 Text(tr("Akurasi GPS", "GPS accuracy", language), fontWeight = FontWeight.SemiBold)
                 Box {
