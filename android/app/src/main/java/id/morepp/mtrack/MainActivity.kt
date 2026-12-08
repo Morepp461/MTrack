@@ -8,7 +8,6 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -99,6 +98,9 @@ private fun MTrackApp() {
         if (TrackingState.isInterrupted(context)) recoveryJourney = db.activeJourney()
         while (true) {
             ui = TrackingState.read(context)
+            if (recoveryJourney == null && TrackingState.isInterrupted(context)) {
+                recoveryJourney = db.activeJourney()
+            }
             delay(1_000)
         }
     }
