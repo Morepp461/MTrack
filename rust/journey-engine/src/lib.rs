@@ -282,6 +282,14 @@ impl JourneyEngine {
         Ok(LocationUpdate { decision, snapshot: self.snapshot() })
     }
 
+    pub fn tick(&mut self, elapsed_realtime_ms: u64) -> Result<JourneySnapshot, JourneyError> {
+        if self.status == JourneyStatus::Stopped {
+            return Err(JourneyError::InvalidState);
+        }
+        self.advance_clock(elapsed_realtime_ms)?;
+        Ok(self.snapshot())
+    }
+
     pub fn stop(&mut self, epoch_ms: i64, elapsed_realtime_ms: u64)
         -> Result<JourneySnapshot, JourneyError>
     {
