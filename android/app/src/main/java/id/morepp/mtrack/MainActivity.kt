@@ -81,6 +81,7 @@ private fun MTrackApp() {
     var theme by remember { mutableStateOf(prefs.getString("theme", "system") ?: "system") }
     var tts by remember { mutableStateOf(prefs.getBoolean("tts_enabled", false)) }
     var confirmStop by remember { mutableStateOf(false) }
+    var recoveryJourney by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
     val db = remember { JourneyDatabase.get(context) }
 
     val start = {
@@ -95,6 +96,7 @@ private fun MTrackApp() {
             result[Manifest.permission.ACCESS_COARSE_LOCATION] == true) start()
     }
     LaunchedEffect(Unit) {
+        if (TrackingState.isInterrupted(context)) recoveryJourney = db.activeJourney()
         while (true) {
             ui = TrackingState.read(context)
             delay(1_000)
@@ -157,6 +159,48 @@ private fun MTrackApp() {
                     )
                 }
             }
+        }
+        recoveryJourney?.let { journey ->
+            AlertDialog(
+                onDismissRequest = { },
+                title = { Text(tr("Perjalanan terputus", "Interrupted journey", language)) },
+                text = {
+                    Text(
+                        tr(
+                            "MTrack menemukan perjalanan yang terhenti saat aplikasi atau perangkat tidak berjalan. Waktu selama terputus tidak akan dihitung. Kamu bisa memulihkan perjalanan dalam keadaan jeda, menyelesaikannya, atau menghapusnya.",
+                            "MTrack found a journey interrupted while the app or device was not running. Time during the interruption will not be counted. You can recover it paused, finish it, or discard it.",
+                            language
+                        )
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        ContextCompat.startForegroundService(
+                            context,
+                            Intent(context, TrackingService::class.java)
+                                .setAction(TrackingService.ACTION_RECOVER)
+                                .putExtra(TrackingService.EXTRA_JOURNEY_ID, journey.id)
+                        )
+                        recoveryJourney = null
+                    }) { Text(tr("Pulihkan", "Recover", language)) }
+                },
+                dismissButton = {
+                    Row {
+                        TextButton(onClick = {
+                            db.finishJourney(journey.id, null)
+                            TrackingState.clearActive(context)
+                            recoveryJourney = null
+                            ui = TrackingState.read(context)
+                        }) { Text(tr("Selesaikan", "Finish", language)) }
+                        TextButton(onClick = {
+                            db.deleteJourney(journey.id)
+                            TrackingState.clearActive(context)
+                            recoveryJourney = null
+                            ui = TrackingState.read(context)
+                        }) { Text(tr("Hapus", "Discard", language)) }
+                    }
+                }
+            )
         }
         if (confirmStop) AlertDialog(
             onDismissRequest = { confirmStop = false },
