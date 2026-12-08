@@ -296,26 +296,147 @@ private fun RoutePreview(points: List<RoutePoint>, modifier: Modifier = Modifier
 
 @Composable
 private fun HistoryScreen(db: JourneyDatabase, language: String) {
+    val context = LocalContext.current
     val rows = remember { mutableStateListOf<id.morepp.mtrack.data.JourneyRecord>() }
-    LaunchedEffect(Unit) { rows.clear(); rows.addAll(db.recentJourneys()) }
+    val selected = remember { mutableStateListOf<Long>() }
+    var editing by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
+    var editName by remember { mutableStateOf("") }
+    var editNote by remember { mutableStateOf("") }
+    var editNoteMode by remember { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
+
+    fun reload() {
+        rows.clear()
+        rows.addAll(db.recentJourneys())
+        selected.retainAll(rows.map { it.id }.toSet())
+    }
+
+    LaunchedEffect(Unit) { reload() }
+    val comparison = rows.filter { it.id in selected }.take(2)
+
     Column(Modifier.fillMaxSize().padding(18.dp)) {
         Text(tr("Riwayat perjalanan", "Journey history", language), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(12.dp))
-        if (rows.isEmpty()) Text(tr("Belum ada perjalanan tersimpan.", "No saved journeys yet.", language))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Spacer(Modifier.height(8.dp))
+        Text(tr("Pilih dua perjalanan untuk membandingkan statistik.", "Select two journeys to compare their statistics.", language), style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(10.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.weight(1f)) {
             items(rows, key = { it.id }) { row ->
                 Card {
-                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                        Text(row.name, fontWeight = FontWeight.SemiBold)
-                        Text(modeName(row.mode, language) + " · " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(row.startedAt)),
-                            style = MaterialTheme.typography.bodySmall)
-                        Text("%.2f km · %s".format(Locale.US, row.distanceM / 1_000, formatDuration(row.totalMs)),
-                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = row.id in selected,
+                                onCheckedChange = { checked ->
+                                    if (checked) {
+                                        if (selected.size < 2) selected.add(row.id)
+                                    } else selected.remove(row.id)
+                                }
+                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(row.name, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    modeName(row.mode, language) + " · " +
+                                        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(row.startedAt)),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
+                        Text(
+                            "%.2f km · %s".format(Locale.US, row.distanceM / 1_000, formatDuration(row.totalMs)),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
                         if (row.note.isNotBlank()) Text(row.note, style = MaterialTheme.typography.bodySmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            TextButton(onClick = {
+                                editing = row
+                                editName = row.name
+                                editNote = row.note
+                                editNoteMode = false
+                            }) { Text(tr("Ubah nama", "Rename", language)) }
+                            TextButton(onClick = {
+                                editing = row
+                                editName = row.name
+                                editNote = row.note
+                                editNoteMode = true
+                            }) { Text(tr("Catatan", "Notes", language)) }
+                            TextButton(onClick = { pendingDelete = row }) { Text(tr("Hapus", "Delete", language)) }
+                            TextButton(onClick = {
+                                val summary = row.name + "\n" +
+                                    "%.2f km · %s".format(Locale.US, row.distanceM / 1_000, formatDuration(row.totalMs)) + "\n" +
+                                    tr("Waktu bergerak", "Moving time", language) + ": " + formatDuration(row.movingMs) + "\n" +
+                                    tr("Moda", "Mode", language) + ": " + modeName(row.mode, language) +
+                                    if (row.note.isNotBlank()) "\n" + row.note else ""
+                                val share = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, summary)
+                                }
+                                context.startActivity(Intent.createChooser(share, tr("Bagikan perjalanan", "Share journey", language)))
+                            }) { Text(tr("Bagikan", "Share", language)) }
+                        }
                     }
                 }
             }
         }
+        if (comparison.size == 2) {
+            val first = comparison[0]
+            val second = comparison[1]
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(tr("Perbandingan perjalanan", "Journey comparison", language), fontWeight = FontWeight.Bold)
+                    Text(first.name + " vs " + second.name, style = MaterialTheme.typography.bodySmall)
+                    Text(tr("Jarak", "Distance", language) + ": " + "%.2f km / %.2f km".format(Locale.US, first.distanceM / 1_000, second.distanceM / 1_000))
+                    Text(tr("Durasi", "Duration", language) + ": " + formatDuration(first.totalMs) + " / " + formatDuration(second.totalMs))
+                    Text(tr("Waktu bergerak", "Moving time", language) + ": " + formatDuration(first.movingMs) + " / " + formatDuration(second.movingMs))
+                    Text(tr("Rata-rata", "Average speed", language) + ": " +
+                        (first.averageSpeedMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—") + " / " +
+                        (second.averageSpeedMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—"))
+                    Text(tr("Maksimum", "Maximum speed", language) + ": " +
+                        (first.maxSpeedMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—") + " / " +
+                        (second.maxSpeedMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) } ?: "—"))
+                    Text(tr("Moda", "Mode", language) + ": " + modeName(first.mode, language) + " / " + modeName(second.mode, language))
+                }
+            }
+        }
+    }
+
+    editing?.let { row ->
+        AlertDialog(
+            onDismissRequest = { editing = null },
+            title = { Text(if (editNoteMode) tr("Catatan perjalanan", "Journey notes", language) else tr("Ubah nama perjalanan", "Rename journey", language)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!editNoteMode) {
+                        OutlinedTextField(value = editName, onValueChange = { editName = it.take(80) }, label = { Text(tr("Nama", "Name", language)) }, singleLine = true)
+                    }
+                    OutlinedTextField(value = editNote, onValueChange = { editNote = it.take(2_000) }, label = { Text(tr("Catatan", "Notes", language)) }, minLines = 3)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (editNoteMode) db.updateNote(row.id, editNote) else db.renameJourney(row.id, editName)
+                    editing = null
+                    reload()
+                }) { Text(tr("Simpan", "Save", language)) }
+            },
+            dismissButton = { TextButton(onClick = { editing = null }) { Text(tr("Batal", "Cancel", language)) } }
+        )
+    }
+
+    pendingDelete?.let { row ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text(tr("Hapus perjalanan?", "Delete journey?", language)) },
+            text = { Text(tr("Data rute dan statistik perjalanan ini akan dihapus dari perangkat.", "This journey's route and statistics will be deleted from this device.", language)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    db.deleteJourney(row.id)
+                    pendingDelete = null
+                    reload()
+                }) { Text(tr("Hapus", "Delete", language)) }
+            },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text(tr("Batal", "Cancel", language)) } }
+        )
     }
 }
 
