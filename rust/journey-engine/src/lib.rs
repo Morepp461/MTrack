@@ -546,15 +546,23 @@ mod tests {
         let mut engine =
             JourneyEngine::start(auto_config, TransportMode::Walking, 10_000, 100).unwrap();
 
-        engine.ingest_location(location(0.0, 0.0, 11_000), 1_000).unwrap();
-        engine.ingest_location(location(0.000_011, 0.0, 12_000), 2_000).unwrap();
-        engine.ingest_location(location(0.000_022, 0.0, 13_000), 3_000).unwrap();
+        engine
+            .ingest_location(location(0.0, 0.0, 11_000), 1_000)
+            .unwrap();
+        engine
+            .ingest_location(location(0.000_011, 0.0, 12_000), 2_000)
+            .unwrap();
+        engine
+            .ingest_location(location(0.000_022, 0.0, 13_000), 3_000)
+            .unwrap();
         let paused = engine
             .ingest_location(location(0.000_033, 0.0, 15_000), 5_000)
             .unwrap();
         assert_eq!(paused.snapshot.status, JourneyStatus::PausedAuto);
 
-        engine.ingest_location(location(0.000_060, 0.0, 16_000), 6_000).unwrap();
+        engine
+            .ingest_location(location(0.000_060, 0.0, 16_000), 6_000)
+            .unwrap();
         let resumed = engine
             .ingest_location(location(0.000_087, 0.0, 17_000), 7_000)
             .unwrap();
