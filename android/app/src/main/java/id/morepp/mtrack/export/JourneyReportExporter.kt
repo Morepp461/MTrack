@@ -99,7 +99,7 @@ object JourneyReportExporter {
     }
 
     private fun drawRoute(canvas: Canvas, rect: RectF, samples: List<JourneySample>, scale: Float) {
-        val valid = samples.filter { it.latitude.isFinite() && it.longitude.isFinite() }
+        val valid = samples.filter { (it.validationStatus == "accepted" || it.validationStatus == "imported") && it.latitude.isFinite() && it.longitude.isFinite() }
         if (valid.size < 2) return
         val minLat = valid.minOf { it.latitude }
         val maxLat = valid.maxOf { it.latitude }
