@@ -13,7 +13,8 @@ data class JourneyRecord(
     val averageSpeedMovingMps: Double? = null, val averageSpeedTotalMps: Double? = null,
     val startLatitude: Double? = null, val startLongitude: Double? = null,
     val endLatitude: Double? = null, val endLongitude: Double? = null,
-    val elevationGainM: Double? = null, val caloriesEstimate: Double? = null
+    val elevationGainM: Double? = null, val caloriesEstimate: Double? = null,
+    val isImported: Boolean = false
 )
 
 data class RoutePoint(val latitude: Double, val longitude: Double)
@@ -280,7 +281,7 @@ class JourneyDatabase internal constructor(context: Context) :
     fun recentJourneys(limit: Int = 100): List<JourneyRecord> {
         val rows = mutableListOf<JourneyRecord>()
         readableDatabase.rawQuery(
-            "SELECT id,name,mode,started_at,ended_at,status,distance_m,total_ms,moving_ms,stopped_ms,paused_ms,max_speed_mps,note,average_speed_moving_mps,average_speed_total_mps,start_latitude,start_longitude,end_latitude,end_longitude,elevation_gain_m,calories_estimate FROM journeys ORDER BY started_at DESC LIMIT ?",
+            "SELECT id,name,mode,started_at,ended_at,status,distance_m,total_ms,moving_ms,stopped_ms,paused_ms,max_speed_mps,note,average_speed_moving_mps,average_speed_total_mps,start_latitude,start_longitude,end_latitude,end_longitude,elevation_gain_m,calories_estimate,EXISTS(SELECT 1 FROM location_samples WHERE location_samples.journey_id=journeys.id AND validation_status='imported') FROM journeys ORDER BY started_at DESC LIMIT ?",
             arrayOf(limit.toString())
         ).use { c ->
             while (c.moveToNext()) rows += JourneyRecord(
@@ -295,7 +296,8 @@ class JourneyDatabase internal constructor(context: Context) :
                 if (c.isNull(17)) null else c.getDouble(17),
                 if (c.isNull(18)) null else c.getDouble(18),
                 if (c.isNull(19)) null else c.getDouble(19),
-                if (c.isNull(20)) null else c.getDouble(20)
+                if (c.isNull(20)) null else c.getDouble(20),
+                c.getInt(21) == 1
             )
         }
         return rows
