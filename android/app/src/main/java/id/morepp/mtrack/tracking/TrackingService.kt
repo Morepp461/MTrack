@@ -233,6 +233,7 @@ class TrackingService : Service(), LocationListener {
             locationManager.removeUpdates(this)
             requestLocationUpdates()
         }
+        engine.nativeSnapshot()?.let { updateNotification(it) }
     }
 
     private fun requestLocationUpdates() {
