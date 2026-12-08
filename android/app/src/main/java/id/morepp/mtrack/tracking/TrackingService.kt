@@ -40,6 +40,7 @@ class TrackingService : Service(), LocationListener {
     private var mode = RustJourneyEngine.MODE_WALKING
     private var tracking = false
     private var lastGpsFixElapsedMs = 0L
+    private var lastTtsAnnouncementElapsedMs = 0L
     private var tts: TextToSpeech? = null
     private var audioManager: AudioManager? = null
     private var audioFocusRequest: AudioFocusRequest? = null
@@ -120,6 +121,7 @@ class TrackingService : Service(), LocationListener {
         }
         tracking = true
         lastGpsFixElapsedMs = SystemClock.elapsedRealtime()
+        lastTtsAnnouncementElapsedMs = 0L
         TrackingState.setGpsStatus(this, GPS_ACQUIRING)
         requestLocationUpdates()
         engine.nativeSnapshot()?.let {
@@ -478,6 +480,9 @@ class TrackingService : Service(), LocationListener {
     private fun speakUpdate(values: LongArray) {
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         if (!prefs.getBoolean("tts_enabled", false) || values[0] != 1L) return
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val intervalMs = prefs.getInt("tts_interval_minutes", 1).coerceIn(1, 10) * 60_000L
+        if (lastTtsAnnouncementElapsedMs > 0L && nowElapsed - lastTtsAnnouncementElapsedMs < intervalMs) return
         val duration = formatDuration(values[2])
         val imperial = prefs.getString("units", "metric") == "imperial"
         val distance = "%.2f".format(Locale.US, values[1] / if (imperial) 1_609_344.0 else 1_000_000.0)
@@ -508,6 +513,7 @@ class TrackingService : Service(), LocationListener {
         tts?.language = preferredLocale()
         requestTtsFocus()
         tts?.speak(parts.joinToString(". "), TextToSpeech.QUEUE_FLUSH, null, "mtrack-minute-update")
+        lastTtsAnnouncementElapsedMs = nowElapsed
     }
 
     private fun speakPauseAnnouncement(paused: Boolean) {
