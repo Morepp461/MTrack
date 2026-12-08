@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["rust/gps-engine", "rust/journey-engine"]
+members = ["rust/gps-engine", "rust/journey-engine", "rust/mtrack-ffi"]
 
 [workspace.package]
 edition = "2021"
