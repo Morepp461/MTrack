@@ -1,0 +1,46 @@
+package id.morepp.mtrack.tracking
+
+import android.content.Context
+
+data class TrackingUiState(
+    val journeyId: Long = -1, val status: Int = 0, val distanceM: Double = 0.0,
+    val totalMs: Long = 0, val movingMs: Long = 0, val stoppedMs: Long = 0,
+    val pausedMs: Long = 0, val currentSpeedMps: Double? = null,
+    val averageSpeedMps: Double? = null, val maxSpeedMps: Double? = null,
+    val mode: Int = RustJourneyEngine.MODE_WALKING
+)
+
+object TrackingState {
+    private const val PREFS = "mtrack_tracking"
+
+    fun read(context: Context): TrackingUiState {
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return TrackingUiState(
+            journeyId = p.getLong("journey_id", -1), status = p.getInt("status", 0),
+            distanceM = p.getLong("distance_mm", 0) / 1_000.0,
+            totalMs = p.getLong("total_ms", 0), movingMs = p.getLong("moving_ms", 0),
+            stoppedMs = p.getLong("stopped_ms", 0), pausedMs = p.getLong("paused_ms", 0),
+            currentSpeedMps = p.getLong("current_speed_mmps", -1).takeIf { it >= 0 }?.div(1_000.0),
+            averageSpeedMps = p.getLong("average_speed_mmps", -1).takeIf { it >= 0 }?.div(1_000.0),
+            maxSpeedMps = p.getLong("max_speed_mmps", -1).takeIf { it >= 0 }?.div(1_000.0),
+            mode = p.getInt("mode", RustJourneyEngine.MODE_WALKING)
+        )
+    }
+
+    fun write(context: Context, journeyId: Long, mode: Int, values: LongArray) {
+        if (values.size < 12) return
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putLong("journey_id", journeyId).putInt("mode", mode)
+            .putInt("status", values[0].toInt()).putLong("distance_mm", values[1])
+            .putLong("total_ms", values[2]).putLong("moving_ms", values[3])
+            .putLong("stopped_ms", values[4]).putLong("paused_ms", values[5])
+            .putLong("current_speed_mmps", values[6]).putLong("average_speed_mmps", values[7])
+            .putLong("max_speed_mmps", values[9]).apply()
+    }
+
+    fun clearActive(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putLong("journey_id", -1).putInt("status", 0)
+            .putLong("current_speed_mmps", -1).apply()
+    }
+}
