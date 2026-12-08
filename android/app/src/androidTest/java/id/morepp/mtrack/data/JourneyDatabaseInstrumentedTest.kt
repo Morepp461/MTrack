@@ -1,6 +1,9 @@
 package id.morepp.mtrack.data
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import android.content.ContentValues
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
@@ -19,7 +22,7 @@ class JourneyDatabaseInstrumentedTest {
     fun setUp() {
         context = InstrumentationRegistry.getInstrumentation().targetContext
         context.deleteDatabase("mtrack.db")
-        database = JourneyDatabase.get(context)
+        database = JourneyDatabase(context)
     }
 
     @After
@@ -58,4 +61,67 @@ class JourneyDatabaseInstrumentedTest {
         assertEquals(0, database.recentJourneys().size)
         assertEquals(0, database.routePoints(journeyId).size)
     }
+    @Test
+    fun versionOneDatabaseMigratesWithoutLosingJourneyOrGpsSamples() {
+        context.deleteDatabase("mtrack.db")
+        val legacy = object : SQLiteOpenHelper(context, "mtrack.db", null, 1) {
+            override fun onCreate(db: SQLiteDatabase) {
+                db.execSQL("""CREATE TABLE journeys (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, mode INTEGER NOT NULL,
+                    started_at INTEGER NOT NULL, ended_at INTEGER, status INTEGER NOT NULL,
+                    distance_m REAL NOT NULL DEFAULT 0, total_ms INTEGER NOT NULL DEFAULT 0,
+                    moving_ms INTEGER NOT NULL DEFAULT 0, stopped_ms INTEGER NOT NULL DEFAULT 0,
+                    paused_ms INTEGER NOT NULL DEFAULT 0, max_speed_mps REAL, note TEXT NOT NULL DEFAULT ''
+                )""")
+                db.execSQL("""CREATE TABLE location_samples (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, journey_id INTEGER NOT NULL,
+                    latitude REAL NOT NULL, longitude REAL NOT NULL, timestamp_ms INTEGER NOT NULL,
+                    accuracy_m REAL, altitude_m REAL, speed_mps REAL, bearing_deg REAL,
+                    FOREIGN KEY(journey_id) REFERENCES journeys(id) ON DELETE CASCADE
+                )""")
+                db.execSQL("""CREATE TABLE journey_segments (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, journey_id INTEGER NOT NULL,
+                    mode INTEGER NOT NULL, started_at INTEGER NOT NULL, ended_at INTEGER,
+                    FOREIGN KEY(journey_id) REFERENCES journeys(id) ON DELETE CASCADE
+                )""")
+            }
+
+            override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+        }
+        val oldDb = legacy.writableDatabase
+        val journeyId = oldDb.insertOrThrow("journeys", null, ContentValues().apply {
+            put("name", "Legacy trip")
+            put("mode", 4)
+            put("started_at", 1_700_000_000_000L)
+            put("status", 4)
+            put("distance_m", 3_250.0)
+            put("total_ms", 900_000L)
+            put("moving_ms", 700_000L)
+        })
+        oldDb.insertOrThrow("location_samples", null, ContentValues().apply {
+            put("journey_id", journeyId)
+            put("latitude", -7.95)
+            put("longitude", 112.62)
+            put("timestamp_ms", 1_700_000_100_000L)
+            put("accuracy_m", 5.0)
+        })
+        legacy.close()
+
+        val upgraded = JourneyDatabase(context)
+        try {
+            val journey = upgraded.journeyById(journeyId)
+            val sample = upgraded.latestSample(journeyId)
+            assertNotNull(journey)
+            assertNotNull(sample)
+            assertEquals("Legacy trip", journey!!.name)
+            assertEquals(3_250.0, journey.distanceM, 0.001)
+            assertEquals(-7.95, sample!!.latitude, 0.000001)
+            assertEquals(112.62, sample.longitude, 0.000001)
+            assertEquals(0L, sample.elapsedRealtimeMs)
+        } finally {
+            upgraded.close()
+            context.deleteDatabase("mtrack.db")
+        }
+    }
+
 }
