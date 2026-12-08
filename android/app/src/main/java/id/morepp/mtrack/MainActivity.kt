@@ -347,7 +347,7 @@ private fun MTrackApp() {
 
 @Composable
 private fun HomeScreen(
-    ui: TrackingUiState, mode: Int, language: String, db: JourneyDatabase,
+    ui: TrackingUiState, mode: Int, language: String, db: JourneyDatabase, units: String,
     onMode: (Int) -> Unit, onStart: () -> Unit, onPause: () -> Unit,
     onResume: () -> Unit, onStop: () -> Unit
 ) {
