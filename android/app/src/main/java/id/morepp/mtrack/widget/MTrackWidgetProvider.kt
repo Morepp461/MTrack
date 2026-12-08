@@ -34,16 +34,21 @@ class MTrackWidgetProvider : AppWidgetProvider() {
                 else -> context.getString(R.string.widget_idle)
             }
             views.setTextViewText(R.id.widget_status, status)
-            views.setTextViewText(R.id.widget_distance, "%.2f km".format(Locale.US, state.distanceM / 1_000.0))
+            val imperial = context.getSharedPreferences("mtrack_tracking", Context.MODE_PRIVATE).getString("units", "metric") == "imperial"
+            views.setTextViewText(
+                R.id.widget_distance,
+                if (imperial) "%.2f mi".format(Locale.US, state.distanceM / 1_609.344)
+                else "%.2f km".format(Locale.US, state.distanceM / 1_000.0)
+            )
             views.setTextViewText(R.id.widget_duration, formatDuration(state.totalMs))
             views.setTextViewText(
                 R.id.widget_speed,
-                state.currentSpeedMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) }
+                state.currentSpeedMps?.let { if (imperial) "%.1f mph".format(Locale.US, it * 2.236936) else "%.1f km/h".format(Locale.US, it * 3.6) }
                     ?: context.getString(R.string.widget_speed_unavailable)
             )
             views.setTextViewText(
                 R.id.widget_average,
-                state.averageSpeedMps?.let { "%.1f km/h".format(Locale.US, it * 3.6) }
+                state.averageSpeedMps?.let { if (imperial) "%.1f mph".format(Locale.US, it * 2.236936) else "%.1f km/h".format(Locale.US, it * 3.6) }
                     ?: context.getString(R.string.widget_speed_unavailable)
             )
             val open = PendingIntent.getActivity(
