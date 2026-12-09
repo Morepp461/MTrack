@@ -11,11 +11,20 @@ object JourneyExport {
         val sourceDescription = if (journey.isImported) "Imported GPX" else "Recorded by MTrack GPS"
         appendLine("  <metadata><name>${xml(journey.name)}</name><time>${Instant.ofEpochMilli(journey.startedAt)}</time><desc>${xml(sourceDescription)}</desc></metadata>")
         appendLine("  <trk><name>${xml(journey.name)}</name><trkseg>")
+        var previousTimestampMs: Long? = null
+        var previousElapsedRealtimeMs: Long? = null
         samples.filter { it.validationStatus == "accepted" || it.validationStatus == "imported" }.forEach { sample ->
+            val timestampMs = previousTimestampMs?.let { previous ->
+                val elapsedDelta = previousElapsedRealtimeMs?.let { sample.elapsedRealtimeMs - it }
+                    ?.takeIf { it > 0L } ?: 1L
+                maxOf(sample.timestampMs, previous + elapsedDelta)
+            } ?: sample.timestampMs
             append("    <trkpt lat=\"").append(sample.latitude).append("\" lon=\"").append(sample.longitude).append("\">")
             sample.altitudeM?.let { append("<ele>").append(it).append("</ele>") }
-            append("<time>").append(Instant.ofEpochMilli(sample.timestampMs)).append("</time>")
+            append("<time>").append(Instant.ofEpochMilli(timestampMs)).append("</time>")
             appendLine("</trkpt>")
+            previousTimestampMs = timestampMs
+            previousElapsedRealtimeMs = sample.elapsedRealtimeMs
         }
         appendLine("  </trkseg></trk>")
         appendLine("</gpx>")
