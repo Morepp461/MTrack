@@ -78,7 +78,7 @@ For each suitable mode:
 - [ ] Test Indonesian TTS when the voice is available.
 - [ ] Test English TTS when the voice is available.
 - [ ] Test each supported announcement interval.
-- [ ] Test selectable duration, distance, current speed, and average speed fields.
+- [ ] Test selectable duration, distance, current speed, moving-time average speed, total-duration average speed, and maximum speed fields; verify both live average values update and persist independently.
 - [ ] Test pause/resume announcements.
 - [ ] Confirm TTS can be disabled while the visual notification remains active.
 - [ ] Confirm speech does not overlap itself.
