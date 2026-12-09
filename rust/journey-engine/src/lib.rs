@@ -7,7 +7,7 @@ use mtrack_gps_engine::{
     GpsFilter, LocationSample, SampleDecision, TransportMode as GpsTransportMode,
 };
 
-const CURRENT_SPEED_STALE_AFTER_MS: u64 = 30_000;
+const CURRENT_SPEED_STALE_AFTER_MS: u64 = 12_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TransportMode {
@@ -62,8 +62,8 @@ pub struct JourneyConfig {
     pub auto_pause_enabled: bool,
     pub auto_resume_enabled: bool,
     pub auto_pause_threshold_ms: u64,
+    pub auto_pause_required_samples: u32,
     pub auto_resume_confirmation_samples: u32,
-    pub movement_threshold_mps: f64,
 }
 
 impl Default for JourneyConfig {
@@ -71,9 +71,9 @@ impl Default for JourneyConfig {
         Self {
             auto_pause_enabled: true,
             auto_resume_enabled: true,
-            auto_pause_threshold_ms: 8_000,
-            auto_resume_confirmation_samples: 3,
-            movement_threshold_mps: 1.0,
+            auto_pause_threshold_ms: 20_000,
+            auto_pause_required_samples: 3,
+            auto_resume_confirmation_samples: 2,
         }
     }
 }
@@ -124,7 +124,9 @@ pub struct JourneyEngine {
     paused_duration_ms: u64,
     max_speed_mps: Option<f64>,
     stationary_since_elapsed_ms: Option<u64>,
+    stationary_sample_count: u32,
     moving_confirmation_count: u32,
+    is_moving: bool,
     accepted_samples: u64,
     rejected_samples: u64,
     segments: Vec<JourneySegment>,
@@ -139,9 +141,8 @@ impl JourneyEngine {
     ) -> Result<Self, JourneyError> {
         if start_epoch_ms < 0
             || config.auto_pause_threshold_ms == 0
+            || config.auto_pause_required_samples == 0
             || config.auto_resume_confirmation_samples == 0
-            || !config.movement_threshold_mps.is_finite()
-            || config.movement_threshold_mps < 0.0
         {
             return Err(JourneyError::InvalidConfiguration);
         }
@@ -160,8 +161,10 @@ impl JourneyEngine {
             stopped_duration_ms: 0,
             paused_duration_ms: 0,
             max_speed_mps: None,
-            stationary_since_elapsed_ms: Some(elapsed_realtime_ms),
+            stationary_since_elapsed_ms: None,
+            stationary_sample_count: 0,
             moving_confirmation_count: 0,
+            is_moving: false,
             accepted_samples: 0,
             rejected_samples: 0,
             segments: vec![JourneySegment {
@@ -190,9 +193,8 @@ impl JourneyEngine {
     ) -> Result<Self, JourneyError> {
         if start_epoch_ms < 0
             || config.auto_pause_threshold_ms == 0
+            || config.auto_pause_required_samples == 0
             || config.auto_resume_confirmation_samples == 0
-            || !config.movement_threshold_mps.is_finite()
-            || config.movement_threshold_mps < 0.0
             || !total_distance_m.is_finite()
             || total_distance_m < 0.0
             || moving_duration_ms
@@ -230,7 +232,9 @@ impl JourneyEngine {
             paused_duration_ms,
             max_speed_mps,
             stationary_since_elapsed_ms: None,
+            stationary_sample_count: 0,
             moving_confirmation_count: 0,
+            is_moving: false,
             accepted_samples: 0,
             rejected_samples: 0,
             segments: vec![JourneySegment {
@@ -249,6 +253,11 @@ impl JourneyEngine {
         self.config.auto_resume_enabled = enabled;
     }
 
+    pub fn set_gps_profile_high_accuracy(&mut self, enabled: bool) {
+        self.filter
+            .set_max_horizontal_accuracy_m(if enabled { 35.0 } else { 55.0 });
+    }
+
     fn advance_clock(&mut self, elapsed_realtime_ms: u64) -> Result<(), JourneyError> {
         let delta = elapsed_realtime_ms
             .checked_sub(self.last_elapsed_realtime_ms)
@@ -257,14 +266,18 @@ impl JourneyEngine {
         self.total_duration_ms = self.total_duration_ms.saturating_add(delta);
         match self.status {
             JourneyStatus::Tracking => {
-                if self.stationary_since_elapsed_ms.is_some() {
-                    self.stopped_duration_ms = self.stopped_duration_ms.saturating_add(delta);
-                } else {
+                if self.is_moving {
                     self.moving_duration_ms = self.moving_duration_ms.saturating_add(delta);
+                } else {
+                    self.stopped_duration_ms = self.stopped_duration_ms.saturating_add(delta);
                 }
             }
-            JourneyStatus::PausedManual | JourneyStatus::PausedAuto => {
+            JourneyStatus::PausedManual => {
                 self.paused_duration_ms = self.paused_duration_ms.saturating_add(delta);
+            }
+            JourneyStatus::PausedAuto => {
+                // The original tracker treats auto-paused time as stopped time.
+                self.stopped_duration_ms = self.stopped_duration_ms.saturating_add(delta);
             }
             JourneyStatus::Stopped => return Err(JourneyError::InvalidState),
         }
@@ -286,7 +299,9 @@ impl JourneyEngine {
             PauseReason::Auto => JourneyStatus::PausedAuto,
         };
         self.current_speed_mps = None;
+        self.is_moving = false;
         self.stationary_since_elapsed_ms = None;
+        self.stationary_sample_count = 0;
         self.moving_confirmation_count = 0;
         Ok(self.snapshot())
     }
@@ -307,7 +322,10 @@ impl JourneyEngine {
         self.status = JourneyStatus::Tracking;
         // Never connect GPS points across a manual pause or an interrupted session.
         self.last_sample = None;
-        self.stationary_since_elapsed_ms = Some(elapsed_realtime_ms);
+        self.filter.reset_speed_history();
+        self.is_moving = false;
+        self.stationary_since_elapsed_ms = None;
+        self.stationary_sample_count = 0;
         self.moving_confirmation_count = 0;
         Ok(self.snapshot())
     }
@@ -332,10 +350,11 @@ impl JourneyEngine {
             ended_at_epoch_ms: None,
         });
         self.last_sample = None;
+        self.filter.reset_speed_history();
         self.current_speed_mps = None;
-        // A mode switch starts a fresh movement observation window. Until a
-        // validated sample confirms movement, do not classify elapsed time as moving.
-        self.stationary_since_elapsed_ms = Some(elapsed_realtime_ms);
+        self.is_moving = false;
+        self.stationary_since_elapsed_ms = None;
+        self.stationary_sample_count = 0;
         self.moving_confirmation_count = 0;
         Ok(self.snapshot())
     }
@@ -348,11 +367,6 @@ impl JourneyEngine {
         if self.status == JourneyStatus::Stopped {
             return Err(JourneyError::InvalidState);
         }
-        let previous_clock_elapsed_ms = self.last_elapsed_realtime_ms;
-        let previous_sample_elapsed_ms = self
-            .last_sample
-            .map(|previous| previous.elapsed_realtime_ms)
-            .unwrap_or(previous_clock_elapsed_ms);
         self.advance_clock(elapsed_realtime_ms)?;
 
         // A queued location callback can arrive after the user manually pauses.
@@ -368,111 +382,98 @@ impl JourneyEngine {
             });
         }
 
-        let mut decision = self
-            .filter
-            .evaluate(self.last_sample, sample, self.mode.into());
-        // A geometrically plausible point can still be stationary GPS drift.
-        // Reject it at the engine boundary so Android persists it as rejected
-        // and history/statistics never treat it as a real route sample.
-        if matches!(
-            decision,
-            SampleDecision::Accepted {
-                derived_speed_mps: Some(speed),
-                ..
-            } if speed < self.config.movement_threshold_mps
-        ) {
-            decision = SampleDecision::Rejected(mtrack_gps_engine::RejectionReason::DuplicatePoint);
-        }
+        let decision = self.filter.evaluate(self.last_sample, sample, self.mode.into());
         match decision {
             SampleDecision::Accepted {
                 segment_distance_m,
                 derived_speed_mps,
+                is_moving_sample,
             } => {
                 self.accepted_samples = self.accepted_samples.saturating_add(1);
                 self.last_sample = Some(sample);
-                if let Some(speed) = derived_speed_mps {
-                    if speed >= self.config.movement_threshold_mps {
-                        // Only validated movement contributes to distance and speed
-                        // statistics. Low-speed GPS drift must not become a journey.
-                        self.total_distance_m += segment_distance_m;
-                        self.current_speed_mps = Some(speed);
-                        self.max_speed_mps =
-                            Some(self.max_speed_mps.map_or(speed, |v| v.max(speed)));
-                        self.moving_confirmation_count =
-                            self.moving_confirmation_count.saturating_add(1);
-                        if self.status == JourneyStatus::PausedAuto {
-                            // Movement during auto-pause must be confirmed before
-                            // tracking resumes. Do not count paused time as moving.
-                            if self.config.auto_resume_enabled
-                                && self.moving_confirmation_count
-                                    >= self.config.auto_resume_confirmation_samples
-                            {
-                                self.status = JourneyStatus::Tracking;
-                                self.stationary_since_elapsed_ms = None;
+                self.current_speed_mps = derived_speed_mps;
+
+                if is_moving_sample {
+                    self.stationary_since_elapsed_ms = None;
+                    self.stationary_sample_count = 0;
+                    self.moving_confirmation_count =
+                        self.moving_confirmation_count.saturating_add(1);
+
+                    if self.status == JourneyStatus::PausedAuto {
+                        if self.config.auto_resume_enabled
+                            && self.moving_confirmation_count
+                                >= self.config.auto_resume_confirmation_samples
+                        {
+                            self.status = JourneyStatus::Tracking;
+                            self.is_moving = true;
+                            self.stationary_since_elapsed_ms = None;
+                            self.stationary_sample_count = 0;
+                            self.moving_confirmation_count = 0;
+                            self.total_distance_m += segment_distance_m;
+                            if let Some(speed) = derived_speed_mps {
+                                self.max_speed_mps =
+                                    Some(self.max_speed_mps.map_or(speed, |v| v.max(speed)));
                             }
-                        } else if self.stationary_since_elapsed_ms.take().is_some() {
-                            let delta =
-                                elapsed_realtime_ms.saturating_sub(previous_sample_elapsed_ms);
-                            self.stopped_duration_ms =
-                                self.stopped_duration_ms.saturating_sub(delta);
-                            self.moving_duration_ms = self.moving_duration_ms.saturating_add(delta);
                         }
                     } else {
-                        self.moving_confirmation_count = 0;
-                        if self.stationary_since_elapsed_ms.is_none() {
-                            let delta =
-                                elapsed_realtime_ms.saturating_sub(previous_sample_elapsed_ms);
-                            self.moving_duration_ms = self.moving_duration_ms.saturating_sub(delta);
-                            self.stopped_duration_ms =
-                                self.stopped_duration_ms.saturating_add(delta);
-                            self.stationary_since_elapsed_ms = Some(elapsed_realtime_ms);
+                        self.is_moving = true;
+                        self.total_distance_m += segment_distance_m;
+                        if let Some(speed) = derived_speed_mps {
+                            self.max_speed_mps =
+                                Some(self.max_speed_mps.map_or(speed, |v| v.max(speed)));
                         }
-                        // Below-threshold GPS velocity is ambiguous: expose it as
-                        // unavailable rather than presenting a noisy value as real speed.
-                        self.current_speed_mps = None;
                     }
                 } else {
-                    self.current_speed_mps = None;
+                    self.is_moving = false;
+                    self.moving_confirmation_count = 0;
+                    if self.status == JourneyStatus::Tracking {
+                        self.record_stationary_sample(elapsed_realtime_ms);
+                    }
                 }
             }
-            SampleDecision::Rejected(mtrack_gps_engine::RejectionReason::DuplicatePoint) => {
+            SampleDecision::Rejected(reason) => {
                 self.rejected_samples = self.rejected_samples.saturating_add(1);
+                self.current_speed_mps = match reason {
+                    mtrack_gps_engine::RejectionReason::StationaryNoiseDrift
+                    | mtrack_gps_engine::RejectionReason::DuplicatePoint => Some(0.0),
+                    _ => None,
+                };
                 self.moving_confirmation_count = 0;
-                self.last_sample = Some(sample);
                 if self.status == JourneyStatus::Tracking {
-                    if self.stationary_since_elapsed_ms.is_none() {
-                        // This duplicate observation is evidence of a stop. Reclassify
-                        // the interval since the previous GPS observation.
-                        let delta = elapsed_realtime_ms.saturating_sub(previous_sample_elapsed_ms);
-                        self.moving_duration_ms = self.moving_duration_ms.saturating_sub(delta);
-                        self.stopped_duration_ms = self.stopped_duration_ms.saturating_add(delta);
-                        self.stationary_since_elapsed_ms = Some(elapsed_realtime_ms);
-                    }
-                    self.current_speed_mps = None;
-                } else {
-                    self.current_speed_mps = None;
+                    self.is_moving = false;
+                    self.record_stationary_sample(elapsed_realtime_ms);
                 }
-            }
-            SampleDecision::Rejected(_) => {
-                self.rejected_samples = self.rejected_samples.saturating_add(1);
-                self.current_speed_mps = None;
             }
         }
 
-        if self.status == JourneyStatus::Tracking
-            && self.config.auto_pause_enabled
-            && self.stationary_since_elapsed_ms.is_some_and(|since| {
-                elapsed_realtime_ms.saturating_sub(since) >= self.config.auto_pause_threshold_ms
-            })
-        {
-            self.status = JourneyStatus::PausedAuto;
-            self.current_speed_mps = None;
-        }
+        self.maybe_auto_pause(elapsed_realtime_ms);
 
         Ok(LocationUpdate {
             decision,
             snapshot: self.snapshot(),
         })
+    }
+
+    fn record_stationary_sample(&mut self, elapsed_realtime_ms: u64) {
+        if self.stationary_since_elapsed_ms.is_none() {
+            self.stationary_since_elapsed_ms = Some(elapsed_realtime_ms);
+        }
+        self.stationary_sample_count = self.stationary_sample_count.saturating_add(1);
+    }
+
+    fn maybe_auto_pause(&mut self, elapsed_realtime_ms: u64) {
+        if self.status == JourneyStatus::Tracking
+            && self.config.auto_pause_enabled
+            && self.stationary_sample_count >= self.config.auto_pause_required_samples
+            && self.stationary_since_elapsed_ms.is_some_and(|since| {
+                elapsed_realtime_ms.saturating_sub(since) >= self.config.auto_pause_threshold_ms
+            })
+        {
+            self.status = JourneyStatus::PausedAuto;
+            self.is_moving = false;
+            self.current_speed_mps = None;
+            self.moving_confirmation_count = 0;
+        }
     }
 
     pub fn tick(&mut self, elapsed_realtime_ms: u64) -> Result<JourneySnapshot, JourneyError> {
@@ -487,7 +488,9 @@ impl JourneyEngine {
             })
         {
             self.current_speed_mps = None;
+            self.is_moving = false;
         }
+        self.maybe_auto_pause(elapsed_realtime_ms);
         Ok(self.snapshot())
     }
 
@@ -505,6 +508,7 @@ impl JourneyEngine {
         }
         self.status = JourneyStatus::Stopped;
         self.current_speed_mps = None;
+        self.is_moving = false;
         Ok(self.snapshot())
     }
 
