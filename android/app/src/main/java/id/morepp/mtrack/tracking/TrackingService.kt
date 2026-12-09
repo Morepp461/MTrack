@@ -145,7 +145,7 @@ class TrackingService : Service(), LocationListener {
 
         updateTrackingSettings()
         journeyId = try {
-            database.createJourney(mode)
+            database.createJourney(mode, journeyTitle)
         } catch (error: Exception) {
             Log.e(TAG, "Unable to create journey", error)
             val message = if (preferredLocale().language == "en") "Storage unavailable. Free space and try again." else "Penyimpanan tidak tersedia. Kosongkan ruang lalu coba lagi."
