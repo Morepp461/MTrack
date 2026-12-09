@@ -486,12 +486,12 @@ private fun HomeScreen(
     ) {
         if (idle) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("MTrack", style = MaterialTheme.typography.headlineMedium.copy(fontSize = 36.sp, fontWeight = FontWeight.Normal), color = Color(0xFFF4F2F8))
-                Text(tr("Siap Merekam", "Ready to record", language), style = MaterialTheme.typography.bodyLarge, color = Color(0xFF9A9BA6))
+                Text("MTrack", style = MaterialTheme.typography.headlineMedium.copy(fontSize = 36.sp, fontWeight = FontWeight.Normal), color = MaterialTheme.colorScheme.onBackground)
+                Text(tr("Siap Merekam", "Ready to record", language), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             GlassPanel(modifier = Modifier.fillMaxWidth(), accentBorder = true, cornerShape = RoundedCornerShape(30.dp)) {
                 Column(Modifier.padding(22.dp)) {
-                    Text(tr("Pilih Moda Transportasi", "Choose Transport Mode", language), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal), color = Color(0xFFF0EFF5))
+                    Text(tr("Pilih Moda Transportasi", "Choose Transport Mode", language), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal), color = MaterialTheme.colorScheme.onSurface)
                     Spacer(Modifier.height(14.dp))
                     val labels = modeNames(language)
                     for (row in 0..1) {
@@ -533,7 +533,7 @@ private fun HomeScreen(
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             placeholder = { Text(tr("Nama moda kustom", "Custom mode name", language), color = Color(0xFF9A9BA6)) },
-                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Red, unfocusedBorderColor = Color(0xFF343744), focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = Red)
+                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Red, unfocusedBorderColor = Color(0xFF343744), focusedTextColor = MaterialTheme.colorScheme.onSurface, unfocusedTextColor = MaterialTheme.colorScheme.onSurface, cursorColor = Red)
                         )
                     }
                     Spacer(Modifier.height(22.dp))
@@ -593,7 +593,7 @@ private fun HomeScreen(
             }
             GlassPanel(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                    Text(tr("Moda perjalanan", "Transport mode", language), color = Color(0xFFE6E4EC), style = MaterialTheme.typography.titleMedium)
+                    Text(tr("Moda perjalanan", "Transport mode", language), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
                     Box {
                         OutlinedButton(onClick = { expanded = true }, shape = RoundedCornerShape(28.dp)) {
@@ -632,8 +632,8 @@ private fun HomeScreen(
                         )
                     }
                     Spacer(Modifier.height(14.dp))
-                    Text(formatDuration(ui.totalMs), style = MaterialTheme.typography.displayLarge.copy(fontSize = 48.sp), fontWeight = FontWeight.Bold, color = Color.White)
-                    Text(tr("TOTAL DURASI", "TOTAL DURATION", language), style = MaterialTheme.typography.labelSmall, color = Color(0xFFD0CED8))
+                    Text(formatDuration(ui.totalMs), style = MaterialTheme.typography.displayLarge.copy(fontSize = 48.sp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                    Text(tr("TOTAL DURASI", "TOTAL DURATION", language), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
@@ -655,7 +655,7 @@ private fun HomeScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(tr("Rute perjalanan", "Journey route", language), fontWeight = FontWeight.SemiBold, color = Color.White)
                         Spacer(Modifier.weight(1f))
-                        Text(points.size.toString() + " GPS", style = MaterialTheme.typography.labelSmall, color = Color(0xFFB5B4BE))
+                        Text(points.size.toString() + " GPS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Spacer(Modifier.height(8.dp))
                     LiveMap(points, ui.status == 1, language, Modifier.fillMaxWidth().height(230.dp))
@@ -729,7 +729,7 @@ private fun Metric(title: String, value: String, modifier: Modifier = Modifier) 
         Column(Modifier.fillMaxWidth().padding(14.dp)) {
             Text(title, style = MaterialTheme.typography.labelLarge, color = Color(0xFFD0CED8))
             Spacer(Modifier.height(7.dp))
-            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }
