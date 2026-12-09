@@ -124,6 +124,7 @@ pub struct JourneyEngine {
     paused_duration_ms: u64,
     max_speed_mps: Option<f64>,
     stationary_since_elapsed_ms: Option<u64>,
+    last_stationary_sample_elapsed_ms: Option<u64>,
     stationary_sample_count: u32,
     moving_confirmation_count: u32,
     is_moving: bool,
@@ -162,6 +163,7 @@ impl JourneyEngine {
             paused_duration_ms: 0,
             max_speed_mps: None,
             stationary_since_elapsed_ms: None,
+            last_stationary_sample_elapsed_ms: None,
             stationary_sample_count: 0,
             moving_confirmation_count: 0,
             is_moving: false,
@@ -300,8 +302,7 @@ impl JourneyEngine {
         };
         self.current_speed_mps = None;
         self.is_moving = false;
-        self.stationary_since_elapsed_ms = None;
-        self.stationary_sample_count = 0;
+        self.reset_stationary_evidence();
         self.moving_confirmation_count = 0;
         Ok(self.snapshot())
     }
@@ -396,8 +397,7 @@ impl JourneyEngine {
                 self.current_speed_mps = derived_speed_mps;
 
                 if is_moving_sample {
-                    self.stationary_since_elapsed_ms = None;
-                    self.stationary_sample_count = 0;
+                    self.reset_stationary_evidence();
 
                     if self.status == JourneyStatus::PausedAuto {
                         self.moving_confirmation_count =
@@ -440,13 +440,19 @@ impl JourneyEngine {
                 };
                 self.moving_confirmation_count = 0;
                 if self.status == JourneyStatus::Tracking {
-                    self.is_moving = false;
-                    self.record_stationary_sample(elapsed_realtime_ms);
+                    if reason == mtrack_gps_engine::RejectionReason::StationaryNoiseDrift {
+                        self.is_moving = false;
+                        self.record_stationary_sample(elapsed_realtime_ms);
+                    } else {
+                        // Invalid, duplicate, low-accuracy, and implausible fixes
+                        // are not evidence that the user is stationary.
+                        self.reset_stationary_evidence();
+                    }
                 }
             }
         }
 
-        self.maybe_auto_pause(elapsed_realtime_ms, self.config.auto_pause_required_samples);
+        self.maybe_auto_pause(elapsed_realtime_ms);
 
         Ok(LocationUpdate {
             decision,
@@ -454,17 +460,28 @@ impl JourneyEngine {
         })
     }
 
+    fn reset_stationary_evidence(&mut self) {
+        self.stationary_since_elapsed_ms = None;
+        self.last_stationary_sample_elapsed_ms = None;
+        self.stationary_sample_count = 0;
+    }
+
     fn record_stationary_sample(&mut self, elapsed_realtime_ms: u64) {
         if self.stationary_since_elapsed_ms.is_none() {
             self.stationary_since_elapsed_ms = Some(elapsed_realtime_ms);
         }
+        self.last_stationary_sample_elapsed_ms = Some(elapsed_realtime_ms);
         self.stationary_sample_count = self.stationary_sample_count.saturating_add(1);
     }
 
-    fn maybe_auto_pause(&mut self, elapsed_realtime_ms: u64, required_samples: u32) {
+    fn maybe_auto_pause(&mut self, elapsed_realtime_ms: u64) {
+        let recent_stationary_evidence = self.last_stationary_sample_elapsed_ms.is_some_and(|last| {
+            elapsed_realtime_ms.saturating_sub(last) <= self.config.auto_pause_threshold_ms
+        });
         if self.status == JourneyStatus::Tracking
             && self.config.auto_pause_enabled
-            && self.stationary_sample_count >= required_samples
+            && self.stationary_sample_count >= self.config.auto_pause_required_samples
+            && recent_stationary_evidence
             && self.stationary_since_elapsed_ms.is_some_and(|since| {
                 elapsed_realtime_ms.saturating_sub(since) >= self.config.auto_pause_threshold_ms
             })
@@ -473,6 +490,11 @@ impl JourneyEngine {
             self.is_moving = false;
             self.current_speed_mps = None;
             self.moving_confirmation_count = 0;
+            // Match the original coordinator: reset the GPS validator when
+            // auto-pause begins so post-pause distance starts from a new anchor.
+            self.last_sample = None;
+            self.filter.reset_speed_history();
+            self.reset_stationary_evidence();
         }
     }
 
@@ -490,7 +512,7 @@ impl JourneyEngine {
             self.current_speed_mps = None;
             self.is_moving = false;
         }
-        self.maybe_auto_pause(elapsed_realtime_ms, 1);
+        self.maybe_auto_pause(elapsed_realtime_ms);
         Ok(self.snapshot())
     }
 
