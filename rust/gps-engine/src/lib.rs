@@ -200,35 +200,26 @@ impl GpsFilter {
         }
 
         let accuracy_floor_m = (accuracy_m * 0.45).max(mode.min_displacement_m());
-        let looks_stationary = distance_m < accuracy_floor_m
-            && (implied_speed_kmh < movement_threshold_kmh * 1.5
-                || sensor_speed_kmh.is_some_and(|speed| speed < movement_threshold_kmh));
-        if looks_stationary {
+        // Sensor speed must agree with coordinate-derived speed. This avoids
+        // turning isolated Android speed spikes into movement while stationary.
+        let speed_confirms_movement = implied_speed_kmh >= movement_threshold_kmh
+            && sensor_speed_kmh.map_or(true, |speed| speed >= movement_threshold_kmh);
+        let is_moving = speed_confirms_movement
+            && (sensor_speed_kmh.is_some() || distance_m >= accuracy_floor_m);
+        if !is_moving {
             self.recent_speeds_kmh.clear();
             return SampleDecision::Rejected(RejectionReason::StationaryNoiseDrift);
         }
 
         let candidate_speed_kmh = sensor_speed_kmh.unwrap_or(implied_speed_kmh);
         let bounded_speed_kmh = candidate_speed_kmh.clamp(0.0, max_speed_kmh);
-        let is_moving =
-            bounded_speed_kmh >= movement_threshold_kmh || distance_m >= accuracy_floor_m;
-
-        if is_moving {
-            self.push_speed(bounded_speed_kmh);
-            let smoothed_speed_kmh =
-                self.recent_speeds_kmh.iter().sum::<f64>() / self.recent_speeds_kmh.len() as f64;
-            SampleDecision::Accepted {
-                segment_distance_m: distance_m,
-                derived_speed_mps: Some(smoothed_speed_kmh / 3.6),
-                is_moving_sample: true,
-            }
-        } else {
-            self.recent_speeds_kmh.clear();
-            SampleDecision::Accepted {
-                segment_distance_m: 0.0,
-                derived_speed_mps: Some(0.0),
-                is_moving_sample: false,
-            }
+        self.push_speed(bounded_speed_kmh);
+        let smoothed_speed_kmh =
+            self.recent_speeds_kmh.iter().sum::<f64>() / self.recent_speeds_kmh.len() as f64;
+        SampleDecision::Accepted {
+            segment_distance_m: distance_m,
+            derived_speed_mps: Some(smoothed_speed_kmh / 3.6),
+            is_moving_sample: true,
         }
     }
 
