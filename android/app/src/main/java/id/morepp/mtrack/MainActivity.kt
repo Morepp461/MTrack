@@ -624,7 +624,7 @@ private fun HomeScreen(
                 },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                contentPadding = PaddingValues(vertical = 18.dp),
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 18.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary
@@ -896,6 +896,16 @@ private fun HomeScreen(
                             for (column in 0..3) {
                                 val index = row * 4 + column
                                 val selected = nextMode == index
+                                val icon = when (index) {
+                                    0 -> Icons.AutoMirrored.Filled.DirectionsWalk
+                                    1 -> Icons.AutoMirrored.Filled.DirectionsRun
+                                    2 -> Icons.AutoMirrored.Filled.DirectionsBike
+                                    3 -> Icons.Default.TwoWheeler
+                                    4 -> Icons.Default.DirectionsCar
+                                    5 -> Icons.Default.DirectionsBus
+                                    6 -> Icons.Default.Train
+                                    else -> Icons.Default.Explore
+                                }
                                 val shape = RoundedCornerShape(12.dp)
                                 Surface(
                                     modifier = Modifier.weight(1f).height(62.dp).clickable {
@@ -908,9 +918,21 @@ private fun HomeScreen(
                                 ) {
                                     Column(
                                         horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
-                                        Text(labels.getOrElse(index) { "" }, style = MaterialTheme.typography.labelSmall, color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                                        Icon(
+                                            icon,
+                                            contentDescription = labels.getOrElse(index) { "" },
+                                            tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Text(
+                                            labels.getOrElse(index) { "" },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
                             }
