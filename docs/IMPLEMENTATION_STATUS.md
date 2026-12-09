@@ -15,6 +15,7 @@ This document separates code implementation from verified behavior. A feature is
 - [x] Current speed becomes unavailable after 30 seconds without a valid GPS fix; the Android service advances the Rust clock every 5 seconds and refreshes the notification when stale speed is cleared. A Rust regression test covers the engine threshold.
 - [x] JNI bridge between Kotlin and Rust.
 - [x] Android location foreground service using the platform GPS provider and precise-location permission.
+- [x] Tracking commands, GPS callbacks, Rust engine operations, and SQLite writes are serialized on a dedicated service HandlerThread rather than the Android main thread.
 - [x] Balanced and High Accuracy GPS sampling profiles.
 - [x] GPS state labels: Acquiring, Good, Weak, Unavailable.
 - [x] Ongoing notification with journey status, duration, distance, current/average speed, Pause/Resume, Stop, and app-open action.
