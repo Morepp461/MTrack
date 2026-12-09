@@ -143,7 +143,7 @@ GPS parity execution record:
 ## Import, export, and sharing
 
 - [ ] Export GPX and open it in a compatible viewer; verify metadata preserves whether the journey was imported, multiple route segments remain separate, and timestamps remain chronological after any system clock adjustment.
-- [ ] Export CSV and open it in a spreadsheet; verify the `journey_source` column distinguishes imported GPX from MTrack GPS recordings and `route_break_before` marks separate route segments as documented in `docs/CSV_FORMAT.md`.
+- [ ] Export CSV and open it in a spreadsheet; verify journey summary and GPS sample columns are correct and `route_break_before` marks separate route segments as documented in `docs/CSV_FORMAT.md`.
 - [ ] Export PDF and inspect pagination, units, route, notes, and imported-source label.
 - [ ] Share a PNG summary and confirm it is not clipped and carries the correct source label.
 - [ ] Confirm export and sharing do not upload journey data to an MTrack server.
