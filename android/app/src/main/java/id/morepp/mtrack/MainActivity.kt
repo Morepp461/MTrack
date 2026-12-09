@@ -55,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -490,12 +491,7 @@ private fun HomeScreen(
                 Text("MTrack", style = MaterialTheme.typography.headlineMedium.copy(fontSize = 36.sp, fontWeight = FontWeight.Normal), color = Color(0xFFF4F2F8))
                 Text(tr("Siap Merekam", "Ready to record", language), style = MaterialTheme.typography.bodyLarge, color = Color(0xFF9A9BA6))
             }
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(30.dp),
-                color = Color(0xFF14151C),
-                border = BorderStroke(1.5.dp, Red.copy(alpha = 0.72f))
-            ) {
+            GlassPanel(modifier = Modifier.fillMaxWidth(), accentBorder = true) {
                 Column(Modifier.padding(22.dp)) {
                     Text(tr("Pilih Moda Transportasi", "Choose Transport Mode", language), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal), color = Color(0xFFF0EFF5))
                     Spacer(Modifier.height(14.dp))
@@ -597,7 +593,7 @@ private fun HomeScreen(
                     "Battery Saver is active. System restrictions may affect background tracking.", language),
                     style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFA000))
             }
-            Surface(shape = RoundedCornerShape(24.dp), color = Color(0xFF25252D), modifier = Modifier.fillMaxWidth()) {
+            GlassPanel(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(20.dp)) {
                     Text(tr("Moda perjalanan", "Transport mode", language), color = Color(0xFFE6E4EC), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
@@ -656,7 +652,7 @@ private fun HomeScreen(
                 Metric(tr("Berhenti", "Stopped", language), formatDuration(ui.stoppedMs), Modifier.weight(1f))
                 Metric(tr("Jeda", "Paused", language), formatDuration(ui.pausedMs), Modifier.weight(1f))
             }
-            Surface(shape = RoundedCornerShape(22.dp), color = Color(0xFF1C1D24), modifier = Modifier.fillMaxWidth()) {
+            GlassPanel(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(tr("Rute perjalanan", "Journey route", language), fontWeight = FontWeight.SemiBold, color = Color.White)
@@ -693,13 +689,44 @@ private fun HomeScreen(
 }
 
 @Composable
-private fun Metric(title: String, value: String, modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(22.dp),
-        color = Color(0xFF25252D),
-        border = BorderStroke(1.dp, Color(0xFF30313A))
+private fun GlassPanel(
+    modifier: Modifier = Modifier,
+    accentBorder: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    val dark = MaterialTheme.colorScheme.background == MTrackDarkColorScheme.background
+    val shape = RoundedCornerShape(22.dp)
+    val glassBrush = Brush.verticalGradient(
+        colors = if (dark) {
+            listOf(
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.86f),
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.68f)
+            )
+        } else {
+            listOf(
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+            )
+        }
+    )
+    val edge = when {
+        accentBorder -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+        dark -> Color.White.copy(alpha = 0.12f)
+        else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+    }
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(glassBrush)
+            .border(1.dp, edge, shape)
     ) {
+        content()
+    }
+}
+
+@Composable
+private fun Metric(title: String, value: String, modifier: Modifier = Modifier) {
+    GlassPanel(modifier = modifier) {
         Column(Modifier.fillMaxWidth().padding(14.dp)) {
             Text(title, style = MaterialTheme.typography.labelLarge, color = Color(0xFFD0CED8))
             Spacer(Modifier.height(7.dp))
