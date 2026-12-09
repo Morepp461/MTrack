@@ -297,8 +297,8 @@ mod tests {
 
     fn sample(lat: f64, lon: f64, timestamp_ms: i64) -> LocationSample {
         LocationSample {
-            latitude_deg: lat,
-            longitude_deg: lon,
+            latitude_deg: lat - 7.9,
+            longitude_deg: lon + 112.6,
             timestamp_epoch_ms: timestamp_ms,
             elapsed_realtime_ms: timestamp_ms as u64,
             horizontal_accuracy_m: Some(5.0),
@@ -320,7 +320,7 @@ mod tests {
     #[test]
     fn rejects_invalid_coordinates() {
         let decision =
-            GpsFilter::default().evaluate(None, sample(91.0, 0.0, 1_000), TransportMode::Walking);
+            GpsFilter::default().evaluate(None, sample(100.0, 0.0, 1_000), TransportMode::Walking);
         assert_eq!(
             decision,
             SampleDecision::Rejected(RejectionReason::InvalidCoordinate)
