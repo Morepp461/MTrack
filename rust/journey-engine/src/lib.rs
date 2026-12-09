@@ -222,7 +222,7 @@ impl JourneyEngine {
         Ok(Self {
             config,
             filter: GpsFilter::default(),
-            status: JourneyStatus::PausedManual,
+            status: JourneyStatus::Tracking,
             mode,
             last_elapsed_realtime_ms: elapsed_realtime_ms,
             last_sample,
