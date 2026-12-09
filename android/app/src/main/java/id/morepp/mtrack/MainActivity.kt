@@ -1457,7 +1457,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
             val first = comparison[0]
             val second = comparison[1]
             AlertDialog(
-                onDismissRequest = { showComparison = false },
+                onDismissRequest = { showComparison = false; selected.clear() },
                 title = { Text(tr("Perbandingan perjalanan", "Journey comparison", language)) },
                 text = {
                     Column(
@@ -1477,7 +1477,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
                         Text(tr("Tanggal", "Date", language) + ": " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(first.startedAt)) + "  /  " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(second.startedAt)))
                     }
                 },
-                confirmButton = { TextButton(onClick = { showComparison = false }) { Text(tr("Tutup", "Close", language)) } }
+                confirmButton = { TextButton(onClick = { showComparison = false; selected.clear() }) { Text(tr("Tutup", "Close", language)) } }
             )
         }
     }
