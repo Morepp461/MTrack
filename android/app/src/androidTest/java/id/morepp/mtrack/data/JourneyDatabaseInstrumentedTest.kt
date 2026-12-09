@@ -118,6 +118,38 @@ class JourneyDatabaseInstrumentedTest {
     }
 
     @Test
+    fun routeAndExportOrderingSurviveElapsedRealtimeResetAfterReboot() {
+        val id = database.createJourney(mode = 0)
+        database.appendLocation(
+            id, -7.950, 112.620, 1_800_000_000_000, 5f, 100.0, null, null,
+            elapsedRealtimeMs = 900_000L, verticalAccuracyM = 4f
+        )
+        // elapsedRealtime resets after a device reboot; row insertion order remains global.
+        database.appendLocation(
+            id, -7.951, 112.621, 1_800_000_010_000, 5f, 108.0, null, null,
+            elapsedRealtimeMs = 2_000L, verticalAccuracyM = 4f
+        )
+        database.appendLocation(
+            id, -7.952, 112.622, 1_800_000_015_000, 5f, 112.0, null, null,
+            elapsedRealtimeMs = 7_000L, verticalAccuracyM = 4f
+        )
+
+        val route = database.routePoints(id)
+        val samples = database.exportSamples(id)
+        val latest = database.latestSample(id)
+
+        assertEquals(3, route.size)
+        assertEquals(-7.950, route[0].latitude, 0.000001)
+        assertEquals(-7.951, route[1].latitude, 0.000001)
+        assertEquals(-7.952, route[2].latitude, 0.000001)
+        assertEquals(-7.950, samples.first().latitude, 0.000001)
+        assertEquals(-7.952, samples.last().latitude, 0.000001)
+        assertEquals(-7.952, latest!!.latitude, 0.000001)
+        // Elevation gain must compare each new point with the most recently inserted fix.
+        assertEquals(6.0, database.journeyById(id)!!.elevationGainM!!, 0.001)
+    }
+
+    @Test
     fun elevationGainUsesOnlyReliableAcceptedAltitudeSamplesAndDeadband() {
         val id = database.createJourney(mode = 0)
         database.appendLocation(
