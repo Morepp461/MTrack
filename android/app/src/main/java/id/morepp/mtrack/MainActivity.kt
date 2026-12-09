@@ -1454,11 +1454,25 @@ private fun downsampleSamples(
     samples: List<id.morepp.mtrack.data.JourneySample>,
     maximum: Int
 ): List<id.morepp.mtrack.data.JourneySample> {
-    if (samples.size <= maximum || maximum < 2) return samples
+    val safeMaximum = maximum.coerceAtLeast(2)
+    if (samples.size <= safeMaximum) return samples
     val lastIndex = samples.lastIndex
-    return List(maximum) { index ->
-        samples[(index * lastIndex / (maximum - 1.0)).toInt().coerceIn(0, lastIndex)]
+    val required = samples.indices.filter { it == 0 || it == lastIndex || samples[it].routeBreakBefore }
+    val keptRequired = if (required.size <= safeMaximum) {
+        required
+    } else {
+        List(safeMaximum) { index ->
+            required[(index * required.lastIndex / (safeMaximum - 1.0)).toInt().coerceIn(0, required.lastIndex)]
+        }.distinct()
     }
+    val remaining = (safeMaximum - keptRequired.size).coerceAtLeast(0)
+    val candidates = samples.indices.filterNot { it in keptRequired }
+    val extras = if (remaining == 0 || candidates.isEmpty()) emptyList() else {
+        List(remaining) { index ->
+            candidates[(index * candidates.lastIndex / (remaining - 1.0).coerceAtLeast(1.0)).toInt().coerceIn(0, candidates.lastIndex)]
+        }
+    }
+    return (keptRequired + extras).distinct().sorted().take(safeMaximum).map(samples::get)
 }
 
 private fun distanceText(meters: Double, units: String): String =
