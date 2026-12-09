@@ -86,6 +86,15 @@ class TrackingService : Service(), LocationListener {
                     val journeyStatusChanged = currentJourneyStatus != previousState.status
                     if (previousState.status == 1 && currentJourneyStatus == 3) {
                         routeBreakBeforeNextSample = true
+                        try {
+                            database.switchSegment(
+                                journeyId, "PAUSED_AUTO", mode, customModeName, System.currentTimeMillis()
+                            )
+                        } catch (error: Exception) {
+                            Log.e(TAG, "Unable to persist auto-pause segment", error)
+                            stopForStorageFailure()
+                            return
+                        }
                     }
                     if (!persistSnapshot(values)) return
                     requestLocationUpdates()
@@ -242,8 +251,18 @@ class TrackingService : Service(), LocationListener {
 
     private fun pauseJourney() {
         if (!tracking) return
-        engine.nativePause(System.currentTimeMillis(), SystemClock.elapsedRealtime())
+        val pauseEpochMs = System.currentTimeMillis()
+        engine.nativePause(pauseEpochMs, SystemClock.elapsedRealtime())
         val snapshot = engine.nativeSnapshot()
+        if (snapshot?.getOrNull(0) == 2L) {
+            try {
+                database.switchSegment(journeyId, "PAUSED_MANUAL", mode, customModeName, pauseEpochMs)
+            } catch (error: Exception) {
+                Log.e(TAG, "Unable to persist manual-pause segment", error)
+                stopForStorageFailure()
+                return
+            }
+        }
         if (snapshot?.getOrNull(0) != 3L) {
             stopLocationUpdates()
             requestedIntervalMs = 0L
@@ -259,8 +278,16 @@ class TrackingService : Service(), LocationListener {
 
     private fun resumeJourney() {
         if (!tracking) return
-        if (!engine.nativeResume(System.currentTimeMillis(), SystemClock.elapsedRealtime())) return
+        val resumeEpochMs = System.currentTimeMillis()
+        if (!engine.nativeResume(resumeEpochMs, SystemClock.elapsedRealtime())) return
         routeBreakBeforeNextSample = true
+        try {
+            database.switchSegment(journeyId, "ACTIVE", mode, customModeName, resumeEpochMs)
+        } catch (error: Exception) {
+            Log.e(TAG, "Unable to persist resume segment", error)
+            stopForStorageFailure()
+            return
+        }
         engine.nativeSnapshot()?.let {
             if (!persistSnapshot(it)) return
             requestLocationUpdates(force = true)
@@ -273,10 +300,17 @@ class TrackingService : Service(), LocationListener {
         if (!tracking) return
         val normalized = nextMode.coerceIn(0, 7)
         if (normalized == mode) return
-        if (engine.nativeChangeMode(normalized, System.currentTimeMillis(), SystemClock.elapsedRealtime())) {
+        val modeChangeEpochMs = System.currentTimeMillis()
+        if (engine.nativeChangeMode(normalized, modeChangeEpochMs, SystemClock.elapsedRealtime())) {
             mode = normalized
             try {
-                database.changeMode(journeyId, mode, customModeName)
+                val status = engine.nativeSnapshot()?.getOrNull(0)
+                val segmentType = when (status) {
+                    2L -> "PAUSED_MANUAL"
+                    3L -> "PAUSED_AUTO"
+                    else -> "ACTIVE"
+                }
+                database.changeMode(journeyId, mode, customModeName, segmentType, modeChangeEpochMs)
                 routeBreakBeforeNextSample = true
             } catch (error: Exception) {
                 Log.e(TAG, "Unable to persist transport mode change", error)
@@ -496,6 +530,14 @@ class TrackingService : Service(), LocationListener {
         val recordRouteFix = accepted && (previousStatus == 1 || nextStatus == 1)
         if ((previousStatus == 1 && nextStatus == 3) || (previousStatus == 3 && nextStatus == 1)) {
             routeBreakBeforeNextSample = true
+            val segmentType = if (nextStatus == 3) "PAUSED_AUTO" else "ACTIVE"
+            try {
+                database.switchSegment(journeyId, segmentType, mode, customModeName, location.time)
+            } catch (error: Exception) {
+                Log.e(TAG, "Unable to persist automatic pause/resume segment", error)
+                stopForStorageFailure()
+                return
+            }
         }
         val validCoordinates = location.latitude.isFinite() && location.longitude.isFinite() &&
             location.latitude in -90.0..90.0 && location.longitude in -180.0..180.0
