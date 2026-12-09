@@ -63,14 +63,19 @@ A checkbox is complete only when backed by code and evidence. Source implementat
 - [ ] Verify widget refresh and layout across supported launchers and screen sizes.
 - [ ] Verify all settings persist and take effect during an active session, including metric/imperial updates.
 
-## Phase 6 — Hardening and release
-- [ ] Current branch-head Android CI, emulator instrumentation tests, debug APK build, and artifact upload all pass. Rust formatting, tests, and Clippy passed on `570beb6f41cacc1c46be7aa664341efc69540500`; later branch commits did not change Rust sources.
+## Phase 6 — Hardening and private device-test readiness
+- [ ] Current branch-head Android CI, emulator instrumentation tests, debug APK build, and artifact upload all pass. Rust formatting, tests, and Clippy passed on the latest validation commit; verify the exact run and commit before marking this complete.
 - [ ] Physical GPS, background, screen-off, notification, TTS, auto-pause, recovery, and widget test matrix passes using `docs/DEVICE_QA.md`.
 - [ ] Battery, thermal, long-duration, and Infinix/XOS tests pass.
-- [ ] Privacy/network audit and public privacy policy completed.
-- [ ] Signed release AAB built with publisher-managed upload key.
-- [ ] Signed build install/upgrade/uninstall test passes.
-- [ ] Play Store icon, feature graphic, screenshots, listing, Data safety, rating, and target audience declarations completed.
+- [ ] Complete the privacy/network review needed for private use, including third-party map tiles and the selected TTS engine.
+- [ ] Install the debug APK on the owner's Android phone and complete `docs/DEVICE_QA.md`.
+- [ ] Fix all blocking defects found in physical-device testing and rerun relevant CI and device checks.
+- [ ] Record battery, thermal, long-duration, and Infinix/XOS results.
+
+## Deferred public distribution (not part of current completion target)
+- [ ] Public privacy-policy hosting, effective date, and support contact.
+- [ ] Publisher-managed signing key, signed release APK/AAB, and install/upgrade verification.
+- [ ] Play Store icon, feature graphic, screenshots, listing, Data safety, rating, and target audience declarations.
 - [ ] Publisher review and release approval.
 
 ## Approved extensions after core release gate
@@ -79,4 +84,4 @@ A checkbox is complete only when backed by code and evidence. Source implementat
 
 ## Definition of done
 
-MTrack is complete only when every Initial Release acceptance criterion in the PRD is implemented and verified, current CI passes, physical-device tests pass, the signed release artifact installs successfully, and store/legal requirements are complete.
+MTrack is ready for private owner testing when every PRD Initial Release behavior that can be verified in code is implemented, current branch-head CI and emulator instrumentation pass, an installable debug APK is uploaded, and the APK is available for physical-device QA. The final personal-use acceptance decision depends on the owner's actual phone tests. Public signing, support contact, store/legal assets, and publishing remain deferred.
