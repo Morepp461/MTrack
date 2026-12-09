@@ -652,9 +652,9 @@ private fun HomeScreen(
             }
             val gpsColor = when (ui.gpsStatus) {
                 1 -> Color(0xFF22C55E)
-                2 -> Color(0xFFFFA000)
-                3 -> Red
-                else -> Color(0xFFFFA000)
+                2 -> Color(0xFFF59E0B)
+                3 -> Color(0xFFEF4444)
+                else -> Color(0xFFF59E0B)
             }
             val gpsIcon = when (ui.gpsStatus) {
                 1 -> Icons.Default.GpsFixed
