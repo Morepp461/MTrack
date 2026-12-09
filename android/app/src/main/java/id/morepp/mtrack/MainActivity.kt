@@ -277,6 +277,8 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
                                     Toast.makeText(context, tr("Selesaikan perjalanan aktif sebelum menghapus semua data.", "Finish the active journey before deleting all data.", language), Toast.LENGTH_LONG).show()
                                 } else {
                                     withContext(Dispatchers.IO) { db.deleteAllJourneys() }
+                                    MTrackWidgetProvider.updateAll(context)
+                                    MTrackSmallWidgetProvider.updateAll(context)
                                     Toast.makeText(context, tr("Semua data perjalanan telah dihapus.", "All journey data has been deleted.", language), Toast.LENGTH_SHORT).show()
                                 }
                             }
