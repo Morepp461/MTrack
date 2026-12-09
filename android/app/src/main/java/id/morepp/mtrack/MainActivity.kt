@@ -723,10 +723,13 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) 
             Text(tr("Impor GPX", "Import GPX", language))
         }
         OutlinedButton(onClick = {
-            if (db.activeJourney() != null) {
-                Toast.makeText(context, tr("Selesaikan atau buang perjalanan aktif terlebih dahulu.", "Finish or discard the active journey first.", language), Toast.LENGTH_LONG).show()
-            } else {
-                confirmDeleteAll = true
+            scope.launch {
+                val hasActiveJourney = withContext(Dispatchers.IO) { db.activeJourney() != null }
+                if (hasActiveJourney) {
+                    Toast.makeText(context, tr("Selesaikan atau buang perjalanan aktif terlebih dahulu.", "Finish or discard the active journey first.", language), Toast.LENGTH_LONG).show()
+                } else {
+                    confirmDeleteAll = true
+                }
             }
         }) {
             Text(tr("Hapus semua perjalanan", "Delete all journeys", language))
@@ -988,9 +991,13 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) 
             },
             confirmButton = {
                 TextButton(onClick = {
-                    if (editNoteMode) db.updateNote(row.id, editNote) else db.renameJourney(row.id, editName)
-                    editing = null
-                    reload()
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            if (editNoteMode) db.updateNote(row.id, editNote) else db.renameJourney(row.id, editName)
+                        }
+                        editing = null
+                        reload()
+                    }
                 }) { Text(tr("Simpan", "Save", language)) }
             },
             dismissButton = { TextButton(onClick = { editing = null }) { Text(tr("Batal", "Cancel", language)) } }
@@ -1010,17 +1017,20 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) 
             },
             confirmButton = {
                 TextButton(onClick = {
-                    if (db.activeJourney() != null) {
-                        Toast.makeText(context, tr("Selesaikan atau buang perjalanan aktif terlebih dahulu.", "Finish or discard the active journey first.", language), Toast.LENGTH_LONG).show()
-                    } else {
-                        db.deleteAllJourneys()
-                        rows.clear()
-                        selected.clear()
-                        detailTarget = null
-                        pendingDelete = null
-                        Toast.makeText(context, tr("Semua perjalanan dihapus.", "All journeys deleted.", language), Toast.LENGTH_SHORT).show()
+                    scope.launch {
+                        val hasActiveJourney = withContext(Dispatchers.IO) { db.activeJourney() != null }
+                        if (hasActiveJourney) {
+                            Toast.makeText(context, tr("Selesaikan atau buang perjalanan aktif terlebih dahulu.", "Finish or discard the active journey first.", language), Toast.LENGTH_LONG).show()
+                        } else {
+                            withContext(Dispatchers.IO) { db.deleteAllJourneys() }
+                            rows.clear()
+                            selected.clear()
+                            detailTarget = null
+                            pendingDelete = null
+                            Toast.makeText(context, tr("Semua perjalanan dihapus.", "All journeys deleted.", language), Toast.LENGTH_SHORT).show()
+                        }
+                        confirmDeleteAll = false
                     }
-                    confirmDeleteAll = false
                 }) { Text(tr("Hapus semua", "Delete all", language)) }
             },
             dismissButton = {
@@ -1036,9 +1046,11 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) 
             text = { Text(tr("Data rute dan statistik perjalanan ini akan dihapus dari perangkat.", "This journey's route and statistics will be deleted from this device.", language)) },
             confirmButton = {
                 TextButton(onClick = {
-                    db.deleteJourney(row.id)
-                    pendingDelete = null
-                    reload()
+                    scope.launch {
+                        withContext(Dispatchers.IO) { db.deleteJourney(row.id) }
+                        pendingDelete = null
+                        reload()
+                    }
                 }) { Text(tr("Hapus", "Delete", language)) }
             },
             dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text(tr("Batal", "Cancel", language)) } }
@@ -1051,8 +1063,9 @@ private fun StatisticsScreen(db: JourneyDatabase, ui: TrackingUiState, language:
     val rows = remember { mutableStateListOf<id.morepp.mtrack.data.JourneyRecord>() }
     LaunchedEffect(db) {
         while (true) {
+            val latestRows = withContext(Dispatchers.IO) { db.recentJourneys(500) }
             rows.clear()
-            rows.addAll(db.recentJourneys(500))
+            rows.addAll(latestRows)
             delay(30_000)
         }
     }
@@ -1060,7 +1073,18 @@ private fun StatisticsScreen(db: JourneyDatabase, ui: TrackingUiState, language:
     val duration = rows.sumOf { it.totalMs }
     val moving = rows.sumOf { it.movingMs }
     val latest = rows.firstOrNull()
-    val samples = remember(latest?.id, latest?.totalMs, latest?.endedAt) { latest?.let { downsampleSamples(db.exportSamples(it.id).filter { sample -> sample.validationStatus == "accepted" || sample.validationStatus == "imported" }, 2_000) }.orEmpty() }
+    var samples by remember { mutableStateOf<List<id.morepp.mtrack.data.JourneySample>>(emptyList()) }
+    LaunchedEffect(latest?.id, latest?.totalMs, latest?.endedAt) {
+        val latestId = latest?.id
+        samples = if (latestId == null) emptyList() else withContext(Dispatchers.IO) {
+            downsampleSamples(
+                db.exportSamples(latestId).filter { sample ->
+                    sample.validationStatus == "accepted" || sample.validationStatus == "imported"
+                },
+                2_000
+            )
+        }
+    }
     val speedValues = remember(samples) {
         samples.zipWithNext().mapNotNull { (a, b) ->
             val deltaMs = if (a.validationStatus == "imported" || b.validationStatus == "imported")
