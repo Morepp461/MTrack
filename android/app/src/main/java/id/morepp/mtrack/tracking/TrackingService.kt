@@ -672,7 +672,6 @@ class TrackingService : Service(), LocationListener {
         ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     override fun onDestroy() {
-        activeService = null
         handler.removeCallbacks(trackingTick)
         // Finish cleanup on the same worker that owns the engine and location callbacks.
         handler.post {
@@ -685,6 +684,7 @@ class TrackingService : Service(), LocationListener {
             releaseTtsFocus()
             tts?.stop()
             tts?.shutdown()
+            activeService = null
             workerThread.quitSafely()
         }
         super.onDestroy()
