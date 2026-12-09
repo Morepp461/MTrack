@@ -659,6 +659,23 @@ mod tests {
     }
 
     #[test]
+    fn stationary_one_second_ticks_never_increment_moving_time_or_distance() {
+        let mut engine =
+            JourneyEngine::start(config(), TransportMode::Walking, 10_000, 100).unwrap();
+        engine
+            .ingest_location(location(0.0, 0.0, 1_000), 1_000)
+            .unwrap();
+
+        let snapshot = engine.tick(6_000).unwrap();
+
+        assert_eq!(snapshot.total_duration_ms, 5_900);
+        assert_eq!(snapshot.stopped_duration_ms, 5_900);
+        assert_eq!(snapshot.moving_duration_ms, 0);
+        assert_eq!(snapshot.total_distance_m, 0.0);
+        assert_eq!(snapshot.max_speed_mps, None);
+    }
+
+    #[test]
     fn auto_pause_tick_uses_one_stationary_sample_when_gps_stops_emitting() {
         let mut auto_config = config();
         auto_config.auto_pause_enabled = true;
