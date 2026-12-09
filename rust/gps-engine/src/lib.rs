@@ -195,7 +195,6 @@ impl GpsFilter {
             return SampleDecision::Rejected(RejectionReason::DuplicatePoint);
         }
 
-        let elapsed_seconds = delta_ms as f64 / 1_000.0;
         let effective_time_seconds = (delta_ms.max(500) as f64) / 1_000.0;
         let implied_speed_kmh = distance_m / effective_time_seconds * 3.6;
         let max_speed_kmh = mode.max_realistic_speed_kmh();
