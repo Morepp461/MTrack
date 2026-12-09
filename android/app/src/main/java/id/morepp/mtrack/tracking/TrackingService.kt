@@ -49,7 +49,7 @@ class TrackingService : Service(), LocationListener {
     private var tracking = false
     private var usingFusedProvider = false
     private var fusedCallback: LocationCallback? = null
-    private var notificationIntervalMs = MINUTE_MS
+    private var notificationIntervalMinutes = 1
     private var lastNotificationBucket = 0L
     private var routeBreakBeforeNextSample = false
     private var lastGpsFixElapsedMs = 0L
@@ -85,7 +85,7 @@ class TrackingService : Service(), LocationListener {
                     requestLocationUpdates()
 
                     val totalDurationMs = values.getOrNull(2)?.coerceAtLeast(0L) ?: 0L
-                    val notificationBucket = totalDurationMs / notificationIntervalMs
+                    val notificationBucket = notificationIntervalBucket(totalDurationMs, notificationIntervalMinutes)
                     if (notificationBucket > lastNotificationBucket && notificationBucket >= 1L) {
                         lastNotificationBucket = notificationBucket
                         updateNotification(values, gpsUnavailable = nextGpsStatus == GPS_UNAVAILABLE)
@@ -309,10 +309,9 @@ class TrackingService : Service(), LocationListener {
     private fun updateTrackingSettings() {
         createNotificationChannel()
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        notificationIntervalMs = when (prefs.getInt("notification_interval_minutes", 1)) {
-            1, 5, 10, 30, 60 -> prefs.getInt("notification_interval_minutes", 1).toLong() * MINUTE_MS
-            else -> MINUTE_MS
-        }
+        notificationIntervalMinutes = normalizeNotificationIntervalMinutes(
+            prefs.getInt("notification_interval_minutes", 1)
+        )
         engine.nativeConfigure(
             prefs.getBoolean("auto_pause_enabled", true),
             prefs.getBoolean("auto_resume_enabled", true),
@@ -322,7 +321,7 @@ class TrackingService : Service(), LocationListener {
             requestLocationUpdates(force = true)
         }
         engine.nativeSnapshot()?.let {
-            lastNotificationBucket = (it.getOrNull(2)?.coerceAtLeast(0L) ?: 0L) / notificationIntervalMs
+            lastNotificationBucket = notificationIntervalBucket(it.getOrNull(2)?.coerceAtLeast(0L) ?: 0L, notificationIntervalMinutes)
             updateNotification(it)
         }
     }
