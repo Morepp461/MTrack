@@ -26,12 +26,12 @@ This document separates code implementation from verified behavior. A feature is
 - [x] Local SQLite persistence for journeys, samples, and transport segments.
 - [x] Each valid GPS sample and its derived journey snapshot are committed in the same SQLite transaction, preventing route samples from getting ahead of recovered distance/time totals after a crash.
 - [x] Additive database migrations through schema version 3; rejected GPS samples retain a validation status/reason and are excluded from route rendering.
-- [x] Interrupted-session prompt with Recover, Finish, and Discard. Recovery starts paused and excludes interruption downtime; manual resume clears the previous route anchor to avoid connecting across the pause gap.
+- [x] Interrupted-session prompt with Recover, Finish, and Discard. Recovery starts paused and excludes interruption downtime; manual resume clears the previous route anchor to avoid connecting across the pause gap. A stale 90-second service heartbeat and boot-count change are detected as interruption candidates.
 - [x] Live OpenStreetMap raster basemap, GPS route overlay, start/latest markers, attribution, and app-identifying User-Agent.
 - [x] History list, detail dialog with route map and metrics, rename, notes, delete confirmation, two-journey comparison, and text sharing.
 - [x] History/detail map frames the saved route bounds instead of remaining at the default map center.
 - [x] Route points, latest-sample lookup, elevation accumulation, and exports use database insertion order, preserving chronological append order across wall-clock changes and elapsed-realtime resets after device reboot.
-- [x] Users can transactionally delete all saved journeys, GPS samples, and transport segments after confirming; deletion is blocked while a journey is active.
+- [x] Users can transactionally delete an individual journey or all saved journeys, GPS samples, and transport segments after confirming; delete-all is blocked while a journey is active.
 - [x] GPX export and GPX import through Android document pickers, with route preview, explicit import confirmation, parsing/persistence on an IO dispatcher, and a visible Imported GPX source label in history/details and GPX/CSV/PDF/PNG exports.
 - [x] CSV export with journey summary and GPS sample/validation columns.
 - [x] PDF journey report and shareable PNG summary image through scoped FileProvider cache access.
@@ -49,7 +49,7 @@ This document separates code implementation from verified behavior. A feature is
 - [x] Android instrumentation coverage added for atomic deletion of all journey records, samples, and segments.
 - [x] Rust Android native library cross-compilation passed in the Android workflow associated with that validation.
 - [x] A previous Android workflow failed because several declared AndroidX dependency versions were not published. Dependencies were corrected to published stable versions; the resulting Android build still needs a fresh successful run.
-- [x] Instrumentation coverage exists for fresh database persistence, v1-to-v3 migration, GPX import persistence, GPX parsing, and PDF/share-image rendering. These tests still need a successful current emulator run.
+- [x] Instrumentation coverage exists for fresh database persistence, v1-to-v3 migration, GPX import persistence, GPX parsing, PDF/share-image rendering, multi-mode segment ordering, atomic individual/all-journey deletion, separate live average speeds, explicit interruption, and stale-heartbeat recovery. These tests still need a successful current emulator run.
 - [x] The first branch-head Android CI attempt passed Rust checks, Android unit tests, and lint, but emulator instrumentation could not start because the hosted Linux runner had no KVM and the emulator rejected software acceleration without explicit TCG opt-in. The CI workflow now enables `ANDROID_I_WANT_MY_TCG=yes` and allows a longer emulator boot window; this correction still requires a new green run.
 - [x] A subsequent CI run showed AGP 9.6.0 was not resolvable from the configured repositories. The build toolchain is reset to published AGP 9.4.0, its Gradle 9.6.0 requirement, and Compose compiler 2.2.10 matching AGP 9.4's built-in Kotlin Gradle Plugin default; a fresh green CI run is still required.
 - [ ] Current branch-head Android CI must pass Rust checks, Android unit tests/lint, emulator instrumentation tests, debug APK build, and artifact upload.
