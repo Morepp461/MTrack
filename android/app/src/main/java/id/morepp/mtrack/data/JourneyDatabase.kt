@@ -339,7 +339,10 @@ class JourneyDatabase internal constructor(context: Context) :
         var totalSegmentDuration = 0L
         for (segment in segments) {
             val met = metForMode(segment.mode) ?: return null
-            val duration = ((segment.endedAt ?: System.currentTimeMillis()) - segment.startedAt).coerceAtLeast(0)
+            val duration = (segment.endedAt ?: System.currentTimeMillis()) - segment.startedAt
+            // Wall-clock rollback makes per-mode duration unknowable. Do not fabricate
+            // a weighted calorie estimate from only the segments that remain positive.
+            if (duration < 0L) return null
             if (duration == 0L) continue
             weightedMet += met * duration
             totalSegmentDuration += duration
