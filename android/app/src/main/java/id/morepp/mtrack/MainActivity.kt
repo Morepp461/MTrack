@@ -852,6 +852,11 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) 
                         (first.maxSpeedMps?.let { speedText(it, units) } ?: "—") + " / " +
                         (second.maxSpeedMps?.let { speedText(it, units) } ?: "—"))
                     Text(tr("Moda", "Mode", language) + ": " + modeName(first.mode, language) + " / " + modeName(second.mode, language))
+                    Text(
+                        tr("Tanggal", "Date", language) + ": " +
+                            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(first.startedAt)) + " / " +
+                            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(second.startedAt))
+                    )
                 }
             }
         }
@@ -927,8 +932,13 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) 
 
     detailTarget?.let { row ->
         var detailRoutePoints by remember(row.id) { mutableStateOf<List<RoutePoint>>(emptyList()) }
+        var detailSegments by remember(row.id) { mutableStateOf<List<id.morepp.mtrack.data.JourneySegmentRecord>>(emptyList()) }
         LaunchedEffect(row.id) {
-            detailRoutePoints = withContext(Dispatchers.IO) { db.routePoints(row.id) }
+            val detail = withContext(Dispatchers.IO) {
+                db.routePoints(row.id) to db.journeySegments(row.id)
+            }
+            detailRoutePoints = detail.first
+            detailSegments = detail.second
         }
         AlertDialog(
             onDismissRequest = { detailTarget = null },
@@ -946,6 +956,24 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) 
                             DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)))
                     }
                     Text(modeName(row.mode, language))
+                    Text(tr("Segmen perjalanan", "Journey segments", language), fontWeight = FontWeight.SemiBold)
+                    detailSegments.forEachIndexed { index, segment ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("${index + 1}. ${modeName(segment.mode, language)}", fontWeight = FontWeight.Medium)
+                            Text(
+                                tr("Mulai", "Start", language) + ": " +
+                                    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(segment.startedAt)),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            segment.endedAt?.let { endedAt ->
+                                Text(
+                                    tr("Selesai", "End", language) + ": " +
+                                        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(endedAt)),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
+                    }
                     Text(if (row.isImported) tr("Sumber: file GPX impor", "Source: imported GPX file", language) else tr("Sumber: rekaman GPS MTrack", "Source: MTrack GPS recording", language))
                     Text(tr("Jarak", "Distance", language) + ": " + distanceText(row.distanceM, units))
                     Text(tr("Durasi total", "Total duration", language) + ": " + formatDuration(row.totalMs))
