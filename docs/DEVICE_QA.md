@@ -47,6 +47,7 @@ For each suitable mode:
 - [ ] Confirm GPS status transitions through acquiring, good, weak, and unavailable as conditions change.
 - [ ] Confirm a system wall-clock adjustment does not reverse route order or corrupt elapsed time.
 - [ ] Change transport mode during a journey and confirm the journey remains continuous with separate history segments.
+- [ ] Open journey details and verify every mode segment is listed in chronological order with its start/end timestamps.
 
 ## Stopwatch and pause behavior
 
