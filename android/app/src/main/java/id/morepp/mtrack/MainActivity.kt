@@ -225,13 +225,13 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
                                     contentAlignment = Alignment.Center
                                 ) {
                                     when (index) {
-                                        0 -> Icon(Icons.Default.MyLocation, contentDescription = label, tint = Color(0xFFF4F1FA), modifier = Modifier.size(25.dp))
-                                        1 -> Icon(Icons.Default.History, contentDescription = label, tint = if (tab == index) Color.White else Color(0xFF9DA0AD), modifier = Modifier.size(25.dp))
+                                        0 -> Icon(Icons.Default.MyLocation, contentDescription = label, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(25.dp))
+                                        1 -> Icon(Icons.Default.History, contentDescription = label, tint = if (tab == index) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(25.dp))
                                         2 -> Icon(Icons.Default.Insights, contentDescription = label, tint = if (tab == index) Color.White else Color(0xFF9DA0AD), modifier = Modifier.size(25.dp))
                                         else -> Icon(Icons.Default.Settings, contentDescription = label, tint = if (tab == index) Color.White else Color(0xFF9DA0AD), modifier = Modifier.size(25.dp))
                                     }
                                 }
-                                Text(label, color = if (tab == index) Color.White else Color(0xFF9DA0AD), style = MaterialTheme.typography.labelMedium)
+                                Text(label, color = if (tab == index) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }
@@ -512,13 +512,13 @@ private fun HomeScreen(
                                 Surface(
                                     modifier = Modifier.weight(1f).height(94.dp).clickable { onMode(index, if (index == 7) customModeName else "") },
                                     shape = RoundedCornerShape(20.dp),
-                                    color = if (selected) Red else Color(0xFF1D202A),
-                                    border = BorderStroke(1.dp, if (selected) Red else Color(0xFF292D39))
+                                    color = if (selected) Red else MaterialTheme.colorScheme.surfaceVariant,
+                                    border = BorderStroke(1.dp, if (selected) Red else MaterialTheme.colorScheme.outline)
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                        Icon(icon, contentDescription = labels.getOrElse(index) { "" }, tint = Color.White, modifier = Modifier.size(28.dp))
+                                        Icon(icon, contentDescription = labels.getOrElse(index) { "" }, tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(28.dp))
                                         Spacer(Modifier.height(5.dp))
-                                        Text(labels.getOrElse(index) { "" }, color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(labels.getOrElse(index) { "" }, color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             }
@@ -533,7 +533,7 @@ private fun HomeScreen(
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             placeholder = { Text(tr("Nama moda kustom", "Custom mode name", language), color = Color(0xFF9A9BA6)) },
-                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Red, unfocusedBorderColor = Color(0xFF343744), focusedTextColor = MaterialTheme.colorScheme.onSurface, unfocusedTextColor = MaterialTheme.colorScheme.onSurface, cursorColor = Red)
+                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Red, unfocusedBorderColor = MaterialTheme.colorScheme.outline, focusedTextColor = MaterialTheme.colorScheme.onSurface, unfocusedTextColor = MaterialTheme.colorScheme.onSurface, cursorColor = MaterialTheme.colorScheme.primary)
                         )
                     }
                     Spacer(Modifier.height(22.dp))
@@ -546,8 +546,8 @@ private fun HomeScreen(
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = Red,
                             unfocusedBorderColor = Color(0xFF343744),
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White,
+                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                             cursorColor = Red
                         )
                     )
@@ -564,7 +564,7 @@ private fun HomeScreen(
                 onClick = { onStart(journeyTitle.trim(), customModeName.trim()); journeyTitle = "" },
                 modifier = Modifier.fillMaxWidth().height(58.dp),
                 shape = RoundedCornerShape(22.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Red, contentColor = Color.White)
+                colors = ButtonDefaults.buttonColors(containerColor = Red, contentColor = MaterialTheme.colorScheme.onPrimary)
             ) {
                 Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(26.dp))
                 Spacer(Modifier.width(10.dp))
@@ -574,7 +574,7 @@ private fun HomeScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(11.dp).background(Red, CircleShape))
                 Spacer(Modifier.width(9.dp))
-                Text("MTrack", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black), color = Color.White)
+                Text("MTrack", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black), color = MaterialTheme.colorScheme.onSurface)
                 Spacer(Modifier.weight(1f))
                 Surface(color = statusColor(ui.status).copy(alpha = 0.15f), shape = CircleShape) {
                     Text(statusLabel(ui.status, language), color = statusColor(ui.status), modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
@@ -583,7 +583,7 @@ private fun HomeScreen(
             Text(
                 tr("GPS: " + gpsStatusLabel(ui.gpsStatus, language), "GPS: " + gpsStatusLabel(ui.gpsStatus, language), language),
                 style = MaterialTheme.typography.labelMedium,
-                color = when (ui.gpsStatus) { 1 -> Color(0xFF43A047); 2 -> Color(0xFFFFA000); 3 -> Red; else -> Color(0xFF9A9BA6) }
+                color = when (ui.gpsStatus) { 1 -> Color(0xFF43A047); 2 -> Color(0xFFFFA000); 3 -> Red; else -> MaterialTheme.colorScheme.onSurfaceVariant }
             )
             val powerManager = LocalContext.current.getSystemService(PowerManager::class.java)
             if (powerManager.isPowerSaveMode) {
@@ -653,7 +653,7 @@ private fun HomeScreen(
             GlassPanel(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(tr("Rute perjalanan", "Journey route", language), fontWeight = FontWeight.SemiBold, color = Color.White)
+                        Text(tr("Rute perjalanan", "Journey route", language), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                         Spacer(Modifier.weight(1f))
                         Text(points.size.toString() + " GPS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -661,7 +661,7 @@ private fun HomeScreen(
                     LiveMap(points, ui.status == 1, language, Modifier.fillMaxWidth().height(230.dp))
                     Text(tr("Peta memerlukan internet. Perekaman GPS tetap berjalan offline.",
                         "The map needs internet. GPS recording continues offline.", language),
-                        style = MaterialTheme.typography.labelSmall, color = Color(0xFFB5B4BE))
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             when (ui.status) {
@@ -727,7 +727,7 @@ private fun GlassPanel(
 private fun Metric(title: String, value: String, modifier: Modifier = Modifier) {
     GlassPanel(modifier = modifier) {
         Column(Modifier.fillMaxWidth().padding(14.dp)) {
-            Text(title, style = MaterialTheme.typography.labelLarge, color = Color(0xFFD0CED8))
+            Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(7.dp))
             Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
         }
