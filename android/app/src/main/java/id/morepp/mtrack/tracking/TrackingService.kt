@@ -555,9 +555,15 @@ class TrackingService : Service(), LocationListener {
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val english = getSharedPreferences(PREFS, MODE_PRIVATE).getString("language", "id") == "en"
             val channel = NotificationChannel(
-                CHANNEL_ID, "Journey tracking", NotificationManager.IMPORTANCE_LOW
-            ).apply { description = "Ongoing MTrack journey status and controls" }
+                CHANNEL_ID,
+                if (english) "Journey tracking" else "Pelacakan perjalanan",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = if (english) "Ongoing MTrack journey status and controls"
+                else "Status dan kontrol perjalanan MTrack yang sedang berjalan"
+            }
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
     }
