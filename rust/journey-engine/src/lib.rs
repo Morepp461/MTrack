@@ -382,7 +382,9 @@ impl JourneyEngine {
             });
         }
 
-        let decision = self.filter.evaluate(self.last_sample, sample, self.mode.into());
+        let decision = self
+            .filter
+            .evaluate(self.last_sample, sample, self.mode.into());
         match decision {
             SampleDecision::Accepted {
                 segment_distance_m,
@@ -445,10 +447,7 @@ impl JourneyEngine {
             }
         }
 
-        self.maybe_auto_pause(
-            elapsed_realtime_ms,
-            self.config.auto_pause_required_samples,
-        );
+        self.maybe_auto_pause(elapsed_realtime_ms, self.config.auto_pause_required_samples);
 
         Ok(LocationUpdate {
             decision,
