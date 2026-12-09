@@ -258,7 +258,8 @@ impl JourneyEngine {
         match self.status {
             JourneyStatus::Tracking => {
                 if self.stationary_since_elapsed_ms.is_some() {
-                    self.stopped_duration_ms = self.stopped_duration_ms.saturating_add(delta);
+                    self.stopped_duration_ms =
+                                self.stopped_duration_ms.saturating_add(delta);
                 } else {
                     self.moving_duration_ms = self.moving_duration_ms.saturating_add(delta);
                 }
@@ -384,8 +385,10 @@ impl JourneyEngine {
                         self.moving_confirmation_count =
                             self.moving_confirmation_count.saturating_add(1);
                         if self.stationary_since_elapsed_ms.take().is_some() {
-                            let delta = elapsed_realtime_ms.saturating_sub(previous_clock_elapsed_ms);
-                            self.stopped_duration_ms = self.stopped_duration_ms.saturating_sub(delta);
+                            let delta =
+                                elapsed_realtime_ms.saturating_sub(previous_clock_elapsed_ms);
+                            self.stopped_duration_ms =
+                                self.stopped_duration_ms.saturating_sub(delta);
                             self.moving_duration_ms = self.moving_duration_ms.saturating_add(delta);
                         }
                         if self.status == JourneyStatus::PausedAuto
@@ -731,9 +734,13 @@ mod tests {
 
     #[test]
     fn low_speed_gps_drift_does_not_change_distance_or_movement_statistics() {
-        let mut engine =
-            JourneyEngine::start(JourneyConfig::default(), TransportMode::Bicycle, 10_000, 100)
-                .unwrap();
+        let mut engine = JourneyEngine::start(
+            JourneyConfig::default(),
+            TransportMode::Bicycle,
+            10_000,
+            100,
+        )
+        .unwrap();
         engine
             .ingest_location(location(0.0, 0.0, 1_000), 1_000)
             .unwrap();
