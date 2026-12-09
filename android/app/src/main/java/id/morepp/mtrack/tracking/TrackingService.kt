@@ -68,11 +68,12 @@ class TrackingService : Service(), LocationListener {
                 val nowElapsed = SystemClock.elapsedRealtime()
                 val previousState = TrackingState.read(this@TrackingService)
                 val gpsEnabled = isAnyLocationProviderEnabled()
-                val nextGpsStatus = when {
-                    !gpsEnabled -> GPS_UNAVAILABLE
-                    lastGpsFixElapsedMs == 0L || isGpsFixStale(nowElapsed - lastGpsFixElapsedMs) -> GPS_WEAK
-                    else -> previousState.gpsStatus
-                }
+                val nextGpsStatus = gpsStatusForTick(
+                    gpsEnabled = gpsEnabled,
+                    lastFixElapsedMs = lastGpsFixElapsedMs,
+                    nowElapsedMs = nowElapsed,
+                    previousStatus = previousState.gpsStatus
+                )
                 if (nextGpsStatus != previousState.gpsStatus) {
                     TrackingState.setGpsStatus(this@TrackingService, nextGpsStatus)
                 }
@@ -162,7 +163,7 @@ class TrackingService : Service(), LocationListener {
         }
         routeBreakBeforeNextSample = false
         tracking = true
-        lastGpsFixElapsedMs = SystemClock.elapsedRealtime()
+        lastGpsFixElapsedMs = 0L
          lastTtsEvaluationElapsedMs = lastGpsFixElapsedMs
         lastTtsAnnouncementElapsedMs = 0L
         TrackingState.setGpsStatus(this, GPS_ACQUIRING)
@@ -527,7 +528,7 @@ class TrackingService : Service(), LocationListener {
 
     override fun onProviderEnabled(provider: String) {
         TrackingState.setGpsStatus(this, GPS_ACQUIRING)
-        lastGpsFixElapsedMs = SystemClock.elapsedRealtime()
+        lastGpsFixElapsedMs = 0L
         requestLocationUpdates(force = true)
     }
 
