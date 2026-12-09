@@ -27,12 +27,19 @@ import android.speech.tts.UtteranceProgressListener
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.google.android.gms.location.FusedLocationProviderClient
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationResult
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
 import id.morepp.mtrack.MainActivity
 import id.morepp.mtrack.data.JourneyDatabase
 import java.util.Locale
 
 class TrackingService : Service(), LocationListener {
     private lateinit var locationManager: LocationManager
+    private lateinit var fusedLocationClient: FusedLocationProviderClient
     private lateinit var database: JourneyDatabase
     private val engine = RustJourneyEngine()
     private lateinit var workerThread: HandlerThread
@@ -40,6 +47,9 @@ class TrackingService : Service(), LocationListener {
     private var journeyId = -1L
     private var mode = RustJourneyEngine.MODE_WALKING
     private var tracking = false
+    private var usingFusedProvider = false
+    private var fusedCallback: LocationCallback? = null
+    private var notificationsEnabled = true
     private var routeBreakBeforeNextSample = false
     private var lastGpsFixElapsedMs = 0L
     private var lastTtsAnnouncementElapsedMs = SystemClock.elapsedRealtime()
@@ -57,9 +67,7 @@ class TrackingService : Service(), LocationListener {
             if (tracking) {
                 val nowElapsed = SystemClock.elapsedRealtime()
                 val previousState = TrackingState.read(this@TrackingService)
-                val gpsEnabled = runCatching {
-                    locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
-                }.getOrDefault(false)
+                val gpsEnabled = isAnyLocationProviderEnabled()
                 val nextGpsStatus = when {
                     !gpsEnabled -> GPS_UNAVAILABLE
                     lastGpsFixElapsedMs == 0L || nowElapsed - lastGpsFixElapsedMs > GPS_WEAK_AFTER_MS -> GPS_WEAK
@@ -80,7 +88,7 @@ class TrackingService : Service(), LocationListener {
                     requestLocationUpdates()
 
                     if (
-                        nowElapsed - lastNotificationUpdateElapsedMs >= MINUTE_MS ||
+                        (notificationsEnabled && nowElapsed - lastNotificationUpdateElapsedMs >= MINUTE_MS) ||
                         speedChanged || gpsStatusChanged
                     ) {
                         updateNotification(values, gpsUnavailable = nextGpsStatus == GPS_UNAVAILABLE)
@@ -102,6 +110,7 @@ class TrackingService : Service(), LocationListener {
         workerThread = HandlerThread("MTrackTrackingService").apply { start() }
         handler = Handler(workerThread.looper)
         locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
         database = JourneyDatabase.get(this)
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         createNotificationChannel()
@@ -231,7 +240,7 @@ class TrackingService : Service(), LocationListener {
         engine.nativePause(System.currentTimeMillis(), SystemClock.elapsedRealtime())
         val snapshot = engine.nativeSnapshot()
         if (snapshot?.getOrNull(0) != 3L) {
-            locationManager.removeUpdates(this)
+            stopLocationUpdates()
             requestedIntervalMs = 0L
             lastSamplingAdjustmentElapsedMs = 0L
         }
@@ -279,7 +288,7 @@ class TrackingService : Service(), LocationListener {
             stopSelf()
             return
         }
-        locationManager.removeUpdates(this)
+        stopLocationUpdates()
         requestedIntervalMs = 0L
         lastSamplingAdjustmentElapsedMs = 0L
         engine.nativeStop(System.currentTimeMillis(), SystemClock.elapsedRealtime())
@@ -306,9 +315,11 @@ class TrackingService : Service(), LocationListener {
     private fun updateTrackingSettings() {
         createNotificationChannel()
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        notificationsEnabled = prefs.getBoolean("notifications_enabled", true)
         engine.nativeConfigure(
             prefs.getBoolean("auto_pause_enabled", true),
-            prefs.getBoolean("auto_resume_enabled", true)
+            prefs.getBoolean("auto_resume_enabled", true),
+            prefs.getString("gps_profile", "balanced") == "high_accuracy"
         )
         if (tracking && TrackingState.read(this).status != 2) {
             requestLocationUpdates(force = true)
@@ -319,7 +330,7 @@ class TrackingService : Service(), LocationListener {
     private fun stopForStorageFailure() {
         tracking = false
         handler.removeCallbacks(trackingTick)
-        runCatching { locationManager.removeUpdates(this) }
+        stopLocationUpdates()
         requestedIntervalMs = 0L
         lastSamplingAdjustmentElapsedMs = 0L
         TrackingState.markInterrupted(this)
@@ -336,15 +347,54 @@ class TrackingService : Service(), LocationListener {
         stopSelf()
     }
 
+    private fun isAnyLocationProviderEnabled(): Boolean =
+        runCatching {
+            locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
+                locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+        }.getOrDefault(false)
+
+    private fun stopLocationUpdates() {
+        fusedCallback?.let { callback ->
+            runCatching { fusedLocationClient.removeLocationUpdates(callback) }
+        }
+        fusedCallback = null
+        usingFusedProvider = false
+        runCatching { locationManager.removeUpdates(this) }
+    }
+
+    private fun requestLegacyGpsUpdates(intervalMs: Long) {
+        if (!tracking || !locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+            requestedIntervalMs = 0L
+            TrackingState.setGpsStatus(this, if (isAnyLocationProviderEnabled()) GPS_ACQUIRING else GPS_UNAVAILABLE)
+            return
+        }
+        try {
+            locationManager.requestLocationUpdates(
+                LocationManager.GPS_PROVIDER,
+                intervalMs,
+                0f,
+                this,
+                handler.looper
+            )
+            requestedIntervalMs = intervalMs
+            lastSamplingAdjustmentElapsedMs = SystemClock.elapsedRealtime()
+        } catch (_: SecurityException) {
+            requestedIntervalMs = 0L
+            TrackingState.setGpsStatus(this, GPS_UNAVAILABLE)
+            updateNotification(null, gpsUnavailable = true)
+        }
+    }
+
     private fun requestLocationUpdates(force: Boolean = false) {
         if (!hasLocationPermission()) {
+            stopLocationUpdates()
             requestedIntervalMs = 0L
             TrackingState.setGpsStatus(this, GPS_UNAVAILABLE)
             updateNotification(null, gpsUnavailable = true)
             return
         }
-        val provider = LocationManager.GPS_PROVIDER
-        if (!locationManager.isProviderEnabled(provider)) {
+        if (!isAnyLocationProviderEnabled()) {
+            stopLocationUpdates()
             requestedIntervalMs = 0L
             TrackingState.setGpsStatus(this, GPS_UNAVAILABLE)
             updateNotification(null, gpsUnavailable = true)
@@ -355,7 +405,7 @@ class TrackingService : Service(), LocationListener {
         val profile = prefs.getString("gps_profile", "balanced") ?: "balanced"
         val state = TrackingState.read(this)
         if (state.status == 2) {
-            runCatching { locationManager.removeUpdates(this) }
+            stopLocationUpdates()
             requestedIntervalMs = 0L
             lastSamplingAdjustmentElapsedMs = 0L
             return
@@ -370,21 +420,52 @@ class TrackingService : Service(), LocationListener {
             nowElapsed - lastSamplingAdjustmentElapsedMs < SAMPLING_ADJUSTMENT_COOLDOWN_MS
         if (!force && state.status != 3 && samplingCooldownActive) return
 
-        // Auto-pause requires periodic stationary fixes. A non-zero distance
-        // filter can suppress every callback while the user is standing still.
-        val minimumDistanceM = 0f
-        runCatching { locationManager.removeUpdates(this) }
+        stopLocationUpdates()
+        val priority = if (profile == "high_accuracy") {
+            Priority.PRIORITY_HIGH_ACCURACY
+        } else {
+            Priority.PRIORITY_BALANCED_POWER_ACCURACY
+        }
+        val request = LocationRequest.Builder(priority, interval)
+            .setMinUpdateIntervalMillis((interval / 2).coerceAtLeast(1_000L))
+            .setMinUpdateDistanceMeters(0f)
+            .setWaitForAccurateLocation(false)
+            .build()
+        val callback = object : LocationCallback() {
+            override fun onLocationResult(result: LocationResult) {
+                result.locations.forEach(::processLocation)
+            }
+        }
+        fusedCallback = callback
+        usingFusedProvider = true
+        requestedIntervalMs = interval
+        lastSamplingAdjustmentElapsedMs = nowElapsed
         try {
-            locationManager.requestLocationUpdates(provider, interval, minimumDistanceM, this, handler.looper)
-            requestedIntervalMs = interval
-            lastSamplingAdjustmentElapsedMs = nowElapsed
+            fusedLocationClient.requestLocationUpdates(request, callback, handler.looper)
+                .addOnFailureListener {
+                    handler.post {
+                        if (fusedCallback === callback && tracking) {
+                            fusedCallback = null
+                            usingFusedProvider = false
+                            requestedIntervalMs = 0L
+                            requestLegacyGpsUpdates(interval)
+                        }
+                    }
+                }
         } catch (_: SecurityException) {
+            fusedCallback = null
+            usingFusedProvider = false
             requestedIntervalMs = 0L
-            updateNotification(null, gpsUnavailable = true)
+            requestLegacyGpsUpdates(interval)
         }
     }
 
     override fun onLocationChanged(location: Location) {
+        if (usingFusedProvider) return
+        processLocation(location)
+    }
+
+    private fun processLocation(location: Location) {
         if (!tracking) return
         lastGpsFixElapsedMs = SystemClock.elapsedRealtime()
         val gpsStatus = if (location.hasAccuracy() && location.accuracy <= GPS_GOOD_ACCURACY_M) GPS_GOOD else GPS_WEAK
@@ -395,7 +476,8 @@ class TrackingService : Service(), LocationListener {
             location.longitude,
             location.time,
             location.elapsedRealtimeNanos / 1_000_000L,
-            if (location.hasAccuracy()) location.accuracy.toDouble() else -1.0
+            if (location.hasAccuracy()) location.accuracy.toDouble() else -1.0,
+            if (location.hasSpeed()) location.speed.toDouble() else -1.0
         ) ?: return
 
         val snapshot = values.copyOfRange(1, values.size)
@@ -408,7 +490,7 @@ class TrackingService : Service(), LocationListener {
                     journeyId, location.latitude, location.longitude, location.time,
                     if (location.hasAccuracy()) location.accuracy else null,
                     if (location.hasAltitude()) location.altitude else null,
-                    if (location.hasSpeed()) location.speed else null,
+                    if (snapshot[6] >= 0L) (snapshot[6].toDouble() / 1_000.0).toFloat() else null,
                     if (location.hasBearing()) location.bearing else null,
                     location.elapsedRealtimeNanos / 1_000_000L,
                     if (Build.VERSION.SDK_INT >= 26 && location.hasVerticalAccuracy()) location.verticalAccuracyMeters else null,
@@ -435,8 +517,13 @@ class TrackingService : Service(), LocationListener {
 
     override fun onProviderDisabled(provider: String) {
         requestedIntervalMs = 0L
-        TrackingState.setGpsStatus(this, GPS_UNAVAILABLE)
-        updateNotification(null, gpsUnavailable = true)
+        if (isAnyLocationProviderEnabled()) {
+            TrackingState.setGpsStatus(this, GPS_ACQUIRING)
+            requestLocationUpdates(force = true)
+        } else {
+            TrackingState.setGpsStatus(this, GPS_UNAVAILABLE)
+            updateNotification(null, gpsUnavailable = true)
+        }
     }
 
     override fun onProviderEnabled(provider: String) {
@@ -596,7 +683,7 @@ class TrackingService : Service(), LocationListener {
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         if (!prefs.getBoolean("tts_enabled", false) || values[0] != 1L) return
         val nowElapsed = SystemClock.elapsedRealtime()
-        val intervalMs = prefs.getInt("tts_interval_minutes", 1).coerceIn(1, 10) * 60_000L
+        val intervalMs = MINUTE_MS
         if (lastTtsAnnouncementElapsedMs > 0L && nowElapsed - lastTtsAnnouncementElapsedMs < intervalMs) return
         val duration = formatDuration(values[2])
         val imperial = prefs.getString("units", "metric") == "imperial"
@@ -702,7 +789,7 @@ class TrackingService : Service(), LocationListener {
         handler.removeCallbacks(trackingTick)
         // Finish cleanup on the same worker that owns the engine and location callbacks.
         handler.post {
-            runCatching { locationManager.removeUpdates(this) }
+            stopLocationUpdates()
             if (tracking) {
                 TrackingState.markInterrupted(this)
                 tracking = false
@@ -752,7 +839,7 @@ class TrackingService : Service(), LocationListener {
         private const val CHANNEL_ID = "mtrack_tracking"
         private const val NOTIFICATION_ID = 4101
         private const val MINUTE_MS = 60_000L
-        private const val TRACKING_TICK_MS = 5_000L
+        private const val TRACKING_TICK_MS = 1_000L
         private const val SAMPLING_ADJUSTMENT_COOLDOWN_MS = 10_000L
     }
 }
