@@ -49,7 +49,8 @@ class TrackingService : Service(), LocationListener {
     private var tracking = false
     private var usingFusedProvider = false
     private var fusedCallback: LocationCallback? = null
-    private var notificationsEnabled = true
+    private var notificationIntervalMs = MINUTE_MS
+    private var lastNotificationBucket = 0L
     private var routeBreakBeforeNextSample = false
     private var lastGpsFixElapsedMs = 0L
     private var lastTtsAnnouncementElapsedMs = SystemClock.elapsedRealtime()
@@ -57,8 +58,7 @@ class TrackingService : Service(), LocationListener {
     private var audioManager: AudioManager? = null
     private var audioFocusRequest: AudioFocusRequest? = null
 
-    private var lastNotificationUpdateElapsedMs = 0L
-    private var lastTtsEvaluationElapsedMs = 0L
+     private var lastTtsEvaluationElapsedMs = 0L
     private var requestedIntervalMs = 0L
     private var lastSamplingAdjustmentElapsedMs = 0L
 
@@ -81,18 +81,14 @@ class TrackingService : Service(), LocationListener {
                 // to its 30-second deadline, not at the next one-minute refresh.
                 val values = engine.nativeTick(nowElapsed)
                 if (values != null) {
-                    val currentSpeed = values.getOrNull(6)?.takeIf { it >= 0 }?.div(1_000.0)
-                    val speedChanged = previousState.currentSpeedMps != currentSpeed
-                    val gpsStatusChanged = nextGpsStatus != previousState.gpsStatus
                     if (!persistSnapshot(values)) return
                     requestLocationUpdates()
 
-                    if (
-                        (notificationsEnabled && nowElapsed - lastNotificationUpdateElapsedMs >= MINUTE_MS) ||
-                        speedChanged || gpsStatusChanged
-                    ) {
+                    val totalDurationMs = values.getOrNull(2)?.coerceAtLeast(0L) ?: 0L
+                    val notificationBucket = totalDurationMs / notificationIntervalMs
+                    if (notificationBucket > lastNotificationBucket && notificationBucket >= 1L) {
+                        lastNotificationBucket = notificationBucket
                         updateNotification(values, gpsUnavailable = nextGpsStatus == GPS_UNAVAILABLE)
-                        lastNotificationUpdateElapsedMs = nowElapsed
                     }
 
                     if (nowElapsed - lastTtsEvaluationElapsedMs >= MINUTE_MS) {
@@ -167,8 +163,7 @@ class TrackingService : Service(), LocationListener {
         routeBreakBeforeNextSample = false
         tracking = true
         lastGpsFixElapsedMs = SystemClock.elapsedRealtime()
-        lastNotificationUpdateElapsedMs = lastGpsFixElapsedMs
-        lastTtsEvaluationElapsedMs = lastGpsFixElapsedMs
+         lastTtsEvaluationElapsedMs = lastGpsFixElapsedMs
         lastTtsAnnouncementElapsedMs = 0L
         TrackingState.setGpsStatus(this, GPS_ACQUIRING)
         engine.nativeSnapshot()?.let {
@@ -315,7 +310,10 @@ class TrackingService : Service(), LocationListener {
     private fun updateTrackingSettings() {
         createNotificationChannel()
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        notificationsEnabled = prefs.getBoolean("notifications_enabled", true)
+        notificationIntervalMs = when (prefs.getInt("notification_interval_minutes", 1)) {
+            1, 5, 10, 30, 60 -> prefs.getInt("notification_interval_minutes", 1).toLong() * MINUTE_MS
+            else -> MINUTE_MS
+        }
         engine.nativeConfigure(
             prefs.getBoolean("auto_pause_enabled", true),
             prefs.getBoolean("auto_resume_enabled", true),
@@ -324,7 +322,10 @@ class TrackingService : Service(), LocationListener {
         if (tracking && TrackingState.read(this).status != 2) {
             requestLocationUpdates(force = true)
         }
-        engine.nativeSnapshot()?.let { updateNotification(it) }
+        engine.nativeSnapshot()?.let {
+            lastNotificationBucket = (it.getOrNull(2)?.coerceAtLeast(0L) ?: 0L) / notificationIntervalMs
+            updateNotification(it)
+        }
     }
 
     private fun stopForStorageFailure() {
