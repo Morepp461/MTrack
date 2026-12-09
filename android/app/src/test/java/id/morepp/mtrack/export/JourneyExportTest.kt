@@ -50,7 +50,8 @@ class JourneyExportTest {
         assertTrue(output.contains("lat=\"-7.95\" lon=\"112.62\""))
         assertTrue(output.contains("<ele>450.0</ele>"))
         assertTrue(output.contains("<time>"))
-        assertTrue(output.contains("</trkseg></trk>"))
+        assertTrue(output.contains("</trkseg>"))
+        assertTrue(output.contains("</trk>"))
     }
 
     @Test
@@ -60,13 +61,14 @@ class JourneyExportTest {
         assertTrue(output.contains("average_speed_moving_mps"))
         assertTrue(output.contains("calories_estimate"))
         assertTrue(output.contains("elevation_gain_m"))
+        assertTrue(output.contains("route_break_before"))
         assertTrue(output.contains("45.0"))
         assertTrue(output.contains("journey,7,Morning ride,2"))
         assertTrue(output.contains("sample,7,Morning ride,2"))
         assertTrue(output.contains("-7.95,112.62"))
         assertTrue(output.contains("accepted"))
         val rows = output.trim().lines()
-        assertTrue(rows.all { it.split(",").size == 29 })
+        assertTrue(rows.all { it.split(",").size == 30 })
     }
 
     @Test
@@ -83,6 +85,26 @@ class JourneyExportTest {
         val secondTime = output.indexOf("<time>1970-01-01T00:00:03Z</time>")
         assertTrue(firstTime >= 0)
         assertTrue(secondTime > firstTime)
+    }
+
+    @Test
+    fun gpxSplitsTrackSegmentsAcrossManualPauseBoundaries() {
+        val first = samples().first()
+        val second = samples().first().copy(
+            latitude = -7.951,
+            timestampMs = first.timestampMs + 1_000,
+            elapsedRealtimeMs = first.elapsedRealtimeMs + 1_000,
+            routeBreakBefore = true
+        )
+        val third = samples().first().copy(
+            latitude = -7.952,
+            timestampMs = first.timestampMs + 2_000,
+            elapsedRealtimeMs = first.elapsedRealtimeMs + 2_000
+        )
+
+        val output = JourneyExport.toGpx(journey(), listOf(first, second, third))
+        assertTrue(output.split("<trkseg>").size - 1 == 2)
+        assertTrue(output.contains("route_break_before") == false)
     }
 
     @Test
