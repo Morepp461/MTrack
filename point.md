@@ -63,16 +63,18 @@ The owner installed and tried the app and reported these issues:
 
 ### Stage 0 — Establish project log
 
-- **Status:** In Progress at creation.
+- **Status:** Complete.
+- **Completion evidence:** PR #27 merged into `fix/restore-settings-parity` (merge commit `6f135b55ec1bcf28319df624bb425b70fa01a0a4`).
 - **Scope:** Add this `point.md` as the single living progress and decision log.
 - **Acceptance:** File exists in repository; records project rules, existing PR state, owner feedback, feature acceptance criteria, and the required before/after update discipline.
 - **Completion evidence:** PR merged and file visible on the integration branch.
 
 ### Stage 1 — Correct TTS elapsed-duration formatting
 
-- **Status:** Planned.
-- **Branch:** Create a dedicated fix branch from the current integration branch after Stage 0 is integrated.
-- **Pre-work:** Trace original Smart GPS Tracker duration announcement implementation; trace every MTrack TTS duration call site and existing localization helpers.
+- **Status:** Implemented; CI validation pending.
+- **Branch:** `fix/tts-elapsed-duration-speech` (created from the integration branch after Stage 0 was merged).
+- **Pre-work completed:** Traced MTrack `TrackingService.speakUpdate()`: elapsed milliseconds are passed to `formatDuration()`, which returns a clock-shaped `HH:MM:SS` string; that string is inserted directly into spoken text. This explains why the TTS engine reads it like a time rather than explicit elapsed units. The separate `MainActivity.formatDuration()` is a visual display formatter and must remain unchanged.
+- **Original-source check:** Located the correct original repository, `Morepp461/Smart-GPS-Tracker-` (the repository name includes a trailing hyphen). Inspected `app/src/main/java/com/example/speech/JourneyTtsManager.kt` and `app/src/main/java/com/example/util/Formatters.kt` on `fix/smart-gps-final-ci`. Original TTS uses a spoken-duration formatter with hours/minutes but omits seconds; this MTrack fix follows the owner-approved requirement by explicitly speaking hours, minutes, and seconds.
 - **Acceptance criteria:**
   - Elapsed duration is treated as a duration, never a time-of-day.
   - 90 seconds is spoken as `durasi 0 jam, 1 menit, 30 detik` (Indonesian example).
@@ -80,6 +82,7 @@ The owner installed and tried the app and reported these issues:
   - Indonesian and English output are natural and grammatically sensible.
   - All duration announcement paths share the correct formatter.
   - Regression tests cover zero, seconds, minutes, hour rollover, and multi-hour values.
+- **Implementation plan:** Add a pure, deterministic spoken-duration formatter with Indonesian and English output; use it only in the TTS announcement path; preserve numeric/clock-style UI duration formatting. Test zero, seconds, minutes, hour rollover, and multi-hour durations.
 - **Post-work record:** Add changed files, test names/results, CI run links/status, and owner device retest status.
 
 ### Stage 2 — Implement Liquid Glass UI treatment
@@ -98,10 +101,15 @@ The owner installed and tried the app and reported these issues:
 
 ### Stage 3 — Restore Mountain Mode
 
-- **Status:** Planned; scope research required.
-- **Branch:** Dedicated feature branch after original-source behavior is documented.
-- **Pre-work:** Inspect original Smart GPS Tracker repository, PRD, and historical implementation for Mountain Mode. Record the exact behavior and dependencies here before coding.
-- **Acceptance criteria:** To be finalized from original-source evidence before implementation. At minimum, no invented calculations or assumptions; existing journey tracking and other transport modes must remain unaffected; add tests for all defined behavior.
+- **Status:** Planned; source behavior located, implementation scope audit required.
+- **Branch:** Dedicated feature branch after Stage 1 and the required pre-implementation documentation update.
+- **Original-source references:** Original repo `Morepp461/Smart-GPS-Tracker-`, WIP draft PR #5 (`feat/audio-ducking-mountain-gpx-wearables`), `docs/PRD-v2-feature-addendum.md` sections 2–3, `app/src/main/java/com/example/mountain/MountainMetrics.kt`, `TemperatureReading.kt`, `ui/components/MountainTelemetryCard.kt`, and `ui/screens/HomeTrackingScreen.kt`.
+- **Source status warning:** Original PR #5 is explicitly WIP/draft and says Mountain Mode UI, elevation/compass/temperature implementation, tests, database migrations, CI, and physical QA are not complete. Treat the addendum as the feature requirement source and the code as partial reference, not as a finished implementation.
+- **Required behavior found:** Dedicated Hiking/Mountain activity mode separate from generic Walking; live current/min/max altitude, cumulative elevation gain/loss, vertical speed only with sufficient valid samples, existing journey distance/time/speed/GPS metrics, coordinate readout, reliable compass heading, and ambient temperature with source/freshness. Preserve raw altitude and vertical accuracy; derive filtered elevation separately; reject/down-weight poor vertical accuracy; suppress stationary oscillation; show unavailable rather than invent values. Compass must gracefully degrade and be described as informational. Temperature must never use battery/device thermal readings as ambient; supported sources and freshness must be labeled. Offline tracking must remain functional.
+- **Original partial implementation findings:** Original feature branch adds `TransportMode.HIKING` with max speed 18 km/h, movement threshold 1.0 km/h, minimum displacement 2.5 m, and MET 6.0; it also adds `MountainMetrics` with 20 m vertical-accuracy ceiling, 35% new-sample low-pass weighting, and 2.5 m elevation deadband. The original draft tests only poor-accuracy filtering and no-usable-altitude behavior, so these algorithms/tests must be expanded before porting.
+- **MTrack integration findings:** MTrack already persists nullable altitude and vertical accuracy in `location_samples` and passes Android altitude/vertical accuracy from `TrackingService`. The current `RoutePoint`/dashboard projection does not yet carry vertical accuracy. Existing mode IDs 0–7 are in use, with `7` reserved for Other/Custom in Kotlin, SQLite, and Rust. Preserve every existing ID; add Hiking as a new stable ID (candidate 8) rather than inserting it and shifting Train/Other. Verify the JNI conversion and every mode label/icon/filter/statistic path before coding.
+- **Scope guard:** Optional GPX route progress is not part of this stage because GPX import/route following remains separately excluded from MTrack's initial-release scope. Wearable/Health Connect integrations are also not silently included by this Mountain Mode request; they require their own explicitly scoped integration stage. The addendum's temperature source hierarchy must be implemented honestly, with unsupported sources shown as unavailable until a source integration is approved and implemented. Weather-provider selection is unresolved; do not add network calls or credentials without documenting the provider, privacy implications, attribution, and offline behavior first.
+- **Pre-work:** Audit MTrack altitude persistence and vertical-accuracy availability, mode model/UI selectors, dashboard/detail/history models, sensor permissions, and temperature source capabilities. Record any missing provider decision before adding external weather networking.
 - **Post-work record:** Record source references, agreed behavior, data model/API/UI changes, tests, battery/GPS observations, CI, and device verification.
 
 ## Stage tracking template
@@ -142,3 +150,7 @@ Do not label MTrack ready for general use until all applicable gates are satisfi
 ## Change history
 
 - **2026-12-10:** Initial project log created. Recorded owner-reported TTS duration bug, missing Liquid Glass implementation, and newly approved Mountain Mode. Established mandatory pre-stage and post-stage documentation updates.
+
+- **2026-12-10 update:** Corrected the original repository reference after discovering its exact name includes a trailing hyphen. Recorded source findings for original TTS, Liquid Glass, and the WIP Mountain Mode addendum/PR #5.
+
+- **2026-12-10 source audit:** Verified the original Smart GPS Tracker's Liquid Glass component implementation and the WIP Mountain Mode addendum/partial code. Recorded exact visual primitives, Hiking thresholds, elevation-filtering constants, and MTrack's stable mode-ID constraint before feature implementation.
