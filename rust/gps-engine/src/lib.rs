@@ -334,7 +334,8 @@ mod tests {
             decision,
             SampleDecision::Accepted {
                 segment_distance_m: 0.0,
-                derived_speed_mps: None
+                derived_speed_mps: None,
+                is_moving_sample: false
             }
         );
     }
@@ -349,6 +350,53 @@ mod tests {
             decision,
             SampleDecision::Rejected(RejectionReason::DuplicatePoint)
         );
+    }
+
+    #[test]
+    fn rejects_stationary_gps_drift_below_mode_accuracy_floor() {
+        let previous = sample(0.0, 0.0, 1_000);
+        let current = sample(0.0, 0.000_02, 6_000);
+        let mut filter = GpsFilter::default();
+        assert_eq!(
+            filter.evaluate(Some(previous), current, TransportMode::Walking),
+            SampleDecision::Rejected(RejectionReason::StationaryNoiseDrift)
+        );
+    }
+
+    #[test]
+    fn movement_threshold_and_displacement_floor_are_transport_mode_aware() {
+        let previous = sample(0.0, 0.0, 1_000);
+        let current = sample(0.0, 0.000_029, 6_000);
+        let mut walking_filter = GpsFilter::default();
+        let mut bicycle_filter = GpsFilter::default();
+
+        assert!(matches!(
+            walking_filter.evaluate(Some(previous), current, TransportMode::Walking),
+            SampleDecision::Accepted {
+                is_moving_sample: true,
+                ..
+            }
+        ));
+        assert_eq!(
+            bicycle_filter.evaluate(Some(previous), current, TransportMode::Bicycle),
+            SampleDecision::Rejected(RejectionReason::StationaryNoiseDrift)
+        );
+    }
+
+    #[test]
+    fn reliable_android_sensor_speed_is_used_when_available() {
+        let previous = sample(0.0, 0.0, 1_000);
+        let mut current = sample(0.0, 0.000_01, 2_000);
+        current.reported_speed_mps = Some(2.0);
+        let mut filter = GpsFilter::default();
+        assert!(matches!(
+            filter.evaluate(Some(previous), current, TransportMode::Walking),
+            SampleDecision::Accepted {
+                is_moving_sample: true,
+                derived_speed_mps: Some(speed),
+                ..
+            } if speed > 1.0
+        ));
     }
 
     #[test]
