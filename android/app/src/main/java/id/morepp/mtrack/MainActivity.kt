@@ -1040,7 +1040,14 @@ private fun DetailRow(label: String, value: String) {
 }
 
 @Composable
-private fun DetailChart(title: String, values: List<Double>, unit: String, language: String, lineColor: Color = Red) {
+private fun DetailChart(
+    title: String,
+    values: List<Double>,
+    unit: String,
+    language: String,
+    lineColor: Color = Red,
+    breakBeforeIndices: Set<Int> = emptySet()
+) {
     GlassPanel(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Row(
@@ -1070,7 +1077,7 @@ private fun DetailChart(title: String, values: List<Double>, unit: String, langu
                     )
                 }
             } else {
-                MiniLineGraph(values, lineColor = lineColor)
+                MiniLineGraph(values, breakBeforeIndices, lineColor)
             }
         }
     }
@@ -1762,14 +1769,22 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
         val validSamples = detailSamples.filter { it.validationStatus == "accepted" || it.validationStatus == "imported" }
         val speedUnit = if (units == "imperial") "mph" else "km/h"
         val elevationUnit = if (units == "imperial") "ft" else "m"
-        val speedSeries = validSamples.mapNotNull { sample ->
-            sample.speedMps?.let { speed -> if (units == "imperial") speed * 2.236936 else speed * 3.6 }
+        val speedPoints = validSamples.mapNotNull { sample ->
+            sample.speedMps?.let { speed ->
+                (if (units == "imperial") speed * 2.236936 else speed * 3.6) to sample.routeBreakBefore
+            }
         }
-        val elevationSeries = validSamples.filter {
+        val speedSeries = speedPoints.map { it.first }
+        val speedBreaks = speedPoints.mapIndexedNotNull { index, point -> if (point.second) index else null }.toSet()
+        val elevationPoints = validSamples.filter {
             it.altitudeM != null && (it.verticalAccuracyM == null || it.verticalAccuracyM <= 45.0)
         }.mapNotNull { sample ->
-            sample.altitudeM?.let { altitude -> if (units == "imperial") altitude * 3.28084 else altitude }
+            sample.altitudeM?.let { altitude ->
+                (if (units == "imperial") altitude * 3.28084 else altitude) to sample.routeBreakBefore
+            }
         }
+        val elevationSeries = elevationPoints.map { it.first }
+        val elevationBreaks = elevationPoints.mapIndexedNotNull { index, point -> if (point.second) index else null }.toSet()
         val distanceParts = distanceText(row.distanceM, units).split(" ", limit = 2)
         val maxSpeedParts = row.maxSpeedMps?.let { speedText(it, units).split(" ", limit = 2) }
         val movingAverageParts = row.averageSpeedMovingMps?.let { speedText(it, units).split(" ", limit = 2) }
@@ -1944,14 +1959,16 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
                             title = tr("Grafik kecepatan", "Speed graph", language),
                             values = speedSeries,
                             unit = speedUnit,
-                            language = language
+                            language = language,
+                            breakBeforeIndices = speedBreaks
                         )
                         DetailChart(
                             title = tr("Grafik elevasi", "Elevation graph", language),
                             values = elevationSeries,
                             unit = elevationUnit,
                             language = language,
-                            lineColor = Color(0xFF22C55E)
+                            lineColor = Color(0xFF22C55E),
+                            breakBeforeIndices = elevationBreaks
                         )
 
                         if (detailSegments.isNotEmpty()) {
