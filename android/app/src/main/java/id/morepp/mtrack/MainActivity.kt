@@ -200,7 +200,7 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
         else -> androidx.compose.foundation.isSystemInDarkTheme()
     }
 
-    MaterialTheme(colorScheme = if (dark) MTrackDarkColorScheme else MTrackLightColorScheme, typography = MTrackTypography) {
+    MaterialTheme(colorScheme = if (dark) MTrackDarkColorScheme else MTrackLightColorScheme, typography = MTrackTypography, shapes = MTrackShapes) {
         Scaffold(
             bottomBar = {
                 Surface(
