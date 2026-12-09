@@ -225,8 +225,13 @@ class JourneyDatabase internal constructor(context: Context) :
                 verticalAccuracyM != null && verticalAccuracyM <= 15f
             ) {
                 db.rawQuery(
-                    "SELECT altitude_m,vertical_accuracy_m FROM location_samples WHERE journey_id=? AND validation_status='accepted' AND altitude_m IS NOT NULL ORDER BY id DESC LIMIT 1",
-                    arrayOf(journeyId.toString())
+                    """SELECT altitude_m,vertical_accuracy_m FROM location_samples
+                       WHERE journey_id=? AND validation_status='accepted' AND altitude_m IS NOT NULL
+                         AND id > COALESCE((
+                           SELECT MAX(id) FROM location_samples WHERE journey_id=? AND route_break_before=1
+                         ), 0)
+                       ORDER BY id DESC LIMIT 1""".trimIndent(),
+                    arrayOf(journeyId.toString(), journeyId.toString())
                 ).use { cursor ->
                     if (cursor.moveToFirst() && !cursor.isNull(1) && cursor.getFloat(1) <= 15f) cursor.getDouble(0) else null
                 }
