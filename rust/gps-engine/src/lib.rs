@@ -371,6 +371,18 @@ mod tests {
     }
 
     #[test]
+    fn stationary_coordinate_drift_is_not_overridden_by_a_sensor_speed_spike() {
+        let previous = sample(0.0, 0.0, 1_000);
+        let mut current = sample(0.0, 0.000_09, 16_000);
+        current.reported_speed_mps = Some(0.72);
+        let mut filter = GpsFilter::default();
+        assert_eq!(
+            filter.evaluate(Some(previous), current, TransportMode::Bicycle),
+            SampleDecision::Rejected(RejectionReason::StationaryNoiseDrift)
+        );
+    }
+
+    #[test]
     fn rejects_stationary_gps_drift_below_mode_accuracy_floor() {
         let previous = sample(0.0, 0.0, 1_000);
         let current = sample(0.0, 0.000_02, 6_000);
