@@ -100,6 +100,35 @@ class JourneyDatabaseInstrumentedTest {
     }
 
     @Test
+    fun gpsSampleAndDerivedJourneySnapshotPersistInOneTransaction() {
+        val id = database.createJourney(mode = 0)
+        val snapshot = longArrayOf(
+            1, 12_500, 5_000, 4_000, 1_000, 0, 3_000, 2_500, 2_000, 4_000, 1, 0
+        )
+
+        database.appendLocation(
+            journeyId = id,
+            latitude = -7.95,
+            longitude = 112.62,
+            timestampMs = 1_800_000_000_000,
+            accuracyM = 5f,
+            altitudeM = 450.0,
+            speedMps = 3f,
+            bearingDeg = 90f,
+            elapsedRealtimeMs = 42_000L,
+            verticalAccuracyM = 4f,
+            snapshotValues = snapshot
+        )
+
+        val journey = database.journeyById(id)!!
+        assertEquals(12.5, journey.distanceM, 0.001)
+        assertEquals(5_000L, journey.totalMs)
+        assertEquals(2.5, journey.averageSpeedMovingMps!!, 0.001)
+        assertEquals(2.0, journey.averageSpeedTotalMps!!, 0.001)
+        assertEquals(1, database.routePoints(id).size)
+    }
+
+    @Test
     fun routeOrderingUsesMonotonicTimeWhenWallClockMovesBackward() {
         val id = database.createJourney(mode = 0)
         database.appendLocation(

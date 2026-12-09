@@ -23,6 +23,7 @@ This document separates code implementation from verified behavior. A feature is
 - [x] Notification Stop opens the same explicit confirmation flow as the dashboard; cancelling does not stop the active journey.
 - [x] TTS with configurable 1/2/5-minute frequency, language, spoken fields, pause announcements, test voice, and transient audio-focus ducking; automatic speech requires granted audio focus and a supported selected locale, and releases focus on completion, interruption, or error.
 - [x] Local SQLite persistence for journeys, samples, and transport segments.
+- [x] Each valid GPS sample and its derived journey snapshot are committed in the same SQLite transaction, preventing route samples from getting ahead of recovered distance/time totals after a crash.
 - [x] Additive database migrations through schema version 3; rejected GPS samples retain a validation status/reason and are excluded from route rendering.
 - [x] Interrupted-session prompt with Recover, Finish, and Discard. Recovery starts paused and excludes interruption downtime; manual resume clears the previous route anchor to avoid connecting across the pause gap.
 - [x] Live OpenStreetMap raster basemap, GPS route overlay, start/latest markers, attribution, and app-identifying User-Agent.

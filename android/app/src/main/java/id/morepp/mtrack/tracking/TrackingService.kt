@@ -391,6 +391,7 @@ class TrackingService : Service(), LocationListener {
             if (location.hasAccuracy()) location.accuracy.toDouble() else -1.0
         ) ?: return
 
+        val snapshot = values.copyOfRange(1, values.size)
         val validCoordinates = location.latitude.isFinite() && location.longitude.isFinite() &&
             location.latitude in -90.0..90.0 && location.longitude in -180.0..180.0
         if (validCoordinates) {
@@ -405,16 +406,16 @@ class TrackingService : Service(), LocationListener {
                     location.elapsedRealtimeNanos / 1_000_000L,
                     if (Build.VERSION.SDK_INT >= 26 && location.hasVerticalAccuracy()) location.verticalAccuracyMeters else null,
                     validationStatus = if (accepted) "accepted" else "rejected",
-                    rejectionReason = if (accepted) null else "gps_filter_rejected"
+                    rejectionReason = if (accepted) null else "gps_filter_rejected",
+                    snapshotValues = snapshot
                 )
             } catch (error: Exception) {
-                Log.e(TAG, "Unable to persist GPS sample; stopping tracking safely", error)
+                Log.e(TAG, "Unable to persist GPS sample and journey snapshot; stopping tracking safely", error)
                 stopForStorageFailure()
                 return
             }
         }
-        val snapshot = values.copyOfRange(1, values.size)
-        if (!persistSnapshot(snapshot)) return
+        if (!persistSnapshot(snapshot, updateDatabase = !validCoordinates)) return
         requestLocationUpdates()
         if (snapshot[0].toInt() != previousStatus) {
             updateNotification(snapshot)
@@ -438,10 +439,10 @@ class TrackingService : Service(), LocationListener {
     @Suppress("DEPRECATION")
     override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
 
-    private fun persistSnapshot(values: LongArray): Boolean {
+    private fun persistSnapshot(values: LongArray, updateDatabase: Boolean = true): Boolean {
         if (journeyId <= 0) return false
         return try {
-            database.updateSnapshot(journeyId, values)
+            if (updateDatabase) database.updateSnapshot(journeyId, values)
             TrackingState.write(this, journeyId, mode, values)
             true
         } catch (error: Exception) {

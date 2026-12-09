@@ -68,6 +68,7 @@ For each suitable mode:
 - [ ] Verify the app-open notification action.
 - [ ] Enable Battery Saver and record any OS/OEM restrictions.
 - [ ] Simulate process termination using an approved test method; reopen MTrack and verify Recover / Finish / Discard.
+- [ ] After several GPS fixes, terminate the process and recover; verify saved route points, distance, durations, and average speeds agree without losing the last committed sample.
 - [ ] Restart the device, open MTrack, verify interrupted-session recovery, then record another sample and confirm the combined route, latest-sample summary, elevation gain, and exports remain in insertion order across the elapsed-realtime reset.
 - [ ] Confirm downtime while the process or device was unavailable is not counted as moving time.
 - [ ] Confirm force-stop and power-off limitations are communicated honestly.

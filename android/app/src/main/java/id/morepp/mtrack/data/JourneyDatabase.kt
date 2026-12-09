@@ -178,7 +178,8 @@ class JourneyDatabase internal constructor(context: Context) :
         journeyId: Long, latitude: Double, longitude: Double, timestampMs: Long,
         accuracyM: Float?, altitudeM: Double?, speedMps: Float?, bearingDeg: Float?,
         elapsedRealtimeMs: Long = 0L, verticalAccuracyM: Float? = null,
-        validationStatus: String = "accepted", rejectionReason: String? = null
+        validationStatus: String = "accepted", rejectionReason: String? = null,
+        snapshotValues: LongArray? = null
     ) {
         val db = writableDatabase
         db.beginTransaction()
@@ -223,6 +224,8 @@ class JourneyDatabase internal constructor(context: Context) :
                     arrayOf<Any>(ascent, journeyId)
                 )
             }
+            // Keep the GPS sample and its derived journey totals in one transaction.
+            snapshotValues?.let { updateSnapshotRow(db, journeyId, it) }
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
@@ -230,8 +233,12 @@ class JourneyDatabase internal constructor(context: Context) :
     }
 
     fun updateSnapshot(journeyId: Long, values: LongArray) {
+        updateSnapshotRow(writableDatabase, journeyId, values)
+    }
+
+    private fun updateSnapshotRow(db: SQLiteDatabase, journeyId: Long, values: LongArray) {
         if (values.size < 12) return
-        writableDatabase.update("journeys", ContentValues().apply {
+        db.update("journeys", ContentValues().apply {
             put("status", values[0].toInt()); put("distance_m", values[1] / 1_000.0)
             put("total_ms", values[2]); put("moving_ms", values[3])
             put("stopped_ms", values[4]); put("paused_ms", values[5])
