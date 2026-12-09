@@ -262,6 +262,7 @@ class TrackingService : Service(), LocationListener {
         engine.nativePause(pauseEpochMs, SystemClock.elapsedRealtime())
         val snapshot = engine.nativeSnapshot()
         if (snapshot?.getOrNull(0) == 2L) {
+            routeBreakBeforeNextSample = true
             try {
                 database.switchSegment(journeyId, "PAUSED_MANUAL", mode, customModeName, pauseEpochMs)
             } catch (error: Exception) {
