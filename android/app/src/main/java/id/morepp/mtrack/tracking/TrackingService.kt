@@ -308,7 +308,8 @@ class TrackingService : Service(), LocationListener {
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         engine.nativeConfigure(
             prefs.getBoolean("auto_pause_enabled", true),
-            prefs.getBoolean("auto_resume_enabled", true)
+            prefs.getBoolean("auto_resume_enabled", true),
+            prefs.getString("gps_profile", "balanced") == "high_accuracy"
         )
         if (tracking && TrackingState.read(this).status != 2) {
             requestLocationUpdates(force = true)
@@ -395,7 +396,8 @@ class TrackingService : Service(), LocationListener {
             location.longitude,
             location.time,
             location.elapsedRealtimeNanos / 1_000_000L,
-            if (location.hasAccuracy()) location.accuracy.toDouble() else -1.0
+            if (location.hasAccuracy()) location.accuracy.toDouble() else -1.0,
+            if (location.hasSpeed()) location.speed.toDouble() else -1.0
         ) ?: return
 
         val snapshot = values.copyOfRange(1, values.size)
