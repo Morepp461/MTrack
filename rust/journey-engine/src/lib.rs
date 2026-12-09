@@ -258,8 +258,7 @@ impl JourneyEngine {
         match self.status {
             JourneyStatus::Tracking => {
                 if self.stationary_since_elapsed_ms.is_some() {
-                    self.stopped_duration_ms =
-                                self.stopped_duration_ms.saturating_add(delta);
+                    self.stopped_duration_ms = self.stopped_duration_ms.saturating_add(delta);
                 } else {
                     self.moving_duration_ms = self.moving_duration_ms.saturating_add(delta);
                 }
@@ -406,7 +405,8 @@ impl JourneyEngine {
                             let delta =
                                 elapsed_realtime_ms.saturating_sub(previous_clock_elapsed_ms);
                             self.moving_duration_ms = self.moving_duration_ms.saturating_sub(delta);
-                            self.stopped_duration_ms = self.stopped_duration_ms.saturating_add(delta);
+                            self.stopped_duration_ms =
+                                self.stopped_duration_ms.saturating_add(delta);
                             self.stationary_since_elapsed_ms = Some(elapsed_realtime_ms);
                         }
                         self.current_speed_mps = Some(0.0);
