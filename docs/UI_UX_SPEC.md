@@ -130,6 +130,7 @@ Reference files inspected:
 - [x] Statistics restores the original aggregate layout: paired metric tiles, calories estimate, speed chart, and transport-mode distance breakdown.
 - [x] Settings are separated into legacy-style glass panels for Appearance & Language, GPS & Auto Pause, Voice Announcements, and Privacy & Device.
 - [x] Journey detail is a full-screen page with the original glass metric grid, metadata, speed/elevation charts, transport segments, notes, and export/share actions.
+- [x] Route map restores the original online OSM / offline vector fallback, route-break rendering, offline notice, attribution, and recenter control.
 - [x] Full-width red Start Journey action.
 
 ### Active Home state parity checklist
