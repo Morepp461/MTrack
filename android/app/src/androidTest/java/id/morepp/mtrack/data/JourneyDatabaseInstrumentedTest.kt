@@ -222,6 +222,30 @@ class JourneyDatabaseInstrumentedTest {
     }
 
     @Test
+    fun routeDeltaReturnsEveryNewAcceptedPointAndAdvancesPastRejectedRows() {
+        val id = database.createJourney(mode = 0)
+        database.appendLocation(id, -7.950, 112.620, 1_800_000_000_000, 5f, null, null, null, elapsedRealtimeMs = 1_000)
+        database.appendLocation(
+            id, -7.951, 112.621, 1_800_000_001_000, 5f, null, null, null,
+            elapsedRealtimeMs = 2_000, validationStatus = "rejected", rejectionReason = "test"
+        )
+        database.appendLocation(id, -7.952, 112.622, 1_800_000_002_000, 5f, null, null, null, elapsedRealtimeMs = 3_000)
+        val initial = database.routeDelta(id, 0L)
+        assertEquals(2, initial.points.size)
+        assertTrue(initial.lastSampleId > initial.points.last().sampleId)
+
+        database.appendLocation(
+            id, -7.953, 112.623, 1_800_000_003_000, 5f, null, null, null,
+            elapsedRealtimeMs = 4_000, routeBreakBefore = true
+        )
+        database.appendLocation(id, -7.954, 112.624, 1_800_000_004_000, 5f, null, null, null, elapsedRealtimeMs = 5_000)
+        val delta = database.routeDelta(id, initial.lastSampleId)
+        assertEquals(2, delta.points.size)
+        assertTrue(delta.points.first().breakBefore)
+        assertTrue(delta.lastSampleId > delta.points.last().sampleId)
+    }
+
+    @Test
     fun manualPauseRouteBreakDoesNotAddDistanceOrElevationAcrossTheGap() {
         val id = database.createJourney(mode = 0)
         database.appendLocation(
