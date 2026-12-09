@@ -70,6 +70,22 @@ class JourneyExportTest {
     }
 
     @Test
+    fun gpxKeepsPointTimestampsChronologicalAfterWallClockRollback() {
+        val first = samples().first().copy(timestampMs = 2_000L, elapsedRealtimeMs = 100_000L)
+        val second = samples().first().copy(
+            latitude = -7.951,
+            timestampMs = 1_000L,
+            elapsedRealtimeMs = 101_000L
+        )
+
+        val output = JourneyExport.toGpx(journey(), listOf(first, second))
+        val firstTime = output.indexOf("<time>1970-01-01T00:00:02Z</time>")
+        val secondTime = output.indexOf("<time>1970-01-01T00:00:03Z</time>")
+        assertTrue(firstTime >= 0)
+        assertTrue(secondTime > firstTime)
+    }
+
+    @Test
     fun gpxMetadataPreservesImportedSource() {
         val output = JourneyExport.toGpx(journey(isImported = true), samples())
         assertTrue(output.contains("<desc>Imported GPX</desc>"))
