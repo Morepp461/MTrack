@@ -575,6 +575,16 @@ class TrackingService : Service(), LocationListener {
 
     override fun onProviderDisabled(provider: String) {
         requestedIntervalMs = 0L
+        routeBreakBeforeNextSample = true
+        if (tracking && journeyId > 0L) {
+            try {
+                database.switchSegment(journeyId, "ACTIVE", mode, customModeName, System.currentTimeMillis())
+            } catch (error: Exception) {
+                Log.e(TAG, "Unable to persist provider-change segment", error)
+                stopForStorageFailure()
+                return
+            }
+        }
         if (isAnyLocationProviderEnabled()) {
             TrackingState.setGpsStatus(this, GPS_ACQUIRING)
             requestLocationUpdates(force = true)
@@ -587,6 +597,16 @@ class TrackingService : Service(), LocationListener {
     override fun onProviderEnabled(provider: String) {
         TrackingState.setGpsStatus(this, GPS_ACQUIRING)
         lastGpsFixElapsedMs = 0L
+        routeBreakBeforeNextSample = true
+        if (tracking && journeyId > 0L) {
+            try {
+                database.switchSegment(journeyId, "ACTIVE", mode, customModeName, System.currentTimeMillis())
+            } catch (error: Exception) {
+                Log.e(TAG, "Unable to persist provider-change segment", error)
+                stopForStorageFailure()
+                return
+            }
+        }
         requestLocationUpdates(force = true)
     }
 
