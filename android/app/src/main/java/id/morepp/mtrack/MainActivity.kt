@@ -141,12 +141,14 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
     val scope = rememberCoroutineScope()
 
     var pendingJourneyTitle by remember { mutableStateOf("") }
+    var pendingCustomMode by remember { mutableStateOf("") }
     val start = {
         ContextCompat.startForegroundService(
             context,
             Intent(context, TrackingService::class.java).setAction(TrackingService.ACTION_START)
                 .putExtra(TrackingService.EXTRA_MODE, mode)
                 .putExtra(TrackingService.EXTRA_TITLE, pendingJourneyTitle)
+                .putExtra(TrackingService.EXTRA_CUSTOM_MODE, pendingCustomMode)
         )
     }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -336,16 +338,19 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
                     )
                     else -> HomeScreen(
                         ui, mode, language, db, units,
-                        onMode = { next ->
+                        onMode = { next, customName ->
                             mode = next
+                            pendingCustomMode = customName
                             if (ui.status in 1..3) {
                                 context.startService(Intent(context, TrackingService::class.java)
                                     .setAction(TrackingService.ACTION_CHANGE_MODE)
-                                    .putExtra(TrackingService.EXTRA_MODE, next))
+                                    .putExtra(TrackingService.EXTRA_MODE, next)
+                                    .putExtra(TrackingService.EXTRA_CUSTOM_MODE, customName))
                             }
                         },
-                        onStart = { title ->
+                        onStart = { title, customName ->
                             pendingJourneyTitle = title
+                            pendingCustomMode = customName
                             val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
                             val notificationGranted = Build.VERSION.SDK_INT < 33 ||
                                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -429,11 +434,13 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
 @Composable
 private fun HomeScreen(
     ui: TrackingUiState, mode: Int, language: String, db: JourneyDatabase, units: String,
-    onMode: (Int) -> Unit, onStart: (String) -> Unit, onPause: () -> Unit,
+    onMode: (Int, String) -> Unit, onStart: (String, String) -> Unit, onPause: () -> Unit,
     onResume: () -> Unit, onStop: () -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
     var journeyTitle by remember { mutableStateOf("") }
+    var customModeName by remember { mutableStateOf("") }
+    var activeCustomModeName by remember { mutableStateOf("") }
     val points = remember { mutableStateListOf<RoutePoint>() }
     var loadedJourneyId by remember { mutableLongStateOf(-1L) }
     var lastLoadedSampleId by remember { mutableLongStateOf(0L) }
@@ -467,6 +474,9 @@ private fun HomeScreen(
     }
 
     val idle = ui.status == 0 || ui.status == 4
+    LaunchedEffect(ui.journeyId, ui.mode) {
+        activeCustomModeName = if (ui.journeyId > 0 && ui.mode == 7) withContext(Dispatchers.IO) { db.journeyById(ui.journeyId)?.customModeName.orEmpty() } else ""
+    }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -502,7 +512,7 @@ private fun HomeScreen(
                                     else -> Icons.Default.Explore
                                 }
                                 Surface(
-                                    modifier = Modifier.weight(1f).height(94.dp).clickable { onMode(index) },
+                                    modifier = Modifier.weight(1f).height(94.dp).clickable { onMode(index, if (index == 7) customModeName else "") },
                                     shape = RoundedCornerShape(20.dp),
                                     color = if (selected) Red else Color(0xFF1D202A),
                                     border = BorderStroke(1.dp, if (selected) Red else Color(0xFF292D39))
@@ -516,6 +526,17 @@ private fun HomeScreen(
                             }
                         }
                         if (row == 0) Spacer(Modifier.height(2.dp))
+                    }
+                    if (mode == 7) {
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedTextField(
+                            value = customModeName,
+                            onValueChange = { customModeName = it.take(50) },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            placeholder = { Text(tr("Nama moda kustom", "Custom mode name", language), color = Color(0xFF9A9BA6)) },
+                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Red, unfocusedBorderColor = Color(0xFF343744), focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = Red)
+                        )
                     }
                     Spacer(Modifier.height(22.dp))
                     OutlinedTextField(
@@ -542,7 +563,7 @@ private fun HomeScreen(
                 }
             }
             Button(
-                onClick = { onStart(journeyTitle.trim()); journeyTitle = "" },
+                onClick = { onStart(journeyTitle.trim(), customModeName.trim()); journeyTitle = "" },
                 modifier = Modifier.fillMaxWidth().height(58.dp),
                 shape = RoundedCornerShape(22.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Red, contentColor = Color.White)
@@ -578,7 +599,7 @@ private fun HomeScreen(
                     Spacer(Modifier.height(8.dp))
                     Box {
                         OutlinedButton(onClick = { expanded = true }, shape = RoundedCornerShape(28.dp)) {
-                            Text(modeName(mode, language) + "  ▾")
+                            Text(if (mode == 7 && activeCustomModeName.isNotBlank()) activeCustomModeName + "  ▾" else modeName(mode, language) + "  ▾")
                         }
                         DropdownMenu(expanded, { expanded = false }) {
                             modeNames(language).forEachIndexed { index, name ->
