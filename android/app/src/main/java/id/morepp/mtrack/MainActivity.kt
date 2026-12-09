@@ -72,7 +72,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.text.font.FontWeight
@@ -120,7 +119,6 @@ private val Red = Color(0xFFE53935)
 @Composable
 private fun MTrackApp(initialConfirmStop: Boolean = false) {
     val context = LocalContext.current
-    val currentView = LocalView.current
     val prefs = remember { context.getSharedPreferences("mtrack_tracking", 0) }
     var ui by remember { mutableStateOf(TrackingState.read(context)) }
     var tab by remember { mutableIntStateOf(0) }
@@ -129,7 +127,6 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
     var theme by remember { mutableStateOf(prefs.getString("theme", "system") ?: "system") }
     var units by remember { mutableStateOf("metric") }
     var notificationsEnabled by remember { mutableStateOf(prefs.getBoolean("notifications_enabled", true)) }
-    var keepScreenOn by remember { mutableStateOf(prefs.getBoolean("keep_screen_on", false)) }
     var tts by remember { mutableStateOf(prefs.getBoolean("tts_enabled", false)) }
     var ttsLanguage by remember { mutableStateOf(prefs.getString("tts_language", "id") ?: "id") }
     var ttsAnnouncePause by remember { mutableStateOf(prefs.getBoolean("tts_announce_pause", false)) }
@@ -176,9 +173,6 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
         } else {
             Toast.makeText(context, tr("Izin lokasi presisi diperlukan untuk merekam rute GPS.", "Precise location permission is required to record GPS routes.", language), Toast.LENGTH_LONG).show()
         }
-    }
-    LaunchedEffect(keepScreenOn) {
-        currentView.keepScreenOn = keepScreenOn
     }
     LaunchedEffect(Unit) {
         suspend fun checkInterruptedJourney() {
@@ -248,8 +242,6 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
                     3 -> SettingsScreen(
                         language = language,
                         theme = theme,
-                        units = units,
-                        keepScreenOn = keepScreenOn,
                         notificationsEnabled = notificationsEnabled,
                         tts = tts,
                         ttsLanguage = ttsLanguage,
@@ -271,19 +263,6 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
                         onTheme = { value ->
                             theme = value
                             prefs.edit().putString("theme", value).apply()
-                        },
-                        onUnits = { value ->
-                            units = value
-                            prefs.edit().putString("units", value).apply()
-                            MTrackWidgetProvider.updateAll(context)
-                            MTrackSmallWidgetProvider.updateAll(context)
-                            if (ui.status in 1..3) context.startService(
-                                Intent(context, TrackingService::class.java).setAction(TrackingService.ACTION_UPDATE_SETTINGS)
-                            )
-                        },
-                        onKeepScreenOn = { value ->
-                            keepScreenOn = value
-                            prefs.edit().putBoolean("keep_screen_on", value).apply()
                         },
                         onNotifications = { value ->
                             notificationsEnabled = value
@@ -2292,8 +2271,6 @@ private fun MiniLineGraph(values: List<Double>, breakBeforeIndices: Set<Int> = e
 private fun SettingsScreen(
     language: String,
     theme: String,
-    units: String,
-    keepScreenOn: Boolean,
     notificationsEnabled: Boolean,
     tts: Boolean,
     ttsLanguage: String,
@@ -2307,8 +2284,6 @@ private fun SettingsScreen(
     autoResume: Boolean,
     onLanguage: (String) -> Unit,
     onTheme: (String) -> Unit,
-    onUnits: (String) -> Unit,
-    onKeepScreenOn: (Boolean) -> Unit,
     onNotifications: (Boolean) -> Unit,
     onDeleteAllData: () -> Unit,
     onTts: (Boolean) -> Unit,
@@ -2322,7 +2297,6 @@ private fun SettingsScreen(
     onAutoPause: (Boolean) -> Unit,
     onAutoResume: (Boolean) -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
     var gpsExpanded by remember { mutableStateOf(false) }
     var showDeleteAllDialog by remember { mutableStateOf(false) }
     val settingsContext = LocalContext.current
