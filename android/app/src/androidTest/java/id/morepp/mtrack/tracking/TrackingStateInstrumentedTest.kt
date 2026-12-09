@@ -28,6 +28,23 @@ class TrackingStateInstrumentedTest {
     }
 
     @Test
+    fun staleServiceHeartbeatTriggersInterruptedJourneyRecovery() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        TrackingState.write(
+            context,
+            journeyId = 44L,
+            mode = 0,
+            values = longArrayOf(1, 0, 10_000, 10_000, 0, 0, -1, -1, -1, -1, 0, 0)
+        )
+        context.getSharedPreferences("mtrack_tracking", Context.MODE_PRIVATE).edit()
+            .putLong("heartbeat_elapsed_ms", android.os.SystemClock.elapsedRealtime() - 91_000L)
+            .apply()
+
+        assertTrue(TrackingState.isInterrupted(context))
+        TrackingState.clearActive(context)
+    }
+
+    @Test
     fun explicitInterruptionMarkerTriggersRecoveryImmediately() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         TrackingState.write(
