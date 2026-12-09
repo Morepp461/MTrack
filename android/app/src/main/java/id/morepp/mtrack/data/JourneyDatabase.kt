@@ -17,11 +17,11 @@ data class JourneyRecord(
     val isImported: Boolean = false
 )
 
-data class RoutePoint(val latitude: Double, val longitude: Double)
+data class RoutePoint(val latitude: Double, val longitude: Double, val breakBefore: Boolean = false)
 
 data class JourneySegmentRecord(val mode: Int, val startedAt: Long, val endedAt: Long?)
 
-data class ImportedRoutePoint(val latitude: Double, val longitude: Double, val timestampMs: Long, val elapsedRealtimeMs: Long, val altitudeM: Double?)
+data class ImportedRoutePoint(val latitude: Double, val longitude: Double, val timestampMs: Long, val elapsedRealtimeMs: Long, val altitudeM: Double?, val breakBefore: Boolean = false)
 
 data class JourneySample(
     val latitude: Double,
@@ -34,7 +34,8 @@ data class JourneySample(
     val speedMps: Double?,
     val bearingDeg: Double?,
     val validationStatus: String,
-    val rejectionReason: String?
+    val rejectionReason: String?,
+    val routeBreakBefore: Boolean = false
 )
 
 class JourneyDatabase internal constructor(context: Context) :
@@ -56,6 +57,7 @@ class JourneyDatabase internal constructor(context: Context) :
             accuracy_m REAL, altitude_m REAL, speed_mps REAL, bearing_deg REAL,
             elapsed_realtime_ms INTEGER NOT NULL DEFAULT 0, vertical_accuracy_m REAL,
             validation_status TEXT NOT NULL DEFAULT 'accepted', rejection_reason TEXT,
+            route_break_before INTEGER NOT NULL DEFAULT 0,
             FOREIGN KEY(journey_id) REFERENCES journeys(id) ON DELETE CASCADE
         )""".trimIndent())
         db.execSQL("CREATE INDEX idx_samples_journey_time ON location_samples(journey_id, timestamp_ms)")
@@ -92,6 +94,9 @@ class JourneyDatabase internal constructor(context: Context) :
             db.execSQL("ALTER TABLE journeys ADD COLUMN average_speed_moving_mps REAL")
             db.execSQL("ALTER TABLE journeys ADD COLUMN average_speed_total_mps REAL")
         }
+        if (oldVersion < 4) {
+            db.execSQL("ALTER TABLE location_samples ADD COLUMN route_break_before INTEGER NOT NULL DEFAULT 0")
+        }
     }
 
     fun createJourney(mode: Int): Long {
@@ -120,6 +125,7 @@ class JourneyDatabase internal constructor(context: Context) :
         var elevationGainM = 0.0
         var hasElevationPairs = false
         points.zipWithNext().forEach { (a, b) ->
+            if (b.breakBefore) return@forEach
             val earthRadius = 6_371_000.0
             val lat1 = Math.toRadians(a.latitude)
             val lat2 = Math.toRadians(b.latitude)
@@ -154,6 +160,7 @@ class JourneyDatabase internal constructor(context: Context) :
                     put("journey_id", id); put("latitude", point.latitude); put("longitude", point.longitude)
                     put("timestamp_ms", point.timestampMs); put("elapsed_realtime_ms", point.elapsedRealtimeMs)
                     put("altitude_m", point.altitudeM); put("validation_status", "imported")
+                    put("route_break_before", if (point.breakBefore) 1 else 0)
                 })
             }
             db.setTransactionSuccessful()
@@ -179,13 +186,13 @@ class JourneyDatabase internal constructor(context: Context) :
         accuracyM: Float?, altitudeM: Double?, speedMps: Float?, bearingDeg: Float?,
         elapsedRealtimeMs: Long = 0L, verticalAccuracyM: Float? = null,
         validationStatus: String = "accepted", rejectionReason: String? = null,
-        snapshotValues: LongArray? = null
+        snapshotValues: LongArray? = null, routeBreakBefore: Boolean = false
     ) {
         val db = writableDatabase
         db.beginTransaction()
         try {
             val previousAltitude = if (
-                validationStatus == "accepted" && altitudeM != null &&
+                validationStatus == "accepted" && !routeBreakBefore && altitudeM != null &&
                 verticalAccuracyM != null && verticalAccuracyM <= 15f
             ) {
                 db.rawQuery(
@@ -206,6 +213,7 @@ class JourneyDatabase internal constructor(context: Context) :
                 if (verticalAccuracyM != null) put("vertical_accuracy_m", verticalAccuracyM)
                 put("validation_status", validationStatus)
                 if (rejectionReason != null) put("rejection_reason", rejectionReason)
+                put("route_break_before", if (routeBreakBefore) 1 else 0)
             })
             if (validationStatus == "accepted" || validationStatus == "imported") {
                 db.execSQL(
@@ -374,7 +382,7 @@ class JourneyDatabase internal constructor(context: Context) :
     fun latestSample(journeyId: Long): JourneySample? {
         readableDatabase.rawQuery(
             """SELECT latitude,longitude,timestamp_ms,elapsed_realtime_ms,accuracy_m,
-                vertical_accuracy_m,altitude_m,speed_mps,bearing_deg,validation_status,rejection_reason
+                vertical_accuracy_m,altitude_m,speed_mps,bearing_deg,validation_status,rejection_reason,route_break_before
                FROM location_samples WHERE journey_id=? AND validation_status IN ('accepted','imported') ORDER BY id DESC LIMIT 1""".trimIndent(),
             arrayOf(journeyId.toString())
         ).use { cursor ->
@@ -390,7 +398,8 @@ class JourneyDatabase internal constructor(context: Context) :
                 speedMps = if (cursor.isNull(7)) null else cursor.getDouble(7),
                 bearingDeg = if (cursor.isNull(8)) null else cursor.getDouble(8),
                 validationStatus = cursor.getString(9),
-                rejectionReason = if (cursor.isNull(10)) null else cursor.getString(10)
+                rejectionReason = if (cursor.isNull(10)) null else cursor.getString(10),
+                routeBreakBefore = cursor.getInt(11) == 1
             )
         }
     }
@@ -398,10 +407,10 @@ class JourneyDatabase internal constructor(context: Context) :
     fun routePoints(journeyId: Long, limit: Int = 2_000): List<RoutePoint> {
         val all = mutableListOf<RoutePoint>()
         readableDatabase.rawQuery(
-            "SELECT latitude,longitude FROM location_samples WHERE journey_id=? AND validation_status IN ('accepted','imported') ORDER BY id ASC",
+            "SELECT latitude,longitude,route_break_before FROM location_samples WHERE journey_id=? AND validation_status IN ('accepted','imported') ORDER BY id ASC",
             arrayOf(journeyId.toString())
         ).use { cursor ->
-            while (cursor.moveToNext()) all += RoutePoint(cursor.getDouble(0), cursor.getDouble(1))
+            while (cursor.moveToNext()) all += RoutePoint(cursor.getDouble(0), cursor.getDouble(1), cursor.getInt(2) == 1)
         }
         val safeLimit = limit.coerceAtLeast(2)
         if (all.size <= safeLimit) return all
@@ -416,7 +425,7 @@ class JourneyDatabase internal constructor(context: Context) :
         val samples = mutableListOf<JourneySample>()
         readableDatabase.rawQuery(
             """SELECT latitude,longitude,timestamp_ms,elapsed_realtime_ms,accuracy_m,
-                vertical_accuracy_m,altitude_m,speed_mps,bearing_deg,validation_status,rejection_reason
+                vertical_accuracy_m,altitude_m,speed_mps,bearing_deg,validation_status,rejection_reason,route_break_before
                FROM location_samples WHERE journey_id=? ORDER BY id ASC""".trimIndent(),
             arrayOf(journeyId.toString())
         ).use { cursor ->
@@ -431,7 +440,8 @@ class JourneyDatabase internal constructor(context: Context) :
                 speedMps = if (cursor.isNull(7)) null else cursor.getDouble(7),
                 bearingDeg = if (cursor.isNull(8)) null else cursor.getDouble(8),
                 validationStatus = cursor.getString(9),
-                rejectionReason = if (cursor.isNull(10)) null else cursor.getString(10)
+                rejectionReason = if (cursor.isNull(10)) null else cursor.getString(10),
+                routeBreakBefore = cursor.getInt(11) == 1
             )
         }
         return samples
@@ -474,7 +484,7 @@ class JourneyDatabase internal constructor(context: Context) :
     }
 
     companion object {
-        private const val DATABASE_VERSION = 3
+        private const val DATABASE_VERSION = 4
         @Volatile private var instance: JourneyDatabase? = null
         fun get(context: Context): JourneyDatabase = instance ?: synchronized(this) {
             instance ?: JourneyDatabase(context.applicationContext).also { instance = it }
