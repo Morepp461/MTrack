@@ -381,7 +381,8 @@ impl JourneyEngine {
                         // statistics. Low-speed GPS drift must not become a journey.
                         self.total_distance_m += segment_distance_m;
                         self.current_speed_mps = Some(speed);
-                        self.max_speed_mps = Some(self.max_speed_mps.map_or(speed, |v| v.max(speed)));
+                        self.max_speed_mps =
+                            Some(self.max_speed_mps.map_or(speed, |v| v.max(speed)));
                         self.moving_confirmation_count =
                             self.moving_confirmation_count.saturating_add(1);
                         if self.stationary_since_elapsed_ms.take().is_some() {
@@ -402,7 +403,8 @@ impl JourneyEngine {
                     } else {
                         self.moving_confirmation_count = 0;
                         if self.stationary_since_elapsed_ms.is_none() {
-                            let delta = elapsed_realtime_ms.saturating_sub(previous_clock_elapsed_ms);
+                            let delta =
+                                elapsed_realtime_ms.saturating_sub(previous_clock_elapsed_ms);
                             self.moving_duration_ms = self.moving_duration_ms.saturating_sub(delta);
                             self.stopped_duration_ms = self.stopped_duration_ms.saturating_add(delta);
                             self.stationary_since_elapsed_ms = Some(elapsed_realtime_ms);
