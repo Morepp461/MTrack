@@ -36,7 +36,7 @@ class JourneySegmentPersistenceTest {
     @Test
     fun versionSixDatabaseMigrationPreservesExistingSegmentsAsActive() {
         context.deleteDatabase("mtrack.db")
-        val legacy = SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath("mtrack.db"), null)
+        val legacy = SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath("mtrack.db").absolutePath, null)
         legacy.execSQL(
             """CREATE TABLE journey_segments (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
