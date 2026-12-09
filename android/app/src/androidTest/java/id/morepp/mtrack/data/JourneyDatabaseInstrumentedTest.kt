@@ -64,6 +64,20 @@ class JourneyDatabaseInstrumentedTest {
         assertEquals(0, database.journeySegments(journeyId).size)
     }
     @Test
+    fun historyOrdersJourneysByInsertionWhenWallClockMovesBackward() {
+        val firstId = database.createJourney(mode = 0)
+        val secondId = database.createJourney(mode = 1)
+        database.writableDatabase.execSQL(
+            "UPDATE journeys SET started_at = CASE id WHEN ? THEN 3000 WHEN ? THEN 1000 END WHERE id IN (?, ?)",
+            arrayOf(firstId, secondId, firstId, secondId)
+        )
+
+        val rows = database.recentJourneys()
+        assertEquals(secondId, rows.first().id)
+        assertEquals(firstId, rows.last().id)
+    }
+
+    @Test
     fun multiModeJourneyPersistsEveryTransportSegmentInOrder() {
         val id = database.createJourney(mode = 0)
         database.changeMode(id, 3)
