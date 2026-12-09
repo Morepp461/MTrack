@@ -131,8 +131,7 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
     var notificationsEnabled by remember { mutableStateOf(prefs.getBoolean("notifications_enabled", true)) }
     var keepScreenOn by remember { mutableStateOf(prefs.getBoolean("keep_screen_on", false)) }
     var tts by remember { mutableStateOf(prefs.getBoolean("tts_enabled", false)) }
-    var ttsIntervalMinutes by remember { mutableIntStateOf(prefs.getInt("tts_interval_minutes", 1)) }
-    var ttsLanguage by remember { mutableStateOf(prefs.getString("tts_language", "app") ?: "app") }
+    var ttsLanguage by remember { mutableStateOf(prefs.getString("tts_language", "id") ?: "id") }
     var ttsAnnouncePause by remember { mutableStateOf(prefs.getBoolean("tts_announce_pause", false)) }
     var ttsDuration by remember { mutableStateOf(prefs.getBoolean("tts_duration", true)) }
     var ttsDistance by remember { mutableStateOf(prefs.getBoolean("tts_distance", true)) }
@@ -253,7 +252,6 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
                         keepScreenOn = keepScreenOn,
                         notificationsEnabled = notificationsEnabled,
                         tts = tts,
-                        ttsIntervalMinutes = ttsIntervalMinutes,
                         ttsLanguage = ttsLanguage,
                         ttsAnnouncePause = ttsAnnouncePause,
                         ttsDuration = ttsDuration,
@@ -307,10 +305,6 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
                         onTts = { value ->
                             tts = value
                             prefs.edit().putBoolean("tts_enabled", value).apply()
-                        },
-                        onTtsIntervalMinutes = { value ->
-                            ttsIntervalMinutes = value
-                            prefs.edit().putInt("tts_interval_minutes", value).apply()
                         },
                         onTtsLanguage = { value ->
                             ttsLanguage = value
@@ -2302,7 +2296,6 @@ private fun SettingsScreen(
     keepScreenOn: Boolean,
     notificationsEnabled: Boolean,
     tts: Boolean,
-    ttsIntervalMinutes: Int,
     ttsLanguage: String,
     ttsAnnouncePause: Boolean,
     ttsDuration: Boolean,
@@ -2319,7 +2312,6 @@ private fun SettingsScreen(
     onNotifications: (Boolean) -> Unit,
     onDeleteAllData: () -> Unit,
     onTts: (Boolean) -> Unit,
-    onTtsIntervalMinutes: (Int) -> Unit,
     onTtsLanguage: (String) -> Unit,
     onTtsAnnouncePause: (Boolean) -> Unit,
     onTtsDuration: (Boolean) -> Unit,
@@ -2413,17 +2405,8 @@ private fun SettingsScreen(
                     }
                     Switch(checked = tts, onCheckedChange = onTts)
                 }
-                Text(tr("Frekuensi pengumuman", "Announcement frequency", language), fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(1, 2, 5).forEach { minutes ->
-                        OutlinedButton(onClick = { onTtsIntervalMinutes(minutes) }) {
-                            Text(if (ttsIntervalMinutes == minutes) "✓ ${minutes}m" else "${minutes}m")
-                        }
-                    }
-                }
                 Text(tr("Bahasa suara", "Voice language", language), fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(onClick = { onTtsLanguage("app") }) { Text(if (ttsLanguage == "app") "✓ App" else "App") }
                     OutlinedButton(onClick = { onTtsLanguage("id") }) { Text(if (ttsLanguage == "id") "✓ ID" else "ID") }
                     OutlinedButton(onClick = { onTtsLanguage("en") }) { Text(if (ttsLanguage == "en") "✓ EN" else "EN") }
                 }
@@ -2443,11 +2426,7 @@ private fun SettingsScreen(
                     testEngine = TextToSpeech(ttsContext) { status ->
                         val engine = testEngine
                         if (status == TextToSpeech.SUCCESS && engine != null) {
-                            val locale = when (ttsLanguage) {
-                                "en" -> Locale.US
-                                "id" -> Locale("id", "ID")
-                                else -> if (isEnglish(language)) Locale.US else Locale("id", "ID")
-                            }
+                            val locale = if (ttsLanguage == "en") Locale.US else Locale("id", "ID")
                             val availability = engine.setLanguage(locale)
                             if (availability >= TextToSpeech.LANG_AVAILABLE &&
                                 audioManager.requestAudioFocus(focusRequest) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
