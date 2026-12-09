@@ -257,8 +257,8 @@ class JourneyDatabaseInstrumentedTest {
             elapsedRealtimeMs = 1_000, verticalAccuracyM = 4f
         )
         database.appendLocation(
-            id, -7.960, 112.630, 1_800_000_600_000, 5f, 180.0, null, null,
-            elapsedRealtimeMs = 2_000, verticalAccuracyM = 4f, routeBreakBefore = true
+            id, -7.960, 112.630, 1_800_000_600_000, 5f, null, null, null,
+            elapsedRealtimeMs = 2_000, routeBreakBefore = true
         )
         database.appendLocation(
             id, -7.961, 112.631, 1_800_000_610_000, 5f, 182.0, null, null,
@@ -271,7 +271,7 @@ class JourneyDatabaseInstrumentedTest {
         assertTrue(route[1].breakBefore)
         assertTrue(!route[2].breakBefore)
         assertTrue(samples[1].routeBreakBefore)
-        assertEquals(0.0, database.journeyById(id)!!.elevationGainM!!, 0.001)
+        assertEquals(null, database.journeyById(id)!!.elevationGainM)
     }
 
     @Test
