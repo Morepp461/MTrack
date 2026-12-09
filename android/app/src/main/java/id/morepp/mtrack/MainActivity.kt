@@ -53,6 +53,7 @@ import androidx.core.content.FileProvider
 import id.morepp.mtrack.data.JourneyDatabase
 import id.morepp.mtrack.data.ImportedRoutePoint
 import id.morepp.mtrack.data.RoutePoint
+import id.morepp.mtrack.data.downsampleRoutePoints
 import id.morepp.mtrack.export.JourneyExport
 import id.morepp.mtrack.export.GpxImporter
 import id.morepp.mtrack.export.JourneyReportExporter
@@ -404,14 +405,18 @@ private fun HomeScreen(
                 val latest = withContext(Dispatchers.IO) { db.latestSample(ui.journeyId) }
                 val point = latest?.takeIf {
                     it.validationStatus == "accepted" || it.validationStatus == "imported"
-                }?.let { RoutePoint(it.latitude, it.longitude) }
-                if (point != null && points.lastOrNull() != point) {
+                }?.let { RoutePoint(it.latitude, it.longitude, it.routeBreakBefore) }
+                val lastPoint = points.lastOrNull()
+                val isNewPoint = point != null && (
+                    point.breakBefore ||
+                        lastPoint == null ||
+                        lastPoint.latitude != point.latitude ||
+                        lastPoint.longitude != point.longitude
+                    )
+                if (point != null && isNewPoint) {
                     points.add(point)
                     if (points.size > 2_000) {
-                        val lastIndex = points.lastIndex
-                        val compact = List(2_000) { index ->
-                            points[(index * lastIndex / 1_999.0).toInt().coerceIn(0, lastIndex)]
-                        }
+                        val compact = downsampleRoutePoints(points, 2_000)
                         points.clear()
                         points.addAll(compact)
                     }
@@ -581,9 +586,14 @@ private fun LiveMap(points: List<RoutePoint>, followLatest: Boolean, language: S
                 map.overlays.clear()
                 if (points.isNotEmpty()) {
                     val geoPoints = points.map { GeoPoint(it.latitude, it.longitude) }
-                    if (geoPoints.size >= 2) {
+                    val routeSegments = mutableListOf<MutableList<GeoPoint>>()
+                    points.forEachIndexed { index, point ->
+                        if (index == 0 || point.breakBefore) routeSegments.add(mutableListOf())
+                        routeSegments.last().add(geoPoints[index])
+                    }
+                    routeSegments.filter { it.size >= 2 }.forEach { segment ->
                         val route = Polyline().apply {
-                            setPoints(geoPoints)
+                            setPoints(segment)
                             outlinePaint.color = android.graphics.Color.rgb(229, 57, 53)
                             outlinePaint.strokeWidth = 7f
                         }
@@ -646,7 +656,7 @@ private fun RoutePreview(points: List<RoutePoint>, modifier: Modifier = Modifier
         points.forEachIndexed { index, point ->
             val x = margin + ((point.longitude - minLon) / lonRange).toFloat() * (size.width - margin * 2)
             val y = size.height - margin - ((point.latitude - minLat) / latRange).toFloat() * (size.height - margin * 2)
-            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            if (index == 0 || point.breakBefore) path.moveTo(x, y) else path.lineTo(x, y)
         }
         drawPath(path, Red, style = Stroke(5f, cap = StrokeCap.Round))
         fun pos(p: RoutePoint) = Offset(
@@ -903,15 +913,10 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
     pendingGpx?.let { imported ->
         val sourcePoints = imported.points
         val previewPoints = remember(imported) {
-            val maxPreviewPoints = 300
-            val selected = if (sourcePoints.size <= maxPreviewPoints) {
-                sourcePoints
-            } else {
-                List(maxPreviewPoints) { index ->
-                    sourcePoints[index * sourcePoints.lastIndex / (maxPreviewPoints - 1)]
-                }
-            }
-            selected.map { RoutePoint(it.latitude, it.longitude) }
+            downsampleRoutePoints(
+                sourcePoints.map { RoutePoint(it.latitude, it.longitude, it.breakBefore) },
+                300
+            )
         }
         AlertDialog(
             onDismissRequest = { if (!importingGpx) pendingGpx = null },
@@ -1156,7 +1161,7 @@ private fun StatisticsScreen(db: JourneyDatabase, ui: TrackingUiState, language:
             val deltaMs = if (a.validationStatus == "imported" || b.validationStatus == "imported")
                 b.timestampMs - a.timestampMs else b.elapsedRealtimeMs - a.elapsedRealtimeMs
             val elapsedSeconds = deltaMs / 1_000.0
-            if (elapsedSeconds <= 0.0) null else {
+            if (b.routeBreakBefore || elapsedSeconds <= 0.0) null else {
                 val lat1 = Math.toRadians(a.latitude)
                 val lat2 = Math.toRadians(b.latitude)
                 val dLat = Math.toRadians(b.latitude - a.latitude)
