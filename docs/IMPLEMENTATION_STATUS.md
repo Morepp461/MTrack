@@ -99,3 +99,17 @@ This document separates code implementation from verified behavior. A feature is
 ## Current private-test completion gate
 
 MTrack is ready for private owner testing when every PRD Initial Release behavior that can be verified in code is implemented, current branch-head CI and emulator instrumentation pass, and an installable debug APK is uploaded. The owner's actual phone tests are still required to verify GPS accuracy, background/screen-off behavior, recovery, TTS, widgets, battery, and Infinix/XOS behavior. A signed release artifact, support email, public privacy-policy hosting, store assets, and publishing are intentionally not required for this phase.
+
+
+## UI/UX rebuild parity work (2026-12-09)
+
+- [x] Located and inspected the original Smart GPS Tracker repository and its actual Compose screen/component/theme sources.
+- [x] Replaced the MTrack idle Home screen's dropdown-based mode selection with the original 4×2 transport icon grid, red selected state, optional journey title, multi-mode hint, and prominent Start action.
+- [x] Added end-to-end persistence of the optional journey title through the start intent, foreground service, and local SQLite journey row.
+- [x] Reworked the live Home screen composition and navigation dock toward the original information hierarchy and visual treatment.
+- [ ] Validate this branch head with current Rust CI, Android CI, emulator instrumentation, and APK artifact workflows.
+- [ ] Complete screen-by-screen visual parity for History, Journey Detail, Comparison, Statistics, and Settings.
+- [ ] Verify custom font parity and responsive behavior on Android phone sizes.
+- [ ] Complete physical-device QA on the owner's Android device. This cannot be inferred from CI.
+
+The UI port is in progress. The app is not yet declared ready for daily use or release until the unchecked gates above and the original Definition of Done are satisfied.

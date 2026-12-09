@@ -14,14 +14,14 @@ data class JourneyRecord(
     val startLatitude: Double? = null, val startLongitude: Double? = null,
     val endLatitude: Double? = null, val endLongitude: Double? = null,
     val elevationGainM: Double? = null, val caloriesEstimate: Double? = null,
-    val isImported: Boolean = false
+    val isImported: Boolean = false, val customModeName: String? = null
 )
 
 data class RoutePoint(val latitude: Double, val longitude: Double, val breakBefore: Boolean = false, val sampleId: Long = -1L)
 
 data class RouteDelta(val points: List<RoutePoint>, val lastSampleId: Long)
 
-data class JourneySegmentRecord(val mode: Int, val startedAt: Long, val endedAt: Long?)
+data class JourneySegmentRecord(val mode: Int, val startedAt: Long, val endedAt: Long?, val customModeName: String? = null)
 
 data class ImportedRoutePoint(val latitude: Double, val longitude: Double, val timestampMs: Long, val elapsedRealtimeMs: Long, val altitudeM: Double?, val breakBefore: Boolean = false)
 
@@ -72,7 +72,7 @@ class JourneyDatabase internal constructor(context: Context) :
             started_at INTEGER NOT NULL, ended_at INTEGER, status INTEGER NOT NULL,
             distance_m REAL NOT NULL DEFAULT 0, total_ms INTEGER NOT NULL DEFAULT 0,
             moving_ms INTEGER NOT NULL DEFAULT 0, stopped_ms INTEGER NOT NULL DEFAULT 0,
-            paused_ms INTEGER NOT NULL DEFAULT 0, max_speed_mps REAL, note TEXT NOT NULL DEFAULT '',
+            paused_ms INTEGER NOT NULL DEFAULT 0, max_speed_mps REAL, note TEXT NOT NULL DEFAULT '', custom_mode_name TEXT,
             average_speed_moving_mps REAL, average_speed_total_mps REAL, start_latitude REAL, start_longitude REAL,
             end_latitude REAL, end_longitude REAL, elevation_gain_m REAL, calories_estimate REAL
         )""".trimIndent())
@@ -90,7 +90,7 @@ class JourneyDatabase internal constructor(context: Context) :
         db.execSQL("CREATE INDEX idx_samples_journey_id ON location_samples(journey_id, id)")
         db.execSQL("""CREATE TABLE journey_segments (
             id INTEGER PRIMARY KEY AUTOINCREMENT, journey_id INTEGER NOT NULL,
-            mode INTEGER NOT NULL, started_at INTEGER NOT NULL, ended_at INTEGER,
+            mode INTEGER NOT NULL, started_at INTEGER NOT NULL, ended_at INTEGER, custom_mode_name TEXT,
             FOREIGN KEY(journey_id) REFERENCES journeys(id) ON DELETE CASCADE
         )""".trimIndent())
     }
@@ -126,18 +126,22 @@ class JourneyDatabase internal constructor(context: Context) :
         if (oldVersion < 5) {
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_samples_journey_id ON location_samples(journey_id, id)")
         }
+        if (oldVersion < 6) {
+            db.execSQL("ALTER TABLE journeys ADD COLUMN custom_mode_name TEXT")
+            db.execSQL("ALTER TABLE journey_segments ADD COLUMN custom_mode_name TEXT")
+        }
     }
 
-    fun createJourney(mode: Int): Long {
+    fun createJourney(mode: Int, name: String = "Journey", customModeName: String? = null): Long {
         val now = System.currentTimeMillis()
         val db = writableDatabase
         db.beginTransaction()
         try {
             val id = db.insertOrThrow("journeys", null, ContentValues().apply {
-                put("name", "Journey"); put("mode", mode); put("started_at", now); put("status", 1)
+                put("name", name.trim().take(80).ifBlank { "Journey" }); put("mode", mode); put("started_at", now); put("status", 1); put("custom_mode_name", customModeName?.trim()?.take(50)?.takeIf { mode == 7 && it.isNotBlank() })
             })
             db.insertOrThrow("journey_segments", null, ContentValues().apply {
-                put("journey_id", id); put("mode", mode); put("started_at", now)
+                put("journey_id", id); put("mode", mode); put("started_at", now); put("custom_mode_name", customModeName?.trim()?.take(50)?.takeIf { mode == 7 && it.isNotBlank() })
             })
             db.setTransactionSuccessful()
             return id
@@ -196,16 +200,16 @@ class JourneyDatabase internal constructor(context: Context) :
             return id
         } finally { db.endTransaction() }
     }
-    fun changeMode(journeyId: Long, mode: Int) {
+    fun changeMode(journeyId: Long, mode: Int, customModeName: String? = null) {
         val db = writableDatabase
         val now = System.currentTimeMillis()
         db.beginTransaction()
         try {
             db.execSQL("UPDATE journey_segments SET ended_at = ? WHERE journey_id = ? AND ended_at IS NULL", arrayOf(now, journeyId))
             db.insertOrThrow("journey_segments", null, ContentValues().apply {
-                put("journey_id", journeyId); put("mode", mode); put("started_at", now)
+                put("journey_id", journeyId); put("mode", mode); put("started_at", now); put("custom_mode_name", customModeName?.trim()?.take(50)?.takeIf { mode == 7 && it.isNotBlank() })
             })
-            db.update("journeys", ContentValues().apply { put("mode", mode) }, "id = ?", arrayOf(journeyId.toString()))
+            db.update("journeys", ContentValues().apply { put("mode", mode); put("custom_mode_name", customModeName?.trim()?.take(50)?.takeIf { mode == 7 && it.isNotBlank() }) }, "id = ?", arrayOf(journeyId.toString()))
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
     }
@@ -330,7 +334,7 @@ class JourneyDatabase internal constructor(context: Context) :
     fun recentJourneys(limit: Int = 100): List<JourneyRecord> {
         val rows = mutableListOf<JourneyRecord>()
         readableDatabase.rawQuery(
-            "SELECT id,name,mode,started_at,ended_at,status,distance_m,total_ms,moving_ms,stopped_ms,paused_ms,max_speed_mps,note,average_speed_moving_mps,average_speed_total_mps,start_latitude,start_longitude,end_latitude,end_longitude,elevation_gain_m,calories_estimate,EXISTS(SELECT 1 FROM location_samples WHERE location_samples.journey_id=journeys.id AND validation_status='imported') FROM journeys ORDER BY id DESC LIMIT ?",
+            "SELECT id,name,mode,started_at,ended_at,status,distance_m,total_ms,moving_ms,stopped_ms,paused_ms,max_speed_mps,note,average_speed_moving_mps,average_speed_total_mps,start_latitude,start_longitude,end_latitude,end_longitude,elevation_gain_m,calories_estimate,EXISTS(SELECT 1 FROM location_samples WHERE location_samples.journey_id=journeys.id AND validation_status='imported'),custom_mode_name FROM journeys ORDER BY id DESC LIMIT ?",
             arrayOf(limit.toString())
         ).use { c ->
             while (c.moveToNext()) rows += JourneyRecord(
@@ -346,7 +350,8 @@ class JourneyDatabase internal constructor(context: Context) :
                 if (c.isNull(18)) null else c.getDouble(18),
                 if (c.isNull(19)) null else c.getDouble(19),
                 if (c.isNull(20)) null else c.getDouble(20),
-                c.getInt(21) == 1
+                c.getInt(21) == 1,
+                if (c.isNull(22)) null else c.getString(22)
             )
         }
         return rows
@@ -361,13 +366,14 @@ class JourneyDatabase internal constructor(context: Context) :
     fun journeySegments(journeyId: Long): List<JourneySegmentRecord> {
         val result = mutableListOf<JourneySegmentRecord>()
         readableDatabase.rawQuery(
-            "SELECT mode,started_at,ended_at FROM journey_segments WHERE journey_id=? ORDER BY id ASC",
+            "SELECT mode,started_at,ended_at,custom_mode_name FROM journey_segments WHERE journey_id=? ORDER BY id ASC",
             arrayOf(journeyId.toString())
         ).use { cursor ->
             while (cursor.moveToNext()) result += JourneySegmentRecord(
                 mode = cursor.getInt(0),
                 startedAt = cursor.getLong(1),
-                endedAt = if (cursor.isNull(2)) null else cursor.getLong(2)
+                endedAt = if (cursor.isNull(2)) null else cursor.getLong(2),
+                customModeName = if (cursor.isNull(3)) null else cursor.getString(3)
             )
         }
         return result
@@ -542,7 +548,7 @@ class JourneyDatabase internal constructor(context: Context) :
     }
 
     companion object {
-        private const val DATABASE_VERSION = 5
+        private const val DATABASE_VERSION = 6
         @Volatile private var instance: JourneyDatabase? = null
         fun get(context: Context): JourneyDatabase = instance ?: synchronized(this) {
             instance ?: JourneyDatabase(context.applicationContext).also { instance = it }

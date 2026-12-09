@@ -1,6 +1,6 @@
 # MTrack
 
-MTrack is an offline-first Android GPS journey tracker built from the Smart GPS Tracker product requirements. The legacy repository remains separate and untouched.
+MTrack is an offline-first Android GPS journey tracker built from the Smart GPS Tracker product requirements. The legacy repository remains separate and untouched. Its actual Compose screens, shared components, and theme source are the UI/UX source of truth for this rebuild; MTrack must preserve their layout and interaction flow rather than redesign them.
 
 ## Product constraints
 

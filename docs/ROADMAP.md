@@ -89,3 +89,17 @@ A checkbox is complete only when backed by code and evidence. Source implementat
 ## Definition of done
 
 MTrack is ready for private owner testing when every PRD Initial Release behavior that can be verified in code is implemented, current branch-head CI and emulator instrumentation pass, and an installable debug APK is uploaded. The owner's actual phone tests determine final personal-use acceptance. Signed release artifacts, support contact, public privacy-policy hosting, store assets, and publishing remain deferred until public distribution is approved.
+
+
+## Phase 4 — Restore original Smart GPS Tracker UI/UX
+- [x] Inspect the untouched legacy app's real screen, component, and theme sources.
+- [x] Restore the idle Home mode selector as the original 4×2 icon grid with red selection state.
+- [x] Restore the optional journey-title input and pass it through the Android service into SQLite.
+- [x] Rebuild the bottom navigation dock and active Home information hierarchy toward the legacy layout.
+- [ ] Port and visually verify History, Journey Detail, Comparison, Statistics, and Settings against the legacy source.
+- [ ] Restore and verify original typography assets.
+- [ ] Run screenshot-based visual regression on representative phone dimensions and all supported themes/languages.
+- [ ] Pass full CI and emulator tests on the exact final commit.
+- [ ] Complete physical-device tracking, background, recovery, TTS, widget, battery, and export QA.
+
+Phase 4 is not complete until every item above has evidence. A build alone is not UI/UX acceptance.
