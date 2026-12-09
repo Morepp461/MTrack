@@ -162,12 +162,15 @@ impl GpsFilter {
         let sensor_speed_kmh = reliable_sensor_speed_kmh(current, mode);
 
         let Some(previous) = previous else {
-            // A first fix is only the route origin. It has no displacement
-            // evidence, so a noisy sensor speed must not start movement.
+            // Match Smart GPS Tracker: the first accepted fix establishes the
+            // route origin, while a reliable Android speed may initialize the
+            // moving-state estimate without adding distance.
+            let initial_speed_kmh = sensor_speed_kmh;
             return SampleDecision::Accepted {
                 segment_distance_m: 0.0,
-                derived_speed_mps: None,
-                is_moving_sample: false,
+                derived_speed_mps: initial_speed_kmh.map(|speed| speed / 3.6),
+                is_moving_sample: initial_speed_kmh
+                    .is_some_and(|speed| speed >= movement_threshold_kmh),
             };
         };
 
@@ -199,21 +202,35 @@ impl GpsFilter {
             return SampleDecision::Rejected(RejectionReason::ImplausibleMovement);
         }
 
-        // A displacement smaller than the receiver's reported accuracy
-        // remains plausible GPS jitter, even when a short sampling interval
-        // makes its derived speed look high. Require movement evidence beyond
-        // the accuracy radius before updating distance or movement statistics.
-        let accuracy_floor_m = accuracy_m.max(mode.min_displacement_m());
-        let is_moving = distance_m >= accuracy_floor_m
-            && implied_speed_kmh >= movement_threshold_kmh
-            && sensor_speed_kmh.is_none_or(|sensor_speed| sensor_speed >= movement_threshold_kmh);
-        if !is_moving {
+        // Port the original Smart GPS Tracker drift rule. The accuracy
+        // radius is scaled to 45%, then bounded by the transport-mode minimum
+        // displacement. A low/absent sensor speed plus low implied speed
+        // identifies stationary drift; otherwise the original validator may
+        // accept a sample using either reliable sensor speed or displacement.
+        let accuracy_floor_m = (accuracy_m * 0.45).max(mode.min_displacement_m());
+        let looks_stationary = distance_m < accuracy_floor_m
+            && match sensor_speed_kmh {
+                Some(sensor_speed) => sensor_speed < movement_threshold_kmh,
+                None => implied_speed_kmh < movement_threshold_kmh * 1.5,
+            };
+        if looks_stationary {
             self.recent_speeds_kmh.clear();
             return SampleDecision::Rejected(RejectionReason::StationaryNoiseDrift);
         }
 
         let candidate_speed_kmh = sensor_speed_kmh.unwrap_or(implied_speed_kmh);
         let bounded_speed_kmh = candidate_speed_kmh.clamp(0.0, max_speed_kmh);
+        let is_moving =
+            bounded_speed_kmh >= movement_threshold_kmh || distance_m >= accuracy_floor_m;
+        if !is_moving {
+            self.recent_speeds_kmh.clear();
+            return SampleDecision::Accepted {
+                segment_distance_m: 0.0,
+                derived_speed_mps: Some(0.0),
+                is_moving_sample: false,
+            };
+        }
+
         self.push_speed(bounded_speed_kmh);
         let smoothed_speed_kmh =
             self.recent_speeds_kmh.iter().sum::<f64>() / self.recent_speeds_kmh.len() as f64;
@@ -345,7 +362,7 @@ mod tests {
     }
 
     #[test]
-    fn first_fix_does_not_start_moving_from_sensor_speed_alone() {
+    fn first_fix_uses_reliable_sensor_speed_without_adding_distance() {
         let mut first = sample(0.0, 0.0, 1_000);
         first.reported_speed_mps = Some(0.72);
         let mut filter = GpsFilter::default();
@@ -353,43 +370,52 @@ mod tests {
             filter.evaluate(None, first, TransportMode::Bicycle),
             SampleDecision::Accepted {
                 segment_distance_m: 0.0,
-                derived_speed_mps: None,
-                is_moving_sample: false
+                derived_speed_mps: Some(0.72),
+                is_moving_sample: true
             }
         );
     }
 
     #[test]
-    fn sensor_speed_alone_cannot_override_low_coordinate_derived_speed() {
+    fn sensor_speed_behavior_matches_original_validator_below_accuracy_floor() {
         let previous = sample(0.0, 0.0, 1_000);
         let mut current = sample(0.0, 0.000_02, 6_000);
         current.reported_speed_mps = Some(0.72);
         let mut filter = GpsFilter::default();
-        assert_eq!(
+        assert!(matches!(
             filter.evaluate(Some(previous), current, TransportMode::Bicycle),
-            SampleDecision::Rejected(RejectionReason::StationaryNoiseDrift)
-        );
+            SampleDecision::Accepted {
+                is_moving_sample: true,
+                segment_distance_m,
+                ..
+            } if segment_distance_m > 0.0
+        ));
     }
 
     #[test]
-    fn walking_gps_jitter_inside_reported_accuracy_does_not_count_as_movement() {
+    fn walking_displacement_above_scaled_but_below_full_accuracy_floor_counts_as_movement() {
         let previous = sample(0.0, 0.0, 1_000);
-        // Approximately 3.3 m in 5 seconds looks like 2.4 km/h, but remains
-        // inside a 5 m accuracy radius and must not be treated as walking.
-        let current = sample(0.0, 0.000_03, 6_000);
+        // Approximately 4 m in 15 seconds is slower than the walking
+        // threshold but exceeds the original 3 m effective floor. A full
+        // 5 m accuracy floor would incorrectly reject this sample.
+        let current = sample(0.0, 0.000_036, 16_000);
         let mut filter = GpsFilter::default();
 
-        assert_eq!(
+        assert!(matches!(
             filter.evaluate(Some(previous), current, TransportMode::Walking),
-            SampleDecision::Rejected(RejectionReason::StationaryNoiseDrift)
-        );
+            SampleDecision::Accepted {
+                is_moving_sample: true,
+                segment_distance_m,
+                ..
+            } if segment_distance_m > 3.0 && segment_distance_m < 5.0
+        ));
     }
 
     #[test]
-    fn stationary_coordinate_drift_is_not_overridden_by_a_sensor_speed_spike() {
+    fn low_sensor_speed_stationary_drift_is_rejected() {
         let previous = sample(0.0, 0.0, 1_000);
-        let mut current = sample(0.0, 0.000_09, 16_000);
-        current.reported_speed_mps = Some(0.72);
+        let mut current = sample(0.0, 0.000_018, 16_000);
+        current.reported_speed_mps = Some(0.1);
         let mut filter = GpsFilter::default();
         assert_eq!(
             filter.evaluate(Some(previous), current, TransportMode::Bicycle),

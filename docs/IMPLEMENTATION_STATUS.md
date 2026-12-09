@@ -13,7 +13,7 @@ This document separates code implementation from verified behavior. A feature is
 - [x] Rust journey engine with monotonic elapsed-time accounting, separate moving/stopped/paused time, manual pause/resume/stop, auto-pause, and auto-resume confirmation.
 - [x] Live stopwatch snapshot cadence is 1 second; the Compose client already polls persisted tracking state every 1 second.
 - [x] Port original AutoPauseController semantics: 20-second stationary delay, 3 stationary samples to pause, 2 moving samples to resume, one-sample tick fallback when GPS fixes stop, and auto-paused time counted as stopped time rather than manual pause time.
-- [x] Port the original LocationValidator rules into Rust: mode-specific movement thresholds, minimum displacement floors, realistic speed ceilings, accuracy-aware stationary-noise rejection, Android sensor-speed corroboration, and Balanced/High Accuracy accuracy limits. Stationary-noise samples are rejected before route/history/statistics persistence. The first fix establishes the route origin only; a sensor-speed spike alone cannot start movement. Subsequent low-displacement fixes also require coordinate-derived speed to corroborate a reported sensor speed, preventing stationary GPS drift from polluting live statistics. Validated/smoothed Rust speed, not raw Android sensor speed, is persisted for journey charts.
+- [x] Port the original Smart GPS Tracker LocationValidator rules into Rust: mode-specific movement thresholds, minimum displacement floors, realistic speed ceilings, the original 45%-of-reported-accuracy stationary-noise floor, reliable Android sensor-speed handling, first-fix speed initialization, and Balanced/High Accuracy accuracy limits. Valid non-moving samples add zero distance and zero speed. Exact rules and intentional monotonic-clock difference are recorded in `docs/GPS_PARITY_AUDIT.md`; physical GPS behavior remains unverified.
 - [x] Stationary duplicate GPS fixes contribute to stopped-time detection and can trigger Auto Pause; manual-pause callbacks are rejected without changing route distance.
 - [x] Current speed becomes unavailable after 12 seconds without a valid GPS fix; the Android service advances the Rust clock every 1 second and refreshes the notification when stale speed is cleared. A Rust regression test covers the 12-second engine threshold.
 - [x] JNI bridge between Kotlin and Rust.
@@ -66,6 +66,8 @@ This document separates code implementation from verified behavior. A feature is
 - [x] Exact tested branch-head and workflow run IDs recorded. The PR #21 Android-CI debug APK SHA-256 is `9c0df2f05071ee46145a2bed4d6e0e30b58bee6ad2724ae099880a8b5126bee8` (contains `arm64-v8a` and `x86_64` Rust JNI libraries).
 
 ## Not yet verified on a physical device
+
+- [ ] Re-run the GPS parity regression matrix against the updated Rust filter on a real Android device; record short-displacement walking behavior and stationary-drift distance delta.
 
 - [ ] JNI library loading and Rust calls on physical arm64 Android hardware.
 - [ ] Outdoor GPS accuracy, urban/weak-signal behavior, and all eight transport modes.
@@ -122,3 +124,13 @@ MTrack is ready for private owner testing when every PRD Initial Release behavio
 - [ ] Complete physical-device QA on the owner's Android device. This cannot be inferred from CI.
 
 The source-level UI port is implemented, but visual screenshot parity and physical-device interaction QA remain open. MTrack is not yet declared ready for daily use or public release.
+
+## GPS parity follow-up (2026-12-10)
+
+- [x] Created branch `fix/strict-smart-gps-parity-qa` from the latest stacked UI/tracking/documentation branch.
+- [x] Restored the original 45% accuracy-scaled displacement floor and original movement classification in the Rust GPS filter.
+- [x] Restored original first-fix reliable sensor-speed initialization without adding route distance.
+- [x] Added/updated Rust regression cases for first-fix speed, short walking displacement, low-speed stationary drift, and mode-specific movement thresholds.
+- [x] Added `docs/GPS_PARITY_AUDIT.md` documenting source behavior, deliberate monotonic-time handling, and required validation.
+- [ ] Latest branch-head Android CI and Debug APK workflows must pass before this branch is eligible for merge.
+- [ ] Physical-device GPS parity and full device QA remain mandatory and have not been performed by CI.

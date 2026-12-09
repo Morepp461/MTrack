@@ -48,6 +48,36 @@ For each suitable mode:
 - [ ] Change transport mode during a journey and confirm the journey remains continuous with separate history segments.
 - [ ] Open journey details and verify every mode segment is listed in chronological order with its start/end timestamps.
 
+## Original GPS behavior parity
+
+Run this section on the same phone/build used for the rest of device QA. Compare MTrack results with the original Smart GPS Tracker using equivalent route conditions; do not use fabricated journey history as evidence.
+
+- [ ] Confirm Balanced rejects fixes worse than 55 m accuracy and High Accuracy rejects fixes worse than 35 m.
+- [ ] Confirm a first valid fix records the route origin with zero distance; a reliable sensor speed may initialize moving-state without adding distance.
+- [ ] Confirm a short walking displacement above the original `max(accuracy × 0.45, 3 m)` floor is not systematically discarded.
+- [ ] Confirm displacement below the effective floor with low sensor speed is rejected as stationary drift.
+- [ ] Confirm a valid sample below the movement threshold adds zero distance and does not increase moving time.
+- [ ] Confirm mode-specific thresholds and speed ceilings for all eight modes.
+- [ ] Stand still outdoors for 10 minutes; record any distance added, moving time, rejected-sample count, and GPS accuracy.
+- [ ] Walk a measured short route (at least 500 m); compare MTrack distance with a measured reference and the original app under similar conditions.
+- [ ] Repeat in an urban/obstructed environment and record weak-signal behavior.
+- [ ] Verify current/average/maximum speed do not retain rejected spikes.
+- [ ] Verify pause/resume and mode changes create route breaks without adding distance across gaps.
+
+GPS parity execution record:
+
+- MTrack commit SHA:
+- Original Smart GPS Tracker commit SHA:
+- Device model / Android / OEM firmware:
+- GPS profile:
+- Transport mode:
+- Route/environment:
+- Reference distance:
+- MTrack distance:
+- Original app distance:
+- Stationary test distance delta:
+- Notes / screenshots:
+
 ## Stopwatch and pause behavior
 
 - [ ] Start, pause, resume, and stop a journey.
