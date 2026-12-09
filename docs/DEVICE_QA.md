@@ -103,10 +103,10 @@ GPS parity execution record:
 - [ ] Tap notification Stop and confirm a confirmation dialog opens; Cancel must keep tracking active, while confirming must finish and save the journey.
 - [ ] Verify the app-open notification action.
 - [ ] Enable Battery Saver and record any OS/OEM restrictions.
-- [ ] Simulate process termination using an approved test method; reopen MTrack and verify Recover / Finish / Discard.
+- [ ] Simulate process termination using an approved test method; reopen MTrack and verify Recover / Finish / Discard. Selecting Recover must restart GPS tracking automatically, exclude downtime, and use a fresh route origin.
 - [ ] After several GPS fixes, terminate the process and recover; verify saved route points, distance, durations, and average speeds agree without losing the last committed sample.
 - [ ] Verify the first accepted GPS point after recovery begins a new route segment and no line bridges the process/device downtime.
-- [ ] Restart the device, open MTrack, verify interrupted-session recovery, then record another sample and confirm the combined route, latest-sample summary, journey segment timeline, elevation gain, and exports remain in insertion order across the elapsed-realtime reset.
+- [ ] Restart the device, open MTrack, verify interrupted-session recovery resumes GPS tracking automatically, then record another sample and confirm downtime is excluded, the first fix creates a route break without a distance spike, and the combined route, latest-sample summary, journey segment timeline, elevation gain, and exports remain in insertion order across the elapsed-realtime reset.
 - [ ] Confirm downtime while the process or device was unavailable is not counted as moving time.
 - [ ] Confirm force-stop and power-off limitations are communicated honestly.
 
