@@ -160,7 +160,7 @@ impl JourneyEngine {
             stopped_duration_ms: 0,
             paused_duration_ms: 0,
             max_speed_mps: None,
-            stationary_since_elapsed_ms: None,
+            stationary_since_elapsed_ms: Some(elapsed_realtime_ms),
             moving_confirmation_count: 0,
             accepted_samples: 0,
             rejected_samples: 0,
@@ -373,13 +373,19 @@ impl JourneyEngine {
                 self.accepted_samples = self.accepted_samples.saturating_add(1);
                 self.last_sample = Some(sample);
                 if let Some(speed) = derived_speed_mps {
-                    self.total_distance_m += segment_distance_m;
-                    self.current_speed_mps = Some(speed);
-                    self.max_speed_mps = Some(self.max_speed_mps.map_or(speed, |v| v.max(speed)));
                     if speed >= self.config.movement_threshold_mps {
+                        // Only validated movement contributes to distance and speed
+                        // statistics. Low-speed GPS drift must not become a journey.
+                        self.total_distance_m += segment_distance_m;
+                        self.current_speed_mps = Some(speed);
+                        self.max_speed_mps = Some(self.max_speed_mps.map_or(speed, |v| v.max(speed)));
                         self.moving_confirmation_count =
                             self.moving_confirmation_count.saturating_add(1);
-                        self.stationary_since_elapsed_ms = None;
+                        if self.stationary_since_elapsed_ms.take().is_some() {
+                            let delta = elapsed_realtime_ms.saturating_sub(previous_clock_elapsed_ms);
+                            self.stopped_duration_ms = self.stopped_duration_ms.saturating_sub(delta);
+                            self.moving_duration_ms = self.moving_duration_ms.saturating_add(delta);
+                        }
                         if self.status == JourneyStatus::PausedAuto
                             && self.config.auto_resume_enabled
                             && self.moving_confirmation_count
@@ -390,8 +396,13 @@ impl JourneyEngine {
                         }
                     } else {
                         self.moving_confirmation_count = 0;
-                        self.stationary_since_elapsed_ms
-                            .get_or_insert(elapsed_realtime_ms);
+                        if self.stationary_since_elapsed_ms.is_none() {
+                            let delta = elapsed_realtime_ms.saturating_sub(previous_clock_elapsed_ms);
+                            self.moving_duration_ms = self.moving_duration_ms.saturating_sub(delta);
+                            self.stopped_duration_ms = self.stopped_duration_ms.saturating_add(delta);
+                            self.stationary_since_elapsed_ms = Some(elapsed_realtime_ms);
+                        }
+                        self.current_speed_mps = Some(0.0);
                     }
                 } else {
                     self.current_speed_mps = None;
@@ -615,7 +626,7 @@ mod tests {
     fn repeated_duplicate_location_samples_trigger_auto_pause() {
         let mut auto_config = config();
         auto_config.auto_pause_enabled = true;
-        auto_config.auto_pause_threshold_ms = 5_000;
+        auto_config.auto_pause_threshold_ms = 10_000;
         auto_config.movement_threshold_mps = 1.0;
         let mut engine =
             JourneyEngine::start(auto_config, TransportMode::Walking, 10_000, 100).unwrap();
@@ -714,6 +725,27 @@ mod tests {
 
         let stale = engine.tick(32_001).unwrap();
         assert_eq!(stale.current_speed_mps, None);
+    }
+
+    #[test]
+    fn low_speed_gps_drift_does_not_change_distance_or_movement_statistics() {
+        let mut engine =
+            JourneyEngine::start(JourneyConfig::default(), TransportMode::Bicycle, 10_000, 100)
+                .unwrap();
+        engine
+            .ingest_location(location(0.0, 0.0, 1_000), 1_000)
+            .unwrap();
+
+        // About 0.67 m/s (2.4 km/h): below the configured movement threshold.
+        let update = engine
+            .ingest_location(location(0.0, 0.000_03, 6_000), 6_000)
+            .unwrap();
+
+        assert_eq!(update.snapshot.total_distance_m, 0.0);
+        assert_eq!(update.snapshot.max_speed_mps, None);
+        assert_eq!(update.snapshot.moving_duration_ms, 0);
+        assert!(update.snapshot.stopped_duration_ms >= 5_000);
+        assert_eq!(update.snapshot.current_speed_mps, Some(0.0));
     }
 
     #[test]
