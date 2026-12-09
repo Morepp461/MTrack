@@ -835,7 +835,7 @@ mod tests {
         );
         assert_eq!(update.snapshot.total_distance_m, 0.0);
         assert_eq!(update.snapshot.moving_duration_ms, 0);
-        assert_eq!(update.snapshot.max_speed_mps, 0.0);
+        assert_eq!(update.snapshot.max_speed_mps, None);
         assert_eq!(update.snapshot.current_speed_mps, Some(0.0));
     }
 
