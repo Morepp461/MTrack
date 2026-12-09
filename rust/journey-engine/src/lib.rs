@@ -409,7 +409,9 @@ impl JourneyEngine {
                                 self.stopped_duration_ms.saturating_add(delta);
                             self.stationary_since_elapsed_ms = Some(elapsed_realtime_ms);
                         }
-                        self.current_speed_mps = Some(0.0);
+                        // Below-threshold GPS velocity is ambiguous: expose it as
+                        // unavailable rather than presenting a noisy value as real speed.
+                        self.current_speed_mps = None;
                     }
                 } else {
                     self.current_speed_mps = None;
@@ -756,7 +758,7 @@ mod tests {
         assert_eq!(update.snapshot.max_speed_mps, None);
         assert_eq!(update.snapshot.moving_duration_ms, 0);
         assert!(update.snapshot.stopped_duration_ms >= 5_000);
-        assert_eq!(update.snapshot.current_speed_mps, Some(0.0));
+        assert_eq!(update.snapshot.current_speed_mps, None);
     }
 
     #[test]
