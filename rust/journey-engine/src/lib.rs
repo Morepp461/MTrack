@@ -396,18 +396,16 @@ impl JourneyEngine {
                 if is_moving_sample {
                     self.stationary_since_elapsed_ms = None;
                     self.stationary_sample_count = 0;
-                    self.moving_confirmation_count =
-                        self.moving_confirmation_count.saturating_add(1);
 
                     if self.status == JourneyStatus::PausedAuto {
+                        self.moving_confirmation_count =
+                            self.moving_confirmation_count.saturating_add(1);
                         if self.config.auto_resume_enabled
                             && self.moving_confirmation_count
                                 >= self.config.auto_resume_confirmation_samples
                         {
                             self.status = JourneyStatus::Tracking;
                             self.is_moving = true;
-                            self.stationary_since_elapsed_ms = None;
-                            self.stationary_sample_count = 0;
                             self.moving_confirmation_count = 0;
                             self.total_distance_m += segment_distance_m;
                             if let Some(speed) = derived_speed_mps {
@@ -417,6 +415,7 @@ impl JourneyEngine {
                         }
                     } else {
                         self.is_moving = true;
+                        self.moving_confirmation_count = 0;
                         self.total_distance_m += segment_distance_m;
                         if let Some(speed) = derived_speed_mps {
                             self.max_speed_mps =
@@ -446,7 +445,10 @@ impl JourneyEngine {
             }
         }
 
-        self.maybe_auto_pause(elapsed_realtime_ms, self.config.auto_pause_required_samples);
+        self.maybe_auto_pause(
+            elapsed_realtime_ms,
+            self.config.auto_pause_required_samples,
+        );
 
         Ok(LocationUpdate {
             decision,
