@@ -1244,7 +1244,6 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
     var editNote by remember { mutableStateOf("") }
     var editNoteMode by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
-    var confirmDeleteAll by remember { mutableStateOf(false) }
     var exportTarget by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
     var detailTarget by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
     var pendingGpx by remember { mutableStateOf<id.morepp.mtrack.export.ImportedGpx?>(null) }
@@ -1375,11 +1374,6 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary
             )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { gpxImporter.launch(arrayOf("application/gpx+xml", "application/xml", "text/xml")) }) {
-                Text(tr("Impor GPX", "Import GPX", language))
-            }
         }
         OutlinedTextField(
             value = searchQuery,
@@ -2032,41 +2026,6 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
                 }) { Text(tr("Simpan", "Save", language)) }
             },
             dismissButton = { TextButton(onClick = { editing = null }) { Text(tr("Batal", "Cancel", language)) } }
-        )
-    }
-
-    if (confirmDeleteAll) {
-        AlertDialog(
-            onDismissRequest = { confirmDeleteAll = false },
-            title = { Text(tr("Hapus semua perjalanan?", "Delete all journeys?", language)) },
-            text = {
-                Text(tr(
-                    "Semua riwayat, rute GPS, dan segmen perjalanan di perangkat akan dihapus. Pengaturan aplikasi tidak akan berubah.",
-                    "All journey history, GPS routes, and journey segments on this device will be deleted. App settings will remain unchanged.",
-                    language
-                ))
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    scope.launch {
-                        val hasActiveJourney = withContext(Dispatchers.IO) { db.activeJourney() != null }
-                        if (hasActiveJourney) {
-                            Toast.makeText(context, tr("Selesaikan atau buang perjalanan aktif terlebih dahulu.", "Finish or discard the active journey first.", language), Toast.LENGTH_LONG).show()
-                        } else {
-                            withContext(Dispatchers.IO) { db.deleteAllJourneys() }
-                            rows.clear()
-                            selected.clear()
-                            detailTarget = null
-                            pendingDelete = null
-                            Toast.makeText(context, tr("Semua perjalanan dihapus.", "All journeys deleted.", language), Toast.LENGTH_SHORT).show()
-                        }
-                        confirmDeleteAll = false
-                    }
-                }) { Text(tr("Hapus semua", "Delete all", language)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDeleteAll = false }) { Text(tr("Batal", "Cancel", language)) }
-            }
         )
     }
 
