@@ -234,6 +234,7 @@ impl JourneyEngine {
             paused_duration_ms,
             max_speed_mps,
             stationary_since_elapsed_ms: None,
+            last_stationary_sample_elapsed_ms: None,
             stationary_sample_count: 0,
             moving_confirmation_count: 0,
             is_moving: false,
@@ -325,8 +326,7 @@ impl JourneyEngine {
         self.last_sample = None;
         self.filter.reset_speed_history();
         self.is_moving = false;
-        self.stationary_since_elapsed_ms = None;
-        self.stationary_sample_count = 0;
+        self.reset_stationary_evidence();
         self.moving_confirmation_count = 0;
         Ok(self.snapshot())
     }
@@ -354,8 +354,7 @@ impl JourneyEngine {
         self.filter.reset_speed_history();
         self.current_speed_mps = None;
         self.is_moving = false;
-        self.stationary_since_elapsed_ms = None;
-        self.stationary_sample_count = 0;
+        self.reset_stationary_evidence();
         self.moving_confirmation_count = 0;
         Ok(self.snapshot())
     }
