@@ -30,6 +30,11 @@ import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.TwoWheeler
 import androidx.compose.material.icons.filled.Train
+import androidx.compose.material.icons.filled.GpsFixed
+import androidx.compose.material.icons.filled.GpsNotFixed
+import androidx.compose.material.icons.filled.GpsOff
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.foundation.Canvas
@@ -438,15 +443,16 @@ private fun HomeScreen(
     onMode: (Int, String) -> Unit, onStart: (String, String) -> Unit, onPause: () -> Unit,
     onResume: () -> Unit, onStop: () -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
     var journeyTitle by remember { mutableStateOf("") }
     var customModeName by remember { mutableStateOf("") }
     var activeCustomModeName by remember { mutableStateOf("") }
-    var showCustomModeDialog by remember { mutableStateOf(false) }
-    var customModeDraft by remember { mutableStateOf("") }
+    var showSwitchModeDialog by remember { mutableStateOf(false) }
+    var nextMode by remember { mutableIntStateOf(mode) }
+    var nextCustomModeName by remember { mutableStateOf("") }
     val points = remember { mutableStateListOf<RoutePoint>() }
     var loadedJourneyId by remember { mutableLongStateOf(-1L) }
     var lastLoadedSampleId by remember { mutableLongStateOf(0L) }
+
     LaunchedEffect(ui.journeyId, ui.totalMs / 5_000L) {
         when {
             ui.journeyId <= 0 -> {
@@ -478,24 +484,47 @@ private fun HomeScreen(
 
     val idle = ui.status == 0 || ui.status == 4
     LaunchedEffect(ui.journeyId, ui.mode) {
-        activeCustomModeName = if (ui.journeyId > 0 && ui.mode == 7) withContext(Dispatchers.IO) { db.journeyById(ui.journeyId)?.customModeName.orEmpty() } else ""
+        activeCustomModeName = if (ui.journeyId > 0 && ui.mode == 7) {
+            withContext(Dispatchers.IO) { db.journeyById(ui.journeyId)?.customModeName.orEmpty() }
+        } else ""
     }
+
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
+        Modifier
+            .widthIn(max = 680.dp)
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         if (idle) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("MTrack", style = MaterialTheme.typography.headlineMedium.copy(fontSize = 36.sp, fontWeight = FontWeight.Normal), color = MaterialTheme.colorScheme.onBackground)
-                Text(tr("Siap Merekam", "Ready to record", language), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "MTrack",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    tr("Siap Merekam", "Ready to record", language),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            GlassPanel(modifier = Modifier.fillMaxWidth(), accentBorder = true, cornerShape = RoundedCornerShape(30.dp)) {
-                Column(Modifier.padding(22.dp)) {
-                    Text(tr("Pilih Moda Transportasi", "Choose Transport Mode", language), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal), color = MaterialTheme.colorScheme.onSurface)
-                    Spacer(Modifier.height(14.dp))
+
+            GlassPanel(modifier = Modifier.fillMaxWidth(), accentBorder = true) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(
+                        tr("Pilih Moda Transportasi", "Choose Transport Mode", language),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(12.dp))
                     val labels = modeNames(language)
                     for (row in 0..1) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             for (column in 0..3) {
                                 val index = row * 4 + column
                                 val selected = mode == index
@@ -509,180 +538,410 @@ private fun HomeScreen(
                                     6 -> Icons.Default.Train
                                     else -> Icons.Default.Explore
                                 }
+                                val shape = RoundedCornerShape(14.dp)
                                 Surface(
-                                    modifier = Modifier.weight(1f).height(94.dp).clickable { onMode(index, if (index == 7) customModeName else "") },
-                                    shape = RoundedCornerShape(20.dp),
-                                    color = if (selected) Red else MaterialTheme.colorScheme.surfaceVariant,
-                                    border = BorderStroke(1.dp, if (selected) Red else MaterialTheme.colorScheme.outline)
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(58.dp)
+                                        .clip(shape)
+                                        .clickable { onMode(index, if (index == 7) customModeName else "") },
+                                    shape = shape,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                                    },
+                                    border = BorderStroke(
+                                        if (selected) 1.5.dp else 1.dp,
+                                        if (selected) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                                    )
                                 ) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                        Icon(icon, contentDescription = labels.getOrElse(index) { "" }, tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(28.dp))
-                                        Spacer(Modifier.height(5.dp))
-                                        Text(labels.getOrElse(index) { "" }, color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Icon(
+                                            icon,
+                                            contentDescription = labels.getOrElse(index) { "" },
+                                            tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                        Spacer(Modifier.height(3.dp))
+                                        Text(
+                                            labels.getOrElse(index) { "" },
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
                             }
                         }
-                        if (row == 0) Spacer(Modifier.height(2.dp))
+                        if (row == 0) Spacer(Modifier.height(8.dp))
                     }
+
                     if (mode == 7) {
                         Spacer(Modifier.height(12.dp))
                         OutlinedTextField(
                             value = customModeName,
                             onValueChange = { customModeName = it.take(50) },
-                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text(tr("Nama moda kustom", "Custom mode name", language)) },
+                            placeholder = { Text(tr("Contoh: Skuter, Perahu", "e.g. Scooter, Boat", language)) },
                             singleLine = true,
-                            placeholder = { Text(tr("Nama moda kustom", "Custom mode name", language), color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Red, unfocusedBorderColor = MaterialTheme.colorScheme.outline, focusedTextColor = MaterialTheme.colorScheme.onSurface, unfocusedTextColor = MaterialTheme.colorScheme.onSurface, cursorColor = MaterialTheme.colorScheme.primary)
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
-                    Spacer(Modifier.height(22.dp))
+
+                    Spacer(Modifier.height(14.dp))
                     OutlinedTextField(
                         value = journeyTitle,
                         onValueChange = { journeyTitle = it.take(80) },
-                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(tr("Judul Perjalanan (Opsional)", "Journey Name (Optional)", language)) },
+                        placeholder = { Text(tr("Misalnya: Rumah ke Kantor", "e.g. Home to Office", language)) },
                         singleLine = true,
-                        placeholder = { Text(tr("Judul Perjalanan (Opsional)", "Journey Title (Optional)", language), color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Red,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                            cursorColor = Red
-                        )
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(10.dp))
                     Text(
-                        tr("Anda dapat mengganti moda transportasi kapan saja tanpa menghentikan tracking.",
-                            "You can change transport mode at any time without stopping tracking.", language),
-                        style = MaterialTheme.typography.bodyMedium,
+                        tr(
+                            "Anda dapat mengganti moda transportasi kapan saja tanpa menghentikan tracking.",
+                            "You can change transport mode at any time without stopping tracking.",
+                            language
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
+
             Button(
-                onClick = { onStart(journeyTitle.trim(), customModeName.trim()); journeyTitle = "" },
-                modifier = Modifier.fillMaxWidth().height(58.dp),
-                shape = RoundedCornerShape(22.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Red, contentColor = MaterialTheme.colorScheme.onPrimary)
+                onClick = {
+                    onStart(journeyTitle.trim(), customModeName.trim())
+                    journeyTitle = ""
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                contentPadding = PaddingValues(vertical = 18.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
             ) {
-                Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(26.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(tr("Mulai Perjalanan", "Start Journey", language), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium))
+                Icon(Icons.Default.PlayArrow, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    tr("Mulai Perjalanan", "Start Journey", language),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
             }
         } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(11.dp).background(Red, CircleShape))
-                Spacer(Modifier.width(9.dp))
-                Text("MTrack", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black), color = MaterialTheme.colorScheme.onSurface)
-                Spacer(Modifier.weight(1f))
-                Surface(color = statusColor(ui.status).copy(alpha = 0.15f), shape = CircleShape) {
-                    Text(statusLabel(ui.status, language), color = statusColor(ui.status), modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
-                }
+            val activeModeLabel = if (mode == 7 && activeCustomModeName.isNotBlank()) {
+                activeCustomModeName
+            } else {
+                modeName(mode, language)
             }
-            Text(
-                tr("GPS: " + gpsStatusLabel(ui.gpsStatus, language), "GPS: " + gpsStatusLabel(ui.gpsStatus, language), language),
-                style = MaterialTheme.typography.labelMedium,
-                color = when (ui.gpsStatus) { 1 -> Color(0xFF43A047); 2 -> Color(0xFFFFA000); 3 -> Red; else -> MaterialTheme.colorScheme.onSurfaceVariant }
-            )
-            val powerManager = LocalContext.current.getSystemService(PowerManager::class.java)
-            if (powerManager.isPowerSaveMode) {
-                Text(tr("Battery Saver aktif. Pembatasan sistem dapat memengaruhi tracking di latar belakang.",
-                    "Battery Saver is active. System restrictions may affect background tracking.", language),
-                    style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFA000))
+            val gpsColor = when (ui.gpsStatus) {
+                1 -> Color(0xFF43A047)
+                2 -> Color(0xFFFFA000)
+                3 -> Red
+                else -> Color(0xFFFFA000)
             }
-            GlassPanel(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                    Text(tr("Moda perjalanan", "Transport mode", language), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(8.dp))
-                    Box {
-                        OutlinedButton(onClick = { expanded = true }, shape = RoundedCornerShape(28.dp)) {
-                            Text(if (mode == 7 && activeCustomModeName.isNotBlank()) activeCustomModeName + "  ▾" else modeName(mode, language) + "  ▾")
-                        }
-                        DropdownMenu(expanded, { expanded = false }) {
-                            modeNames(language).forEachIndexed { index, name ->
-                                DropdownMenuItem(text = { Text(name) }, onClick = {
-                                expanded = false
-                                if (index == 7) { customModeDraft = activeCustomModeName; showCustomModeDialog = true }
-                                else onMode(index, "")
-                            })
-                            }
-                        }
-                    }
-                    if (showCustomModeDialog) {
-                        AlertDialog(
-                            onDismissRequest = { showCustomModeDialog = false },
-                            title = { Text(tr("Moda kustom", "Custom mode", language)) },
-                            text = {
-                                OutlinedTextField(
-                                    value = customModeDraft,
-                                    onValueChange = { customModeDraft = it.take(50) },
-                                    singleLine = true,
-                                    label = { Text(tr("Nama moda", "Mode name", language)) }
-                                )
+            val gpsIcon = when (ui.gpsStatus) {
+                1 -> Icons.Default.GpsFixed
+                3 -> Icons.Default.GpsOff
+                else -> Icons.Default.GpsNotFixed
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    color = statusColor(ui.status).copy(alpha = 0.18f),
+                    shape = RoundedCornerShape(999.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Icon(
+                            imageVector = when (mode) {
+                                0 -> Icons.AutoMirrored.Filled.DirectionsWalk
+                                1 -> Icons.AutoMirrored.Filled.DirectionsRun
+                                2 -> Icons.AutoMirrored.Filled.DirectionsBike
+                                3 -> Icons.Default.TwoWheeler
+                                4 -> Icons.Default.DirectionsCar
+                                5 -> Icons.Default.DirectionsBus
+                                6 -> Icons.Default.Train
+                                else -> Icons.Default.Explore
                             },
-                            confirmButton = {
-                                TextButton(onClick = {
-                                    onMode(7, customModeDraft.trim())
-                                    activeCustomModeName = customModeDraft.trim()
-                                    showCustomModeDialog = false
-                                }) { Text(tr("Simpan", "Save", language)) }
-                            },
-                            dismissButton = { TextButton(onClick = { showCustomModeDialog = false }) { Text(tr("Batal", "Cancel", language)) } }
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            "$activeModeLabel • ${statusLabel(ui.status, language)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
-                    Spacer(Modifier.height(14.dp))
-                    Text(formatDuration(ui.totalMs), style = MaterialTheme.typography.displayLarge.copy(fontSize = 48.sp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                    Text(tr("TOTAL DURASI", "TOTAL DURATION", language), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+
+                Surface(
+                    color = gpsColor.copy(alpha = 0.16f),
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, gpsColor.copy(alpha = 0.45f))
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    ) {
+                        Box(Modifier.size(7.dp).background(gpsColor, CircleShape))
+                        Spacer(Modifier.width(6.dp))
+                        Icon(gpsIcon, contentDescription = null, tint = gpsColor, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            gpsStatusLabel(ui.gpsStatus, language),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = gpsColor
+                        )
+                    }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                Metric(tr("Jarak", "Distance", language), distanceText(ui.distanceM, units), Modifier.weight(1f))
-                Metric(tr("Kecepatan", "Speed", language), ui.currentSpeedMps?.let { speedText(it, units) } ?: "—", Modifier.weight(1f))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                Metric(tr("Rata-rata bergerak", "Moving average", language), ui.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—", Modifier.weight(1f))
-                Metric(tr("Rata-rata total", "Total average", language), ui.averageSpeedTotalMps?.let { speedText(it, units) } ?: "—", Modifier.weight(1f))
-                Metric(tr("Maksimum", "Maximum", language), ui.maxSpeedMps?.let { speedText(it, units) } ?: "—", Modifier.weight(1f))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                Metric(tr("Bergerak", "Moving", language), formatDuration(ui.movingMs), Modifier.weight(1f))
-                Metric(tr("Berhenti", "Stopped", language), formatDuration(ui.stoppedMs), Modifier.weight(1f))
-                Metric(tr("Jeda", "Paused", language), formatDuration(ui.pausedMs), Modifier.weight(1f))
-            }
-            GlassPanel(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(tr("Rute perjalanan", "Journey route", language), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                        Spacer(Modifier.weight(1f))
-                        Text(points.size.toString() + " GPS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+            if (ui.gpsStatus == 2) {
+                Surface(
+                    color = Color(0xFFFFA000).copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFFFA000), modifier = Modifier.size(18.dp))
+                        Text(
+                            tr("Sinyal GPS lemah. Akurasi jarak dan kecepatan dapat berkurang.", "GPS signal is weak. Distance and speed accuracy may be reduced.", language),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                     }
+                }
+            }
+
+            GlassPanel(modifier = Modifier.fillMaxWidth(), accentBorder = true) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text(
+                        tr("TOTAL DURASI", "TOTAL DURATION", language),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        formatDuration(ui.totalMs),
+                        style = MaterialTheme.typography.displayLarge.copy(
+                            fontSize = 44.sp,
+                            fontFamily = MTrackTypography.displayLarge.fontFamily
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                     Spacer(Modifier.height(8.dp))
-                    LiveMap(points, ui.status == 1, language, Modifier.fillMaxWidth().height(230.dp))
-                    Text(tr("Peta memerlukan internet. Perekaman GPS tetap berjalan offline.",
-                        "The map needs internet. GPS recording continues offline.", language),
-                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        Column {
+                            Text(
+                                tr("Jarak", "Distance", language),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                distanceText(ui.distanceM, units),
+                                style = MaterialTheme.typography.headlineMedium.copy(
+                                    fontFamily = MTrackTypography.displayLarge.fontFamily,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            )
+                        }
+                        FilledTonalButton(
+                            onClick = {
+                                nextMode = mode
+                                nextCustomModeName = activeCustomModeName
+                                showSwitchModeDialog = true
+                            },
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(tr("Ganti Moda", "Switch Mode", language))
+                        }
+                    }
                 }
             }
-            when (ui.status) {
-                1 -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(onClick = onPause, modifier = Modifier.weight(1f).height(56.dp), colors = ButtonDefaults.buttonColors(containerColor = Red)) {
-                        Icon(Icons.Default.Pause, null); Spacer(Modifier.width(6.dp)); Text(tr("Jeda", "Pause", language))
-                    }
-                    OutlinedButton(onClick = onStop, modifier = Modifier.weight(1f).height(56.dp)) {
-                        Icon(Icons.Default.Stop, null); Spacer(Modifier.width(6.dp)); Text(tr("Selesai", "Stop", language))
-                    }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Metric(
+                    tr("Kecepatan saat ini", "Current speed", language),
+                    ui.currentSpeedMps?.let { speedText(it, units) } ?: "—",
+                    Modifier.weight(1f),
+                    highlight = true
+                )
+                Metric(
+                    tr("Rata-rata bergerak", "Moving average", language),
+                    ui.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—",
+                    Modifier.weight(1f)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Metric(
+                    tr("Maksimum", "Maximum", language),
+                    ui.maxSpeedMps?.let { speedText(it, units) } ?: "—",
+                    Modifier.weight(1f)
+                )
+                Metric(
+                    tr("Bergerak", "Moving", language),
+                    formatDuration(ui.movingMs),
+                    Modifier.weight(1f)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Metric(
+                    tr("Berhenti", "Stopped", language),
+                    formatDuration(ui.stoppedMs),
+                    Modifier.weight(1f)
+                )
+                Metric(
+                    tr("Jeda", "Paused", language),
+                    formatDuration(ui.pausedMs),
+                    Modifier.weight(1f)
+                )
+            }
+
+            LiveMap(
+                points,
+                ui.status == 1,
+                language,
+                Modifier.fillMaxWidth().height(230.dp)
+            )
+
+            val isPaused = ui.status == 2 || ui.status == 3
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                FilledTonalButton(
+                    onClick = { if (isPaused) onResume() else onPause() },
+                    shape = RoundedCornerShape(16.dp),
+                    contentPadding = PaddingValues(vertical = 16.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
+                        contentDescription = null
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        tr(if (isPaused) "Lanjutkan" else "Jeda", if (isPaused) "Resume" else "Pause", language),
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
-                else -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(onClick = onResume, modifier = Modifier.weight(1f).height(56.dp), colors = ButtonDefaults.buttonColors(containerColor = Red)) {
-                        Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text(tr("Lanjutkan", "Resume", language))
-                    }
-                    OutlinedButton(onClick = onStop, modifier = Modifier.weight(1f).height(56.dp)) {
-                        Icon(Icons.Default.Stop, null); Spacer(Modifier.width(6.dp)); Text(tr("Selesai", "Stop", language))
-                    }
+                Button(
+                    onClick = onStop,
+                    shape = RoundedCornerShape(16.dp),
+                    contentPadding = PaddingValues(vertical = 16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Default.Stop, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        tr("Selesai", "Stop", language),
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }
+    }
+
+    if (showSwitchModeDialog) {
+        AlertDialog(
+            onDismissRequest = { showSwitchModeDialog = false },
+            title = { Text(tr("Ganti Moda Transportasi", "Change Transport Mode", language)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val labels = modeNames(language)
+                    for (row in 0..1) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                            for (column in 0..3) {
+                                val index = row * 4 + column
+                                val selected = nextMode == index
+                                val shape = RoundedCornerShape(12.dp)
+                                Surface(
+                                    modifier = Modifier.weight(1f).height(62.dp).clickable {
+                                        nextMode = index
+                                        if (index != 7) nextCustomModeName = ""
+                                    },
+                                    shape = shape,
+                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                    border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Text(labels.getOrElse(index) { "" }, style = MaterialTheme.typography.labelSmall, color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (nextMode == 7) {
+                        OutlinedTextField(
+                            value = nextCustomModeName,
+                            onValueChange = { nextCustomModeName = it.take(50) },
+                            label = { Text(tr("Nama moda kustom", "Custom mode name", language)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onMode(nextMode, if (nextMode == 7) nextCustomModeName.trim() else "")
+                        activeCustomModeName = if (nextMode == 7) nextCustomModeName.trim() else ""
+                        showSwitchModeDialog = false
+                    }
+                ) { Text(tr("Simpan", "Save", language)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSwitchModeDialog = false }) {
+                    Text(tr("Batal", "Cancel", language))
+                }
+            }
+        )
     }
 }
 
