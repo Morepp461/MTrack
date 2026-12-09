@@ -752,7 +752,7 @@ class TrackingService : Service(), LocationListener {
         private const val CHANNEL_ID = "mtrack_tracking"
         private const val NOTIFICATION_ID = 4101
         private const val MINUTE_MS = 60_000L
-        private const val TRACKING_TICK_MS = 5_000L
+        private const val TRACKING_TICK_MS = 1_000L
         private const val SAMPLING_ADJUSTMENT_COOLDOWN_MS = 10_000L
     }
 }
