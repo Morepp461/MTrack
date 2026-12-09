@@ -607,7 +607,7 @@ mod tests {
     }
 
     #[test]
-    fn restores_persisted_metrics_as_paused_and_resumes_without_counting_downtime() {
+    fn restores_persisted_metrics_as_tracking_without_counting_downtime_or_bridging_route_gap() {
         let restored = JourneyEngine::restore(
             config(),
             TransportMode::Car,
@@ -624,7 +624,7 @@ mod tests {
         .unwrap();
 
         let snapshot = restored.snapshot();
-        assert_eq!(snapshot.status, JourneyStatus::PausedManual);
+        assert_eq!(snapshot.status, JourneyStatus::Tracking);
         assert_eq!(snapshot.total_distance_m, 1_250.0);
         assert_eq!(snapshot.total_duration_ms, 30_000);
         assert_eq!(snapshot.moving_duration_ms, 20_000);
