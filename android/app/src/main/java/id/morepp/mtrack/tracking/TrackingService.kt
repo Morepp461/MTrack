@@ -78,12 +78,22 @@ class TrackingService : Service(), LocationListener {
                     TrackingState.setGpsStatus(this@TrackingService, nextGpsStatus)
                 }
 
-                // Tick the Rust clock frequently so a stale speed is cleared close
-                // to its 30-second deadline, not at the next one-minute refresh.
+                // Tick the Rust clock frequently so stale speed clears at its 12-second
+                // deadline, independently from notification refresh frequency.
                 val values = engine.nativeTick(nowElapsed)
                 if (values != null) {
+                    val currentJourneyStatus = values.getOrNull(0)?.toInt() ?: previousState.status
+                    val journeyStatusChanged = currentJourneyStatus != previousState.status
+                    if (previousState.status == 1 && currentJourneyStatus == 3) {
+                        routeBreakBeforeNextSample = true
+                    }
                     if (!persistSnapshot(values)) return
                     requestLocationUpdates()
+
+                    if (journeyStatusChanged) {
+                        updateNotification(values, gpsUnavailable = nextGpsStatus == GPS_UNAVAILABLE)
+                        if (currentJourneyStatus == 3) speakPauseAnnouncement(true)
+                    }
 
                     val totalDurationMs = values.getOrNull(2)?.coerceAtLeast(0L) ?: 0L
                     val notificationBucket = notificationIntervalBucket(totalDurationMs, notificationIntervalMinutes)
@@ -481,10 +491,15 @@ class TrackingService : Service(), LocationListener {
         ) ?: return
 
         val snapshot = values.copyOfRange(1, values.size)
+        val nextStatus = snapshot.getOrNull(0)?.toInt() ?: previousStatus
+        val accepted = values[0] == 1L
+        val recordRouteFix = accepted && (previousStatus == 1 || nextStatus == 1)
+        if ((previousStatus == 1 && nextStatus == 3) || (previousStatus == 3 && nextStatus == 1)) {
+            routeBreakBeforeNextSample = true
+        }
         val validCoordinates = location.latitude.isFinite() && location.longitude.isFinite() &&
             location.latitude in -90.0..90.0 && location.longitude in -180.0..180.0
-        if (validCoordinates) {
-            val accepted = values[0] == 1L
+        if (validCoordinates && (!accepted || recordRouteFix)) {
             try {
                 database.appendLocation(
                     journeyId, location.latitude, location.longitude, location.time,
@@ -494,12 +509,12 @@ class TrackingService : Service(), LocationListener {
                     if (location.hasBearing()) location.bearing else null,
                     location.elapsedRealtimeNanos / 1_000_000L,
                     if (Build.VERSION.SDK_INT >= 26 && location.hasVerticalAccuracy()) location.verticalAccuracyMeters else null,
-                    validationStatus = if (accepted) "accepted" else "rejected",
-                    rejectionReason = if (accepted) null else "gps_filter_rejected",
+                    validationStatus = if (recordRouteFix) "accepted" else "rejected",
+                    rejectionReason = if (recordRouteFix) null else "gps_filter_rejected",
                     snapshotValues = snapshot,
-                    routeBreakBefore = accepted && routeBreakBeforeNextSample
+                    routeBreakBefore = recordRouteFix && routeBreakBeforeNextSample
                 )
-                if (accepted) routeBreakBeforeNextSample = false
+                if (recordRouteFix) routeBreakBeforeNextSample = false
             } catch (error: Exception) {
                 Log.e(TAG, "Unable to persist GPS sample and journey snapshot; stopping tracking safely", error)
                 stopForStorageFailure()
