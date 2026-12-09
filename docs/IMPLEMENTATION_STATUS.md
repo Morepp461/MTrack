@@ -12,7 +12,8 @@ This document separates code implementation from verified behavior. A feature is
 - [x] Rust GPS engine with coordinate/range checks, accuracy validation, duplicate filtering, mode-aware plausibility checks, and Haversine distance.
 - [x] Rust journey engine with monotonic elapsed-time accounting, separate moving/stopped/paused time, manual pause/resume/stop, auto-pause, and auto-resume confirmation.
 - [x] Live stopwatch snapshot cadence is 1 second; the Compose client already polls persisted tracking state every 1 second.
-- [x] A new journey begins in the stationary/unknown-movement state. GPS samples below the configured movement threshold do not add distance or maximum speed, current speed is shown as unavailable, and time is classified as stopped rather than moving. Regression coverage includes low-speed GPS drift while stationary.
+- [x] Port original AutoPauseController semantics: 20-second stationary delay, 3 stationary samples to pause, 2 moving samples to resume, one-sample tick fallback when GPS fixes stop, and auto-paused time counted as stopped time rather than manual pause time.
+- [x] Port the original LocationValidator rules into Rust: mode-specific movement thresholds, minimum displacement floors, realistic speed ceilings, accuracy-aware stationary-noise rejection, Android sensor-speed corroboration, and Balanced/High Accuracy accuracy limits. Stationary-noise samples are rejected before route/history/statistics persistence.
 - [x] Stationary duplicate GPS fixes contribute to stopped-time detection and can trigger Auto Pause; manual-pause callbacks are rejected without changing route distance.
 - [x] Current speed becomes unavailable after 30 seconds without a valid GPS fix; the Android service advances the Rust clock every 1 second and refreshes the notification when stale speed is cleared. A Rust regression test covers the engine threshold.
 - [x] JNI bridge between Kotlin and Rust.
