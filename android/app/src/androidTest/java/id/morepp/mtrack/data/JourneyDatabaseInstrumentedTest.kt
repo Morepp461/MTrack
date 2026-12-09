@@ -222,6 +222,47 @@ class JourneyDatabaseInstrumentedTest {
     }
 
     @Test
+    fun manualPauseRouteBreakDoesNotAddDistanceOrElevationAcrossTheGap() {
+        val id = database.createJourney(mode = 0)
+        database.appendLocation(
+            id, -7.950, 112.620, 1_800_000_000_000, 5f, 100.0, null, null,
+            elapsedRealtimeMs = 1_000, verticalAccuracyM = 4f
+        )
+        database.appendLocation(
+            id, -7.960, 112.630, 1_800_000_600_000, 5f, 180.0, null, null,
+            elapsedRealtimeMs = 2_000, verticalAccuracyM = 4f, routeBreakBefore = true
+        )
+        database.appendLocation(
+            id, -7.961, 112.631, 1_800_000_610_000, 5f, 182.0, null, null,
+            elapsedRealtimeMs = 12_000, verticalAccuracyM = 4f
+        )
+
+        val route = database.routePoints(id)
+        val samples = database.exportSamples(id)
+        assertEquals(3, route.size)
+        assertTrue(route[1].breakBefore)
+        assertTrue(!route[2].breakBefore)
+        assertTrue(samples[1].routeBreakBefore)
+        assertEquals(null, database.journeyById(id)!!.elevationGainM)
+    }
+
+    @Test
+    fun importedJourneyExcludesDistanceBetweenSeparateGpxTrackSegments() {
+        val id = database.importJourney(
+            "Separated GPX",
+            listOf(
+                ImportedRoutePoint(-7.950, 112.620, 1_800_000_000_000, 0, null),
+                ImportedRoutePoint(-7.960, 112.630, 1_800_000_300_000, 1_000, null, breakBefore = true),
+                ImportedRoutePoint(-7.961, 112.631, 1_800_000_310_000, 11_000, null)
+            )
+        )
+
+        val route = database.routePoints(id)
+        assertTrue(route[1].breakBefore)
+        assertTrue(database.journeyById(id)!!.distanceM < 200.0)
+    }
+
+    @Test
     fun elevationGainUsesOnlyReliableAcceptedAltitudeSamplesAndDeadband() {
         val id = database.createJourney(mode = 0)
         database.appendLocation(
