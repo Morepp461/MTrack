@@ -795,6 +795,24 @@ mod tests {
     }
 
     #[test]
+    fn first_gps_fix_does_not_start_moving_from_sensor_speed_alone() {
+        let mut engine = JourneyEngine::start(config(), TransportMode::Bicycle, 10_000, 100).unwrap();
+        let mut first = location(0.0, 0.0, 11_000);
+        first.reported_speed_mps = Some(0.72);
+        let update = engine.ingest_location(first, 1_000).unwrap();
+
+        assert!(matches!(
+            update.decision,
+            SampleDecision::Accepted {
+                is_moving_sample: false,
+                ..
+            }
+        ));
+        assert_eq!(update.snapshot.moving_duration_ms, 0);
+        assert_eq!(update.snapshot.current_speed_mps, None);
+    }
+
+    #[test]
     fn low_speed_gps_drift_does_not_change_distance_or_movement_statistics() {
         let mut engine = JourneyEngine::start(
             JourneyConfig::default(),
