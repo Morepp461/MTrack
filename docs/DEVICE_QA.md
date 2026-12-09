@@ -63,7 +63,8 @@ For each suitable mode:
 - [ ] Start tracking and switch to another app.
 - [ ] Start tracking and lock the screen for at least 10 minutes.
 - [ ] Verify the ongoing notification remains present and updates in place.
-- [ ] Verify notification Pause / Resume / Stop actions.
+- [ ] Verify notification Pause / Resume actions.
+- [ ] Tap notification Stop and confirm a confirmation dialog opens; Cancel must keep tracking active, while confirming must finish and save the journey.
 - [ ] Verify the app-open notification action.
 - [ ] Enable Battery Saver and record any OS/OEM restrictions.
 - [ ] Simulate process termination using an approved test method; reopen MTrack and verify Recover / Finish / Discard.

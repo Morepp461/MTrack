@@ -471,7 +471,7 @@ class TrackingService : Service(), LocationListener {
             .apply {
                 if (warningText == null) {
                     addAction(0, pauseLabel, servicePendingIntent(pauseAction, 1))
-                    addAction(0, "Stop", servicePendingIntent(ACTION_STOP, 2))
+                    addAction(0, "Stop", stopConfirmationPendingIntent())
                 }
             }
             .build()
@@ -489,6 +489,16 @@ class TrackingService : Service(), LocationListener {
     private fun servicePendingIntent(action: String, requestCode: Int): PendingIntent =
         PendingIntent.getService(
             this, requestCode, Intent(this, TrackingService::class.java).setAction(action),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+    private fun stopConfirmationPendingIntent(): PendingIntent =
+        PendingIntent.getActivity(
+            this,
+            2,
+            Intent(this, MainActivity::class.java)
+                .putExtra(MainActivity.EXTRA_CONFIRM_STOP, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 

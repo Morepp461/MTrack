@@ -83,7 +83,12 @@ import org.osmdroid.views.overlay.Polyline
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MTrackApp() }
+        val confirmStopFromNotification = intent.getBooleanExtra(EXTRA_CONFIRM_STOP, false)
+        setContent { MTrackApp(initialConfirmStop = confirmStopFromNotification) }
+    }
+
+    companion object {
+        const val EXTRA_CONFIRM_STOP = "id.morepp.mtrack.extra.CONFIRM_STOP"
     }
 }
 
@@ -92,7 +97,7 @@ private val Dark = darkColorScheme(primary = Red, background = Color(0xFF101010)
 private val Light = lightColorScheme(primary = Color(0xFFC62828), background = Color(0xFFF4F4F4), surface = Color.White)
 
 @Composable
-private fun MTrackApp() {
+private fun MTrackApp(initialConfirmStop: Boolean = false) {
     val context = LocalContext.current
     val currentView = LocalView.current
     val prefs = remember { context.getSharedPreferences("mtrack_tracking", 0) }
@@ -114,7 +119,7 @@ private fun MTrackApp() {
     var gpsProfile by remember { mutableStateOf(prefs.getString("gps_profile", "balanced") ?: "balanced") }
     var autoPause by remember { mutableStateOf(prefs.getBoolean("auto_pause_enabled", true)) }
     var autoResume by remember { mutableStateOf(prefs.getBoolean("auto_resume_enabled", true)) }
-    var confirmStop by remember { mutableStateOf(false) }
+    var confirmStop by remember { mutableStateOf(initialConfirmStop) }
     var recoveryJourney by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
     val db = remember { JourneyDatabase.get(context) }
 
