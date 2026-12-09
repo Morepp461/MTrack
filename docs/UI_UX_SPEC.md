@@ -104,3 +104,40 @@ Use accessible labels, adequate touch targets, readable contrast, scalable text,
 ## 8. Visual audit deliverable
 
 Before implementing full Compose screens, create a screen-by-screen comparison checklist against the legacy app/reference screenshots. Record differences and obtain approval for any unavoidable platform-driven change.
+
+
+## 9. Verified legacy implementation source
+
+The authoritative implementation reference is the untouched original repository: [Morepp461/Smart-GPS-Tracker-](https://github.com/Morepp461/Smart-GPS-Tracker-), not generic GPS-app patterns and not the first MTrack Compose draft.
+
+Reference files inspected:
+- `app/src/main/java/com/example/ui/screens/HomeTrackingScreen.kt` — complete idle and active Home screen flow.
+- `app/src/main/java/com/example/ui/components/GlassComponents.kt` — glass surfaces, eight-mode 4×2 selector, mode icons, GPS status badge, and metric tiles.
+- `app/src/main/java/com/example/ui/theme/Color.kt`, `Theme.kt`, and `Type.kt` — original palette, shapes, and typography.
+- `app/src/main/java/com/example/ui/screens/HistoryScreen.kt`, `JourneyDetailScreen.kt`, `JourneyComparisonScreen.kt`, `StatisticsScreen.kt`, and `SettingsScreen.kt` — remaining screen references.
+
+### Home idle state parity checklist
+- [x] Brand header and ready-to-record subtitle.
+- [x] Accent-bordered glass configuration card.
+- [x] Eight transport modes in a 4×2 icon grid; selected mode uses the red accent.
+- [x] Optional custom-mode input appears only for Other / Custom.
+- [x] Optional journey title field.
+- [x] Multi-mode hint remains visible.
+- [x] Full-width red Start Journey action.
+
+### Active Home state parity checklist
+- [x] Brand/status header and GPS state.
+- [x] Current transport mode can be changed without ending the journey.
+- [x] Large elapsed-time hero and distance/speed telemetry.
+- [x] Moving, stopped, and paused time remain separate.
+- [x] Live route map and OSM attribution remain present.
+- [x] Pause/Resume and confirmed Stop remain available.
+
+### Remaining visual parity work
+- [ ] Compare all MTrack History, Journey Detail, Comparison, Statistics, and Settings screens against their exact legacy implementations.
+- [ ] Port original typography assets and verify font scaling/fallback behavior.
+- [ ] Capture screenshots on matching viewport sizes and resolve spacing, colors, shapes, and icon differences.
+- [ ] Verify dark, light, and system themes; Indonesian and English layouts.
+- [ ] Run interaction tests for every visible action after visual porting.
+
+A completed checklist item means the source implementation was ported, not that physical-device screenshot QA has passed. Do not close the remaining work without screenshot and interaction evidence.
