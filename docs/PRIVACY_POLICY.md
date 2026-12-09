@@ -10,7 +10,7 @@ Deleting a journey in the app deletes its local journey, route samples, and tran
 
 ## Location permission and use
 
-MTrack requests approximate or precise location permission so it can record a journey while the user is tracking. Location is processed on-device to calculate route distance, speed, elapsed time, and journey summaries. Tracking can continue through an Android foreground location service while the user has an active session.
+MTrack requires precise location permission to record a GPS journey while the user is tracking. Android may present approximate and precise choices together, but approximate-only access is not sufficient to start a recording. Location is processed on-device to calculate route distance, speed, elapsed time, and journey summaries. Tracking can continue through an Android foreground location service while the user has an active session.
 
 The app does not intentionally upload raw GPS coordinates or saved journey history to an MTrack server.
 
@@ -27,7 +27,7 @@ If enabled, MTrack uses the Android Text-to-Speech service selected on the devic
 ## Permissions
 
 MTrack may request:
-- Location: record the route and calculate journey metrics.
+- Precise location: record the route and calculate journey metrics. Approximate-only access is not accepted for recording.
 - Notifications: show the ongoing journey notification and its controls.
 - Foreground service permission: keep an active journey visible and running under Android's foreground-service rules.
 - Internet: retrieve map tiles. Journey recording does not require internet access.
