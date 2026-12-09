@@ -322,6 +322,7 @@ class TrackingService : Service(), LocationListener {
                     else -> "ACTIVE"
                 }
                 database.changeMode(journeyId, mode, customModeName, segmentType, modeChangeEpochMs)
+                activeCustomModeName = customModeName.trim().takeIf { mode == RustJourneyEngine.MODE_OTHER && it.isNotEmpty() }
                 routeBreakBeforeNextSample = true
             } catch (error: Exception) {
                 Log.e(TAG, "Unable to persist transport mode change", error)
@@ -611,7 +612,7 @@ class TrackingService : Service(), LocationListener {
         routeBreakBeforeNextSample = true
         if (tracking && journeyId > 0L) {
             try {
-                database.switchSegment(journeyId, "ACTIVE", mode, customModeName, System.currentTimeMillis())
+                database.switchSegment(journeyId, "ACTIVE", mode, activeCustomModeName, System.currentTimeMillis())
             } catch (error: Exception) {
                 Log.e(TAG, "Unable to persist provider-change segment", error)
                 stopForStorageFailure()
