@@ -126,7 +126,7 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
     var language by remember { mutableStateOf(prefs.getString("language", "system") ?: "system") }
     var theme by remember { mutableStateOf(prefs.getString("theme", "system") ?: "system") }
     var units by remember { mutableStateOf(prefs.getString("units", "metric") ?: "metric") }
-    var notificationsEnabled by remember { mutableStateOf(prefs.getBoolean("notifications_enabled", true)) }
+    var notificationIntervalMinutes by remember { mutableIntStateOf(prefs.getInt("notification_interval_minutes", 1).coerceIn(1, 60)) }
     var tts by remember { mutableStateOf(prefs.getBoolean("tts_enabled", false)) }
     var ttsLanguage by remember { mutableStateOf(prefs.getString("tts_language", "id") ?: "id") }
     var ttsAnnouncePause by remember { mutableStateOf(prefs.getBoolean("tts_announce_pause", false)) }
@@ -243,7 +243,7 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
                         language = language,
                         theme = theme,
                         units = units,
-                        notificationsEnabled = notificationsEnabled,
+                        notificationIntervalMinutes = notificationIntervalMinutes,
                         tts = tts,
                         ttsLanguage = ttsLanguage,
                         ttsAnnouncePause = ttsAnnouncePause,
@@ -269,9 +269,9 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
                             units = value
                             prefs.edit().putString("units", value).apply()
                         },
-                        onNotifications = { value ->
-                            notificationsEnabled = value
-                            prefs.edit().putBoolean("notifications_enabled", value).apply()
+                        onNotificationIntervalChange = { value ->
+                            notificationIntervalMinutes = value
+                            prefs.edit().putInt("notification_interval_minutes", value).apply()
                             if (ui.status in 1..3) context.startService(
                                 Intent(context, TrackingService::class.java).setAction(TrackingService.ACTION_UPDATE_SETTINGS)
                             )
@@ -2271,7 +2271,7 @@ private fun SettingsScreen(
     language: String,
     theme: String,
     units: String,
-    notificationsEnabled: Boolean,
+    notificationIntervalMinutes: Int,
     tts: Boolean,
     ttsLanguage: String,
     ttsAnnouncePause: Boolean,
@@ -2285,7 +2285,7 @@ private fun SettingsScreen(
     onLanguage: (String) -> Unit,
     onTheme: (String) -> Unit,
     onUnits: (String) -> Unit,
-    onNotifications: (Boolean) -> Unit,
+    onNotificationIntervalChange: (Int) -> Unit,
     onDeleteAllData: () -> Unit,
     onTts: (Boolean) -> Unit,
     onTtsLanguage: (String) -> Unit,
@@ -2319,10 +2319,7 @@ private fun SettingsScreen(
                 SettingRadioOptionRow(tr("Ikuti sistem", "System default", language), theme == "system", { onTheme("system") })
                 SettingRadioOptionRow(tr("Terang", "Light", language), theme == "light", { onTheme("light") })
                 SettingRadioOptionRow(tr("Gelap", "Dark", language), theme == "dark", { onTheme("dark") })
-                Divider()
-                Text(tr("Satuan pengukuran", "Measurement units", language), fontWeight = FontWeight.SemiBold)
-                SettingRadioOptionRow(tr("Metrik (km, km/j, m)", "Metric (km, km/h, m)", language), units == "metric", { onUnits("metric") })
-                SettingRadioOptionRow(tr("Imperial (mi, mph, ft)", "Imperial (mi, mph, ft)", language), units == "imperial", { onUnits("imperial") })
+ 
             }
         }
 
@@ -2360,14 +2357,22 @@ private fun SettingsScreen(
 
         GlassPanel(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(tr("Notifikasi", "Notifications", language), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                SettingSwitch(
-                    tr("Aktifkan pembaruan notifikasi", "Enable notification updates", language),
-                    notificationsEnabled,
-                    onNotifications
-                )
+                Text(tr("Frekuensi Notifikasi", "Notification Frequency", language), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                Text(tr("Pilih seberapa sering ringkasan perjalanan diperbarui pada notifikasi.", "Choose how often the journey summary refreshes in the notification.", language), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                listOf(1, 5, 10, 30, 60).forEach { minutes ->
+                    val label = when (minutes) {
+                        1 -> tr("Setiap 1 menit", "Every 1 minute", language)
+                        5 -> tr("Setiap 5 menit", "Every 5 minutes", language)
+                        10 -> tr("Setiap 10 menit", "Every 10 minutes", language)
+                        30 -> tr("Setiap 30 menit", "Every 30 minutes", language)
+                        else -> tr("Setiap 1 jam", "Every 1 hour", language)
+                    }
+                    SettingRadioOptionRow(label, notificationIntervalMinutes == minutes) {
+                        onNotificationIntervalChange(minutes)
+                    }
+                }
                 Text(
-                    tr("Notifikasi layanan yang wajib selama tracking tetap ditampilkan oleh Android.", "Android still displays the required foreground-service notification while tracking.", language),
+                    tr("Notifikasi tracking yang diwajibkan Android tetap aktif selama perjalanan.", "Android's required foreground-service notification remains active during a journey.", language),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
