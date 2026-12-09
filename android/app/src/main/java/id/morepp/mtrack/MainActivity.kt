@@ -1877,11 +1877,21 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
                                     detailSegments.forEachIndexed { index, segment ->
                                         val segmentMode = segment.customModeName?.takeIf { segment.mode == 7 && it.isNotBlank() }
                                             ?: modeName(segment.mode, language)
+                                        val segmentStatus = when (segment.segmentType) {
+                                            "PAUSED_MANUAL" -> tr("Jeda manual", "Manual pause", language)
+                                            "PAUSED_AUTO" -> tr("Jeda otomatis", "Auto pause", language)
+                                            "ACTIVE" -> tr("Aktif", "Active", language)
+                                            else -> segment.segmentType
+                                        }
                                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 Icon(transportModeIcon(segment.mode), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                                                 Spacer(Modifier.width(8.dp))
-                                                Text((index + 1).toString() + ". " + segmentMode, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                                Text(
+                                                    (index + 1).toString() + ". " + segmentMode + " (" + segmentStatus + ")",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
                                             }
                                             Text(
                                                 DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(segment.startedAt)) +
