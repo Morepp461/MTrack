@@ -191,7 +191,7 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
                 when (tab) {
-                    1 -> HistoryScreen(db, language, units)
+                    1 -> HistoryScreen(db, language, units, ui.journeyId)
                     2 -> StatisticsScreen(db, ui, language, units)
                     3 -> SettingsScreen(
                         language = language,
@@ -658,7 +658,7 @@ private fun RoutePreview(points: List<RoutePoint>, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) {
+private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, refreshKey: Long) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val rows = remember { mutableStateListOf<id.morepp.mtrack.data.JourneyRecord>() }
@@ -743,12 +743,13 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) 
         scope.launch {
             val loaded = withContext(Dispatchers.IO) { db.recentJourneys() }
             rows.clear()
-            rows.addAll(loaded)
-            selected.retainAll(loaded.map { it.id }.toSet())
+            val completed = loaded.filter { it.endedAt != null }
+            rows.addAll(completed)
+            selected.retainAll(completed.map { it.id }.toSet())
         }
     }
 
-    LaunchedEffect(Unit) { reload() }
+    LaunchedEffect(refreshKey) { reload() }
     val comparison = rows.filter { it.id in selected }.take(2)
 
     Column(Modifier.fillMaxSize().padding(18.dp)) {
