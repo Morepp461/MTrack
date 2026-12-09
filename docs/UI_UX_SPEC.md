@@ -61,7 +61,7 @@ Theme: Light, Dark, System Default.
 - Unavailable values explicitly shown as unavailable.
 
 ### Settings
-- Language, theme, units, GPS profile, TTS enable/language/voice/test/spoken fields/pause announcement, auto pause/resume, notification preferences, widget preferences, privacy/data deletion.
+- Language, theme, GPS profile, Auto Pause/Resume, configurable notification refresh interval (1, 5, 10, 30, or 60 minutes), TTS enable/language/voice/test/spoken fields/pause announcement, battery guidance, and privacy/data deletion. Distance and speed remain metric (km and km/h).
 
 ### Recovery
 - Interrupted session summary and explicit Recover, Finish, Discard actions.
@@ -128,7 +128,9 @@ Reference files inspected:
 - [x] Home idle and active layouts now follow the original screen hierarchy: transport selector and optional title before start; active mode/GPS badges, duration-distance hero with mode switch, 2-column telemetry rows, route map, and pause/resume/stop controls. Removed the extra active-dashboard average-total tile.
 - [x] History restores the original compare-mode flow: comparison is explicitly entered, checkboxes appear only while selecting two journeys, and cancel/compare actions live in the header. The comparison result opens as a full-screen glass page with a top app bar and side-by-side metric values.
 - [x] Statistics restores the original aggregate layout: paired metric tiles, calories estimate, speed chart, and transport-mode distance breakdown.
-- [x] Settings are separated into legacy-style glass panels for Appearance & Language, GPS & Auto Pause, Voice Announcements, and Privacy & Device.
+- [x] Settings are separated into legacy-style glass panels for Appearance & Language, GPS & Auto Pause, Notification Frequency, Voice Announcements, and Privacy & Device.
+- [x] Restore the original notification interval choices (1, 5, 10, 30, and 60 minutes) and schedule refreshes by journey-duration buckets; TTS remains on its independent one-minute cadence.
+- [x] Remove the added Imperial unit selector from Settings; the rebuild's user-facing units remain metric to match the original app and PRD.
 - [x] Journey detail is a full-screen page with the original glass metric grid, metadata, speed/elevation charts, transport segments, notes, and export/share actions.
 - [x] Route map restores the original online OSM / offline vector fallback, route-break rendering, offline notice, attribution, and recenter control.
 - [x] Full-width red Start Journey action.
