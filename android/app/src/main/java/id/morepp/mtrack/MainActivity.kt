@@ -127,7 +127,8 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
     var mode by remember { mutableIntStateOf(ui.mode) }
     var language by remember { mutableStateOf(prefs.getString("language", "system") ?: "system") }
     var theme by remember { mutableStateOf(prefs.getString("theme", "system") ?: "system") }
-    var units by remember { mutableStateOf(prefs.getString("units", "metric") ?: "metric") }
+    var units by remember { mutableStateOf("metric") }
+    var notificationsEnabled by remember { mutableStateOf(prefs.getBoolean("notifications_enabled", true)) }
     var keepScreenOn by remember { mutableStateOf(prefs.getBoolean("keep_screen_on", false)) }
     var tts by remember { mutableStateOf(prefs.getBoolean("tts_enabled", false)) }
     var ttsIntervalMinutes by remember { mutableIntStateOf(prefs.getInt("tts_interval_minutes", 1)) }
@@ -250,6 +251,7 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
                         theme = theme,
                         units = units,
                         keepScreenOn = keepScreenOn,
+                        notificationsEnabled = notificationsEnabled,
                         tts = tts,
                         ttsIntervalMinutes = ttsIntervalMinutes,
                         ttsLanguage = ttsLanguage,
@@ -284,6 +286,23 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
                         onKeepScreenOn = { value ->
                             keepScreenOn = value
                             prefs.edit().putBoolean("keep_screen_on", value).apply()
+                        },
+                        onNotifications = { value ->
+                            notificationsEnabled = value
+                            prefs.edit().putBoolean("notifications_enabled", value).apply()
+                            if (ui.status in 1..3) context.startService(
+                                Intent(context, TrackingService::class.java).setAction(TrackingService.ACTION_UPDATE_SETTINGS)
+                            )
+                        },
+                        onDeleteAllData = {
+                            scope.launch {
+                                if (ui.status in 1..3) {
+                                    Toast.makeText(context, tr("Selesaikan perjalanan aktif sebelum menghapus semua data.", "Finish the active journey before deleting all data.", language), Toast.LENGTH_LONG).show()
+                                } else {
+                                    withContext(Dispatchers.IO) { db.deleteAllJourneys() }
+                                    Toast.makeText(context, tr("Semua data perjalanan telah dihapus.", "All journey data has been deleted.", language), Toast.LENGTH_SHORT).show()
+                                }
+                            }
                         },
                         onTts = { value ->
                             tts = value
@@ -1361,18 +1380,6 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
             OutlinedButton(onClick = { gpxImporter.launch(arrayOf("application/gpx+xml", "application/xml", "text/xml")) }) {
                 Text(tr("Impor GPX", "Import GPX", language))
             }
-            OutlinedButton(onClick = {
-                scope.launch {
-                    val hasActiveJourney = withContext(Dispatchers.IO) { db.activeJourney() != null }
-                    if (hasActiveJourney) {
-                        Toast.makeText(context, tr("Selesaikan atau buang perjalanan aktif terlebih dahulu.", "Finish or discard the active journey first.", language), Toast.LENGTH_LONG).show()
-                    } else {
-                        confirmDeleteAll = true
-                    }
-                }
-            }) {
-                Text(tr("Hapus semua", "Delete all", language))
-            }
         }
         OutlinedTextField(
             value = searchQuery,
@@ -2334,6 +2341,7 @@ private fun SettingsScreen(
     theme: String,
     units: String,
     keepScreenOn: Boolean,
+    notificationsEnabled: Boolean,
     tts: Boolean,
     ttsIntervalMinutes: Int,
     ttsLanguage: String,
@@ -2349,6 +2357,8 @@ private fun SettingsScreen(
     onTheme: (String) -> Unit,
     onUnits: (String) -> Unit,
     onKeepScreenOn: (Boolean) -> Unit,
+    onNotifications: (Boolean) -> Unit,
+    onDeleteAllData: () -> Unit,
     onTts: (Boolean) -> Unit,
     onTtsIntervalMinutes: (Int) -> Unit,
     onTtsLanguage: (String) -> Unit,
@@ -2363,6 +2373,7 @@ private fun SettingsScreen(
 ) {
     var expanded by remember { mutableStateOf(false) }
     var gpsExpanded by remember { mutableStateOf(false) }
+    var showDeleteAllDialog by remember { mutableStateOf(false) }
     val settingsContext = LocalContext.current
     Column(
         Modifier.widthIn(max = 720.dp).fillMaxSize().verticalScroll(rememberScrollState())
@@ -2374,38 +2385,14 @@ private fun SettingsScreen(
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(tr("Tampilan & Bahasa", "Appearance & Language", language), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                 Text(tr("Bahasa aplikasi", "App language", language), fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(onClick = { onLanguage("system") }) {
-                        Text(if (language == "system") "✓ " + tr("Sistem", "System", language) else tr("Sistem", "System", language))
-                    }
-                    OutlinedButton(onClick = { onLanguage("id") }) { Text(if (language == "id") "✓ Indonesia" else "Indonesia") }
-                    OutlinedButton(onClick = { onLanguage("en") }) { Text(if (language == "en") "✓ English" else "English") }
-                }
+                SettingRadioOptionRow(tr("Ikuti sistem", "System default", language), language == "system", { onLanguage("system") })
+                SettingRadioOptionRow("Indonesia", language == "id", { onLanguage("id") })
+                SettingRadioOptionRow("English", language == "en", { onLanguage("en") })
                 Divider()
                 Text(tr("Tema", "Theme", language), fontWeight = FontWeight.SemiBold)
-                Box {
-                    OutlinedButton(onClick = { expanded = true }) {
-                        Text(when (theme) { "dark" -> tr("Gelap", "Dark", language); "light" -> tr("Terang", "Light", language); else -> tr("Ikuti sistem", "System", language) })
-                    }
-                    DropdownMenu(expanded, { expanded = false }) {
-                        listOf("system", "dark", "light").forEach { value ->
-                            val label = when (value) {
-                                "system" -> tr("Ikuti sistem", "System", language)
-                                "dark" -> tr("Gelap", "Dark", language)
-                                else -> tr("Terang", "Light", language)
-                            }
-                            DropdownMenuItem(text = { Text(label) }, onClick = { onTheme(value); expanded = false })
-                        }
-                    }
-                }
-                Divider()
-                Text(tr("Satuan", "Units", language), fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { onUnits("metric") }) { Text(if (units == "metric") "✓ Metric" else "Metric") }
-                    OutlinedButton(onClick = { onUnits("imperial") }) { Text(if (units == "imperial") "✓ Imperial" else "Imperial") }
-                }
-                SettingSwitch(tr("Layar tetap menyala saat aplikasi terbuka", "Keep screen on while app is open", language), keepScreenOn, onKeepScreenOn)
-                Text(tr("Dapat meningkatkan konsumsi baterai.", "May increase battery consumption.", language), style = MaterialTheme.typography.bodySmall)
+                SettingRadioOptionRow(tr("Ikuti sistem", "System default", language), theme == "system", { onTheme("system") })
+                SettingRadioOptionRow(tr("Terang", "Light", language), theme == "light", { onTheme("light") })
+                SettingRadioOptionRow(tr("Gelap", "Dark", language), theme == "dark", { onTheme("dark") })
             }
         }
 
@@ -2438,6 +2425,22 @@ private fun SettingsScreen(
                     }
                     Switch(checked = autoResume, onCheckedChange = onAutoResume)
                 }
+            }
+        }
+
+        GlassPanel(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(tr("Notifikasi", "Notifications", language), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                SettingSwitch(
+                    tr("Aktifkan pembaruan notifikasi", "Enable notification updates", language),
+                    notificationsEnabled,
+                    onNotifications
+                )
+                Text(
+                    tr("Notifikasi layanan yang wajib selama tracking tetap ditampilkan oleh Android.", "Android still displays the required foreground-service notification while tracking.", language),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
 
@@ -2538,12 +2541,55 @@ private fun SettingsScreen(
                 )
                 Text(tr("Pengaturan baterai dapat membantu menjaga tracking berjalan di latar belakang.", "Battery settings can help keep tracking reliable in the background.", language), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = {
-                    val intent = Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${settingsContext.packageName}"))
-                    settingsContext.startActivity(intent)
+                    val intent = Intent(AndroidSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                    runCatching { settingsContext.startActivity(intent) }.onFailure {
+                        settingsContext.startActivity(
+                            Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${settingsContext.packageName}"))
+                        )
+                    }
                 }) { Text(tr("Bantuan pengaturan baterai aplikasi", "Open app battery settings", language)) }
+                Button(
+                    onClick = { showDeleteAllDialog = true },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Icon(Icons.Default.Delete, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(tr("Hapus semua data", "Delete all data", language))
+                }
                 Text("MTrack 0.1.0 · Morepp", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+    if (showDeleteAllDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteAllDialog = false },
+            title = { Text(tr("Hapus semua data?", "Delete all data?", language)) },
+            text = { Text(tr("Semua perjalanan, titik GPS, dan segmen moda yang tersimpan di perangkat akan dihapus permanen.", "All journeys, GPS samples, and transport segments stored on this device will be permanently deleted.", language)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteAllData()
+                        showDeleteAllDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text(tr("Hapus", "Delete", language)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteAllDialog = false }) { Text(tr("Batal", "Cancel", language)) }
+            }
+        )
+    }
+}
+
+@Composable
+private fun SettingRadioOptionRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(selected = selected, onClick = onClick)
+        Spacer(Modifier.width(6.dp))
+        Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
     }
 }
 
