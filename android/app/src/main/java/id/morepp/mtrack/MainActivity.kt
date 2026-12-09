@@ -441,6 +441,8 @@ private fun HomeScreen(
     var journeyTitle by remember { mutableStateOf("") }
     var customModeName by remember { mutableStateOf("") }
     var activeCustomModeName by remember { mutableStateOf("") }
+    var showCustomModeDialog by remember { mutableStateOf(false) }
+    var customModeDraft by remember { mutableStateOf("") }
     val points = remember { mutableStateListOf<RoutePoint>() }
     var loadedJourneyId by remember { mutableLongStateOf(-1L) }
     var lastLoadedSampleId by remember { mutableLongStateOf(0L) }
@@ -603,9 +605,35 @@ private fun HomeScreen(
                         }
                         DropdownMenu(expanded, { expanded = false }) {
                             modeNames(language).forEachIndexed { index, name ->
-                                DropdownMenuItem(text = { Text(name) }, onClick = { onMode(index); expanded = false })
+                                DropdownMenuItem(text = { Text(name) }, onClick = {
+                                expanded = false
+                                if (index == 7) { customModeDraft = activeCustomModeName; showCustomModeDialog = true }
+                                else onMode(index, "")
+                            })
                             }
                         }
+                    }
+                    if (showCustomModeDialog) {
+                        AlertDialog(
+                            onDismissRequest = { showCustomModeDialog = false },
+                            title = { Text(tr("Moda kustom", "Custom mode", language)) },
+                            text = {
+                                OutlinedTextField(
+                                    value = customModeDraft,
+                                    onValueChange = { customModeDraft = it.take(50) },
+                                    singleLine = true,
+                                    label = { Text(tr("Nama moda", "Mode name", language)) }
+                                )
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    onMode(7, customModeDraft.trim())
+                                    activeCustomModeName = customModeDraft.trim()
+                                    showCustomModeDialog = false
+                                }) { Text(tr("Simpan", "Save", language)) }
+                            },
+                            dismissButton = { TextButton(onClick = { showCustomModeDialog = false }) { Text(tr("Batal", "Cancel", language)) } }
+                        )
                     }
                     Spacer(Modifier.height(14.dp))
                     Text(formatDuration(ui.totalMs), style = MaterialTheme.typography.displayLarge.copy(fontSize = 48.sp), fontWeight = FontWeight.Bold, color = Color.White)
@@ -813,6 +841,8 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
     var exportTarget by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
     var detailTarget by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
     var pendingGpx by remember { mutableStateOf<id.morepp.mtrack.export.ImportedGpx?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+    var modeFilter by remember { mutableStateOf<Int?>(null) }
     var importingGpx by remember { mutableStateOf(false) }
 
     val gpxExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gpx+xml")) { uri ->
@@ -892,6 +922,10 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
 
     LaunchedEffect(refreshKey) { reload() }
     val comparison = rows.filter { it.id in selected }.take(2)
+    val filteredRows = rows.filter { row ->
+        (modeFilter == null || row.mode == modeFilter) &&
+            (searchQuery.isBlank() || row.name.contains(searchQuery, true) || row.note.contains(searchQuery, true) || modeName(row.mode, language).contains(searchQuery, true))
+    }
 
     Column(Modifier.fillMaxSize().padding(18.dp)) {
         Text(tr("Riwayat perjalanan", "Journey history", language), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -899,6 +933,20 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
         Text(tr("Pilih dua perjalanan untuk membandingkan statistik.", "Select two journeys to compare their statistics.", language), style = MaterialTheme.typography.bodySmall)
         OutlinedButton(onClick = { gpxImporter.launch(arrayOf("application/gpx+xml", "application/xml", "text/xml")) }) {
             Text(tr("Impor GPX", "Import GPX", language))
+        }
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            placeholder = { Text(tr("Cari perjalanan", "Search journeys", language)) },
+            leadingIcon = { Icon(Icons.Default.History, contentDescription = null) }
+        )
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(selected = modeFilter == null, onClick = { modeFilter = null }, label = { Text(tr("Semua", "All", language)) })
+            modeNames(language).forEachIndexed { index, name ->
+                FilterChip(selected = modeFilter == index, onClick = { modeFilter = if (modeFilter == index) null else index }, label = { Text(name) })
+            }
         }
         OutlinedButton(onClick = {
             scope.launch {
@@ -914,7 +962,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
         }
         Spacer(Modifier.height(10.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.weight(1f)) {
-            items(rows, key = { it.id }) { row ->
+            items(filteredRows, key = { it.id }) { row ->
                 Card {
                     Column(Modifier.fillMaxWidth().padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1132,7 +1180,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
                     Text(tr("Segmen perjalanan", "Journey segments", language), fontWeight = FontWeight.SemiBold)
                     detailSegments.forEachIndexed { index, segment ->
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("${index + 1}. ${modeName(segment.mode, language)}", fontWeight = FontWeight.Medium)
+                            Text("${index + 1}. " + if (segment.mode == 7 && !segment.customModeName.isNullOrBlank()) segment.customModeName else modeName(segment.mode, language), fontWeight = FontWeight.Medium)
                             Text(
                                 tr("Mulai", "Start", language) + ": " +
                                     DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(segment.startedAt)),
