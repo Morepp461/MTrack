@@ -40,6 +40,7 @@ class TrackingService : Service(), LocationListener {
     private var journeyId = -1L
     private var mode = RustJourneyEngine.MODE_WALKING
     private var tracking = false
+    private var routeBreakBeforeNextSample = false
     private var lastGpsFixElapsedMs = 0L
     private var lastTtsAnnouncementElapsedMs = SystemClock.elapsedRealtime()
     private var tts: TextToSpeech? = null
@@ -209,6 +210,7 @@ class TrackingService : Service(), LocationListener {
 
         updateTrackingSettings()
         journeyId = id
+        routeBreakBeforeNextSample = true
         tracking = true
         lastGpsFixElapsedMs = SystemClock.elapsedRealtime()
         lastNotificationUpdateElapsedMs = lastGpsFixElapsedMs
@@ -243,6 +245,7 @@ class TrackingService : Service(), LocationListener {
     private fun resumeJourney() {
         if (!tracking) return
         if (!engine.nativeResume(System.currentTimeMillis(), SystemClock.elapsedRealtime())) return
+        routeBreakBeforeNextSample = true
         engine.nativeSnapshot()?.let {
             if (!persistSnapshot(it)) return
             requestLocationUpdates(force = true)
@@ -259,6 +262,7 @@ class TrackingService : Service(), LocationListener {
             mode = normalized
             try {
                 database.changeMode(journeyId, mode)
+                routeBreakBeforeNextSample = true
             } catch (error: Exception) {
                 Log.e(TAG, "Unable to persist transport mode change", error)
                 stopForStorageFailure()
@@ -409,8 +413,10 @@ class TrackingService : Service(), LocationListener {
                     if (Build.VERSION.SDK_INT >= 26 && location.hasVerticalAccuracy()) location.verticalAccuracyMeters else null,
                     validationStatus = if (accepted) "accepted" else "rejected",
                     rejectionReason = if (accepted) null else "gps_filter_rejected",
-                    snapshotValues = snapshot
+                    snapshotValues = snapshot,
+                    routeBreakBefore = accepted && routeBreakBeforeNextSample
                 )
+                if (accepted) routeBreakBeforeNextSample = false
             } catch (error: Exception) {
                 Log.e(TAG, "Unable to persist GPS sample and journey snapshot; stopping tracking safely", error)
                 stopForStorageFailure()
