@@ -21,9 +21,24 @@ Compared with `app/src/main/java/com/example/location/LocationValidator.kt`, the
 7. Otherwise selects reliable sensor speed when available, falls back to implied speed, clamps it to the mode ceiling, and classifies movement when speed reaches the mode threshold OR displacement reaches the accuracy floor.
 8. Keeps a four-sample moving-speed smoothing window. A rejected stationary-drift sample leaves that window intact. An accepted non-moving sample contributes zero distance and zero speed and resets the speed window.
 
+## Transport-mode threshold parity
+
+The original `DomainModels.kt` and Rust `TransportMode` definitions match:
+
+| Mode | Maximum realistic speed (km/h) | Movement threshold (km/h) | Minimum displacement (m) |
+|---|---:|---:|---:|
+| Walking | 18 | 1.2 | 3.0 |
+| Running | 35 | 2.0 | 3.5 |
+| Bicycle | 85 | 2.5 | 4.0 |
+| Motorcycle | 200 | 3.2 | 5.0 |
+| Car | 240 | 3.2 | 5.0 |
+| Bus | 160 | 3.2 | 5.0 |
+| Train | 380 | 3.5 | 6.0 |
+| Other / Custom | 350 | 2.5 | 4.0 |
+
 ## MTrack parity changes
 
-The Rust implementation in `rust/gps-engine/src/lib.rs` now restores the original 45% accuracy scaling and the original stationary/moving classification. It also restores first-fix sensor-speed initialization and the accepted-zero-distance result for a valid sample that does not meet movement criteria.
+The Rust implementation in `rust/gps-engine/src/lib.rs` now restores the original 45% accuracy scaling and the original stationary/moving classification. All eight mode speed ceilings, movement thresholds, and minimum displacements were compared with the original `DomainModels.kt` and match. It also restores first-fix sensor-speed initialization and the accepted-zero-distance result for a valid sample that does not meet movement criteria.
 
 MTrack intentionally retains monotonic elapsed-realtime ordering for sample sequencing and journey timing. This is a platform-hardening difference from the original validator's wall-clock delta; it avoids clock-change corruption and is consistent with the PRD's monotonic stopwatch requirement. Epoch timestamps remain persisted for display/export.
 
