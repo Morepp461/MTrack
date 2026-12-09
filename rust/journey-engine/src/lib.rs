@@ -474,9 +474,10 @@ impl JourneyEngine {
     }
 
     fn maybe_auto_pause(&mut self, elapsed_realtime_ms: u64) {
-        let recent_stationary_evidence = self.last_stationary_sample_elapsed_ms.is_some_and(|last| {
-            elapsed_realtime_ms.saturating_sub(last) <= self.config.auto_pause_threshold_ms
-        });
+        let recent_stationary_evidence =
+            self.last_stationary_sample_elapsed_ms.is_some_and(|last| {
+                elapsed_realtime_ms.saturating_sub(last) <= self.config.auto_pause_threshold_ms
+            });
         if self.status == JourneyStatus::Tracking
             && self.config.auto_pause_enabled
             && self.stationary_sample_count >= self.config.auto_pause_required_samples
@@ -670,7 +671,10 @@ mod tests {
         let first_post_pause_fix = engine
             .ingest_location(location(0.000_060, 0.0, 18_000), 8_000)
             .unwrap();
-        assert_eq!(first_post_pause_fix.snapshot.status, JourneyStatus::PausedAuto);
+        assert_eq!(
+            first_post_pause_fix.snapshot.status,
+            JourneyStatus::PausedAuto
+        );
         assert_eq!(first_post_pause_fix.snapshot.total_distance_m, 0.0);
 
         let first_movement = engine
