@@ -347,6 +347,12 @@ class TrackingService : Service(), LocationListener {
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         val profile = prefs.getString("gps_profile", "balanced") ?: "balanced"
         val state = TrackingState.read(this)
+        if (state.status == 2) {
+            runCatching { locationManager.removeUpdates(this) }
+            requestedIntervalMs = 0L
+            lastSamplingAdjustmentElapsedMs = 0L
+            return
+        }
         val interval = GpsSamplingPolicy.intervalMs(profile, state.status, state.currentSpeedMps)
         val nowElapsed = SystemClock.elapsedRealtime()
         if (!force && interval == requestedIntervalMs) return
