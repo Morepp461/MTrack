@@ -125,6 +125,7 @@ Reference files inspected:
 - [x] Multi-mode hint remains visible.
 - [x] Legacy liquid-glass gradient and translucent border treatment is restored on the idle configuration card, active telemetry hero, metric tiles, and live route card.
 - [x] The same legacy glass treatment now covers the bottom navigation, journey-history cards, and settings panel; dashboard and settings text colors follow the selected Light/Dark theme.
+- [x] Home idle and active layouts now follow the original screen hierarchy: transport selector and optional title before start; active mode/GPS badges, duration-distance hero with mode switch, 2-column telemetry rows, route map, and pause/resume/stop controls. Removed the extra active-dashboard average-total tile.
 - [x] Full-width red Start Journey action.
 
 ### Active Home state parity checklist
