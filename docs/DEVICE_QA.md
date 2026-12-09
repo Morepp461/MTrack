@@ -142,9 +142,6 @@ GPS parity execution record:
 
 ## Import, export, and sharing
 
-- [ ] Import a valid GPX, inspect its route preview, cancel once to confirm no journey is inserted, then confirm import and verify the History list and detail explicitly label it as Imported GPX, not a live GPS recording.
-- [ ] Import a GPX containing multiple `trkseg` elements and verify each segment remains disconnected in the preview and saved route.
-- [ ] Reject malformed, oversized, invalid-coordinate, or non-chronological GPX input with a clear message.
 - [ ] Export GPX and open it in a compatible viewer; verify metadata preserves whether the journey was imported, multiple route segments remain separate, and timestamps remain chronological after any system clock adjustment.
 - [ ] Export CSV and open it in a spreadsheet; verify the `journey_source` column distinguishes imported GPX from MTrack GPS recordings and `route_break_before` marks separate route segments as documented in `docs/CSV_FORMAT.md`.
 - [ ] Export PDF and inspect pagination, units, route, notes, and imported-source label.
@@ -155,7 +152,7 @@ GPS parity execution record:
 
 - [ ] Test Indonesian and English UI.
 - [ ] Test Light, Dark, and System themes.
-- [ ] Test metric and imperial units across dashboard, history, notification, TTS, reports, and widgets.
+- [ ] Verify distance and speed are consistently presented in kilometers (km) and kilometers per hour (km/h) across dashboard, history, notification, TTS, reports, and widgets.
 - [ ] Test Balanced and High Accuracy GPS profiles.
 - [ ] Verify Balanced cadence slows at low speed and tightens at higher speed, High Accuracy remains more responsive, Auto Pause still detects stationary samples, and Manual Pause stops GPS callbacks.
 - [ ] Test keep-screen-on preference.
