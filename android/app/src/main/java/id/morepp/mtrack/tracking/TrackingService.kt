@@ -240,11 +240,18 @@ class TrackingService : Service(), LocationListener {
         lastGpsFixElapsedMs = 0L
         lastTtsEvaluationElapsedMs = SystemClock.elapsedRealtime()
         TrackingState.setGpsStatus(this, GPS_ACQUIRING)
+        try {
+            database.switchSegment(journeyId, "ACTIVE", mode, customModeName, System.currentTimeMillis())
+        } catch (error: Exception) {
+            Log.e(TAG, "Unable to persist recovery segment", error)
+            stopForStorageFailure()
+            return
+        }
         engine.nativeSnapshot()?.let {
             if (!persistSnapshot(it)) return
             updateNotification(it)
         }
-        // Recovery deliberately resumes in a paused state. The user must tap Resume.
+        requestLocationUpdates(force = true)
         handler.removeCallbacks(trackingTick)
         handler.postDelayed(trackingTick, TRACKING_TICK_MS)
     }
