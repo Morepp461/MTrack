@@ -469,7 +469,7 @@ mod tests {
     #[test]
     fn accepts_wall_clock_adjustment_when_monotonic_time_advances() {
         let previous = sample(0.0, 0.0, 2_000);
-        let mut current = sample(0.0, 0.000_01, 1_000);
+        let mut current = sample(0.0, 0.000_05, 1_000);
         current.elapsed_realtime_ms = 3_000;
         let decision =
             GpsFilter::default().evaluate(Some(previous), current, TransportMode::Walking);
