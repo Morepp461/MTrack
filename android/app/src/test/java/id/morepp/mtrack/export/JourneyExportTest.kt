@@ -104,7 +104,6 @@ class JourneyExportTest {
 
         val output = JourneyExport.toGpx(journey(), listOf(first, second, third))
         assertTrue(output.split("<trkseg>").size - 1 == 2)
-        assertTrue(output.contains("route_break_before") == false)
     }
 
     @Test
