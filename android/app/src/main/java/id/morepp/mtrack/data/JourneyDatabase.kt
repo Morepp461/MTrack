@@ -87,6 +87,7 @@ class JourneyDatabase internal constructor(context: Context) :
         )""".trimIndent())
         db.execSQL("CREATE INDEX idx_samples_journey_time ON location_samples(journey_id, timestamp_ms)")
         db.execSQL("CREATE INDEX idx_samples_journey_elapsed ON location_samples(journey_id, elapsed_realtime_ms)")
+        db.execSQL("CREATE INDEX idx_samples_journey_id ON location_samples(journey_id, id)")
         db.execSQL("""CREATE TABLE journey_segments (
             id INTEGER PRIMARY KEY AUTOINCREMENT, journey_id INTEGER NOT NULL,
             mode INTEGER NOT NULL, started_at INTEGER NOT NULL, ended_at INTEGER,
@@ -121,6 +122,9 @@ class JourneyDatabase internal constructor(context: Context) :
         }
         if (oldVersion < 4) {
             db.execSQL("ALTER TABLE location_samples ADD COLUMN route_break_before INTEGER NOT NULL DEFAULT 0")
+        }
+        if (oldVersion < 5) {
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_samples_journey_id ON location_samples(journey_id, id)")
         }
     }
 
@@ -443,24 +447,30 @@ class JourneyDatabase internal constructor(context: Context) :
 
     fun routeDelta(journeyId: Long, afterSampleId: Long): RouteDelta {
         val db = readableDatabase
-        val lastSampleId = db.rawQuery(
-            "SELECT COALESCE(MAX(id), 0) FROM location_samples WHERE journey_id=?",
-            arrayOf(journeyId.toString())
-        ).use { cursor ->
-            if (cursor.moveToFirst()) cursor.getLong(0) else 0L
+        db.beginTransactionNonExclusive()
+        try {
+            val lastSampleId = db.rawQuery(
+                "SELECT COALESCE(MAX(id), 0) FROM location_samples WHERE journey_id=?",
+                arrayOf(journeyId.toString())
+            ).use { cursor ->
+                if (cursor.moveToFirst()) cursor.getLong(0) else 0L
+            }
+            val points = mutableListOf<RoutePoint>()
+            db.rawQuery(
+                """SELECT latitude,longitude,route_break_before,id FROM location_samples
+                   WHERE journey_id=? AND id>? AND validation_status IN ('accepted','imported')
+                   ORDER BY id ASC""".trimIndent(),
+                arrayOf(journeyId.toString(), afterSampleId.toString())
+            ).use { cursor ->
+                while (cursor.moveToNext()) points += RoutePoint(
+                    cursor.getDouble(0), cursor.getDouble(1), cursor.getInt(2) == 1, cursor.getLong(3)
+                )
+            }
+            db.setTransactionSuccessful()
+            return RouteDelta(points, lastSampleId)
+        } finally {
+            db.endTransaction()
         }
-        val points = mutableListOf<RoutePoint>()
-        db.rawQuery(
-            """SELECT latitude,longitude,route_break_before,id FROM location_samples
-               WHERE journey_id=? AND id>? AND validation_status IN ('accepted','imported')
-               ORDER BY id ASC""".trimIndent(),
-            arrayOf(journeyId.toString(), afterSampleId.toString())
-        ).use { cursor ->
-            while (cursor.moveToNext()) points += RoutePoint(
-                cursor.getDouble(0), cursor.getDouble(1), cursor.getInt(2) == 1, cursor.getLong(3)
-            )
-        }
-        return RouteDelta(points, lastSampleId)
     }
 
     fun exportSamples(journeyId: Long): List<JourneySample> {
@@ -527,7 +537,7 @@ class JourneyDatabase internal constructor(context: Context) :
     }
 
     companion object {
-        private const val DATABASE_VERSION = 4
+        private const val DATABASE_VERSION = 5
         @Volatile private var instance: JourneyDatabase? = null
         fun get(context: Context): JourneyDatabase = instance ?: synchronized(this) {
             instance ?: JourneyDatabase(context.applicationContext).also { instance = it }
