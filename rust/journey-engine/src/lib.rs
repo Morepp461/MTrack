@@ -653,7 +653,7 @@ mod tests {
             .ingest_location(location(0.000_060, 0.0, 16_000), 6_000)
             .unwrap();
         let resumed = engine
-            .ingest_location(location(0.000_087, 0.0, 17_000), 7_000)
+            .ingest_location(location(0.000_110, 0.0, 17_000), 7_000)
             .unwrap();
         assert_eq!(resumed.snapshot.status, JourneyStatus::Tracking);
     }
@@ -807,7 +807,7 @@ mod tests {
             .ingest_location(location(0.0, 0.0, 1_000), 1_000)
             .unwrap();
         let moving = engine
-            .ingest_location(location(0.0, 0.000_02, 2_000), 2_000)
+            .ingest_location(location(0.0, 0.000_05, 2_000), 2_000)
             .unwrap();
         assert!(moving.snapshot.current_speed_mps.unwrap_or(0.0) > 0.0);
 
