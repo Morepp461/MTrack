@@ -73,7 +73,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.text.font.FontWeight
@@ -84,6 +83,7 @@ import id.morepp.mtrack.data.JourneyDatabase
 import id.morepp.mtrack.data.ImportedRoutePoint
 import id.morepp.mtrack.data.RoutePoint
 import id.morepp.mtrack.data.downsampleRoutePoints
+import id.morepp.mtrack.ui.RouteMapView
 import id.morepp.mtrack.export.JourneyExport
 import id.morepp.mtrack.export.GpxImporter
 import id.morepp.mtrack.export.JourneyReportExporter
@@ -96,20 +96,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
-import org.osmdroid.config.Configuration
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
-import org.osmdroid.util.BoundingBox
-import org.osmdroid.util.GeoPoint
-import org.osmdroid.views.MapView
-import org.osmdroid.views.overlay.Marker
-import org.osmdroid.views.overlay.Polyline
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -1177,92 +1167,18 @@ private fun Metric(
 }
 
 @Composable
-private fun LiveMap(points: List<RoutePoint>, followLatest: Boolean, language: String, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val mapView = remember {
-        Configuration.getInstance().userAgentValue = "MTrack/0.1.0 (+https://github.com/Morepp461/MTrack)"
-        MapView(context).apply {
-            setTileSource(TileSourceFactory.MAPNIK)
-            setMultiTouchControls(true)
-            controller.setZoom(15.0)
-        }
-    }
-    val routeKey = points.hashCode()
-    var framedRouteKey by remember(mapView) { mutableIntStateOf(Int.MIN_VALUE) }
-
-    DisposableEffect(mapView, lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_RESUME -> mapView.onResume()
-                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
-                else -> Unit
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-            mapView.onPause()
-            mapView.onDetach()
-        }
-    }
-
-    Box(modifier) {
-        AndroidView(
-            factory = { mapView },
-            update = { map ->
-                map.overlays.clear()
-                if (points.isNotEmpty()) {
-                    val geoPoints = points.map { GeoPoint(it.latitude, it.longitude) }
-                    val routeSegments = mutableListOf<MutableList<GeoPoint>>()
-                    points.forEachIndexed { index, point ->
-                        if (index == 0 || point.breakBefore) routeSegments.add(mutableListOf())
-                        routeSegments.last().add(geoPoints[index])
-                    }
-                    routeSegments.filter { it.size >= 2 }.forEach { segment ->
-                        val route = Polyline().apply {
-                            setPoints(segment)
-                            outlinePaint.color = android.graphics.Color.rgb(229, 57, 53)
-                            outlinePaint.strokeWidth = 7f
-                        }
-                        map.overlays.add(route)
-                    }
-                    val start = Marker(map).apply {
-                        position = geoPoints.first()
-                        title = tr("Titik awal", "Start", language)
-                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                    }
-                    val latest = Marker(map).apply {
-                        position = geoPoints.last()
-                        title = tr("Lokasi terbaru", "Latest location", language)
-                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                    }
-                    map.overlays.add(start)
-                    if (geoPoints.size > 1) map.overlays.add(latest)
-                    if (followLatest) {
-                        map.controller.setCenter(geoPoints.last())
-                    } else if (framedRouteKey != routeKey) {
-                        // Frame a saved route once, then preserve the user's map pan/zoom.
-                        map.zoomToBoundingBox(BoundingBox.fromGeoPoints(geoPoints), false, 48)
-                        framedRouteKey = routeKey
-                    }
-                }
-                map.invalidate()
-            }
-        )
-        Surface(
-            modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp),
-            color = Color.White.copy(alpha = 0.92f),
-            shape = RoundedCornerShape(4.dp)
-        ) {
-            Text(
-                "© OpenStreetMap contributors",
-                color = Color.DarkGray,
-                style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-            )
-        }
-    }
+private fun LiveMap(
+    points: List<RoutePoint>,
+    followLatest: Boolean,
+    language: String,
+    modifier: Modifier = Modifier
+) {
+    RouteMapView(
+        points = points,
+        isLiveTracking = followLatest,
+        language = language,
+        modifier = modifier
+    )
 }
 
 @Composable
