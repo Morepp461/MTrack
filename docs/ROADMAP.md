@@ -22,7 +22,7 @@ A checkbox is complete only when backed by code and evidence. Source implementat
 - [x] Separate moving, stopped, and paused time.
 - [x] Auto-pause and auto-resume confirmation logic.
 - [x] Stationary duplicate fixes drive Auto Pause; queued callbacks after Manual Pause cannot add route distance.
-- [x] Stale current speed is cleared after 30 seconds without a valid GPS fix.
+- [x] Stale current speed is cleared after 12 seconds without a valid GPS fix.
 - [x] Avoid route-distance bridging across manual pauses and interrupted recovery.
 - [x] Persist route-break markers and keep route rendering, distance/elevation, GPX, CSV, and share outputs separated across manual pause/resume, recovery, mode changes, and GPX track segments.
 - [x] Persist accepted and rejected GPS sample validation state.
