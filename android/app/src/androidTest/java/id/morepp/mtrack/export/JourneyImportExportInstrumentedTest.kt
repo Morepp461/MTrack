@@ -31,6 +31,28 @@ class JourneyImportExportInstrumentedTest {
     }
 
     @Test
+    fun preservesMultipleGpxTrackSegmentsAsRouteBreaks() {
+        val xml = """
+            <gpx version="1.1" creator="test" xmlns="http://www.topografix.com/GPX/1/1">
+              <trk><name>Segmented route</name>
+                <trkseg>
+                  <trkpt lat="-7.9500" lon="112.6200"><time>2026-12-01T10:00:00Z</time></trkpt>
+                </trkseg>
+                <trkseg>
+                  <trkpt lat="-7.9600" lon="112.6300"><time>2026-12-01T10:05:00Z</time></trkpt>
+                  <trkpt lat="-7.9610" lon="112.6310"><time>2026-12-01T10:05:10Z</time></trkpt>
+                </trkseg>
+              </trk>
+            </gpx>
+        """.trimIndent()
+
+        val imported = GpxImporter.parse(ByteArrayInputStream(xml.toByteArray()))
+        assertEquals(3, imported.points.size)
+        assertTrue(imported.points[1].breakBefore)
+        assertTrue(!imported.points[2].breakBefore)
+    }
+
+    @Test
     fun rejectsGpxWithInvalidCoordinates() {
         val xml = """<gpx><trk><trkseg>
             <trkpt lat="95" lon="112"><time>2026-12-01T10:00:00Z</time></trkpt>
