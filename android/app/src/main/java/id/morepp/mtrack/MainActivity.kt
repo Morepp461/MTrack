@@ -122,6 +122,7 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
     var confirmStop by remember { mutableStateOf(initialConfirmStop) }
     var recoveryJourney by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
     val db = remember { JourneyDatabase.get(context) }
+    val scope = rememberCoroutineScope()
 
     val start = {
         ContextCompat.startForegroundService(
@@ -146,17 +147,18 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
         currentView.keepScreenOn = keepScreenOn
     }
     LaunchedEffect(Unit) {
-        fun checkInterruptedJourney() {
-            val active = db.activeJourney()
+        suspend fun checkInterruptedJourney() {
+            val active = withContext(Dispatchers.IO) { db.activeJourney() }
             val saved = TrackingState.read(context)
             if (active != null && (TrackingState.isInterrupted(context) || saved.journeyId != active.id)) {
                 recoveryJourney = active
             }
         }
         checkInterruptedJourney()
+        var recoveryCheckCounter = 0
         while (true) {
             ui = TrackingState.read(context)
-            if (recoveryJourney == null) checkInterruptedJourney()
+            if (recoveryJourney == null && recoveryCheckCounter++ % 5 == 0) checkInterruptedJourney()
             delay(1_000)
         }
     }
@@ -333,16 +335,20 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
                 dismissButton = {
                     Row {
                         TextButton(onClick = {
-                            db.finishJourney(journey.id, null)
-                            TrackingState.clearActive(context)
-                            recoveryJourney = null
-                            ui = TrackingState.read(context)
+                            scope.launch {
+                                withContext(Dispatchers.IO) { db.finishJourney(journey.id, null) }
+                                TrackingState.clearActive(context)
+                                recoveryJourney = null
+                                ui = TrackingState.read(context)
+                            }
                         }) { Text(tr("Selesaikan", "Finish", language)) }
                         TextButton(onClick = {
-                            db.deleteJourney(journey.id)
-                            TrackingState.clearActive(context)
-                            recoveryJourney = null
-                            ui = TrackingState.read(context)
+                            scope.launch {
+                                withContext(Dispatchers.IO) { db.deleteJourney(journey.id) }
+                                TrackingState.clearActive(context)
+                                recoveryJourney = null
+                                ui = TrackingState.read(context)
+                            }
                         }) { Text(tr("Hapus", "Discard", language)) }
                     }
                 }
@@ -372,8 +378,9 @@ private fun HomeScreen(
     var expanded by remember { mutableStateOf(false) }
     val points = remember { mutableStateListOf<RoutePoint>() }
     LaunchedEffect(ui.journeyId, ui.totalMs / 5_000L) {
+        val route = if (ui.journeyId > 0) withContext(Dispatchers.IO) { db.routePoints(ui.journeyId) } else emptyList()
         points.clear()
-        if (ui.journeyId > 0) points.addAll(db.routePoints(ui.journeyId))
+        points.addAll(route)
     }
     Column(Modifier.fillMaxSize().padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
