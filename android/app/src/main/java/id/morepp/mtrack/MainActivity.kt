@@ -2523,6 +2523,17 @@ private fun modeNames(language: String) = if (isEnglish(language))
 else listOf("Jalan kaki", "Lari", "Sepeda", "Sepeda motor", "Mobil", "Bus", "Kereta", "Lainnya")
 
 private fun modeName(mode: Int, language: String) = modeNames(language).getOrElse(mode) { modeNames(language).last() }
+
+private fun transportModeIcon(mode: Int) = when (mode) {
+    0 -> Icons.AutoMirrored.Filled.DirectionsWalk
+    1 -> Icons.AutoMirrored.Filled.DirectionsRun
+    2 -> Icons.AutoMirrored.Filled.DirectionsBike
+    3 -> Icons.Default.TwoWheeler
+    4 -> Icons.Default.DirectionsCar
+    5 -> Icons.Default.DirectionsBus
+    6 -> Icons.Default.Train
+    else -> Icons.Default.Explore
+}
 private fun downsampleSamples(
     samples: List<id.morepp.mtrack.data.JourneySample>,
     maximum: Int
