@@ -4,8 +4,8 @@ This checklist covers **future public distribution**. It is not a blocker for th
 
 ## Private testing target
 
-- [ ] Current branch-head Android CI and emulator instrumentation pass.
-- [ ] CI uploads an installable debug APK built from that exact commit.
+- [x] Current PR #21 branch-head Android CI and emulator instrumentation pass (commit `9d0681d1aca84128574439880c6f104f9b26c030`, run `48340304881`).
+- [x] CI uploads an installable debug APK built from that exact commit (run `48340304680`, artifact `mtrack-debug-apk-preview`).
 - [ ] Owner installs the debug APK and completes `docs/DEVICE_QA.md`.
 - [ ] Blocking physical-device defects are fixed and retested.
 
