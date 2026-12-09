@@ -114,7 +114,7 @@ class TrackingService : Service(), LocationListener {
         // Serialize commands with GPS callbacks and keep SQLite/Rust work off the main thread.
         handler.post {
             when (command.action) {
-                ACTION_START -> startJourney(command.getIntExtra(EXTRA_MODE, RustJourneyEngine.MODE_WALKING))
+                ACTION_START -> startJourney(command.getIntExtra(EXTRA_MODE, RustJourneyEngine.MODE_WALKING), command.getStringExtra(EXTRA_TITLE).orEmpty())
                 ACTION_RECOVER -> recoverJourney(command.getLongExtra(EXTRA_JOURNEY_ID, -1L))
                 ACTION_UPDATE_SETTINGS -> updateTrackingSettings()
                 ACTION_PAUSE -> pauseJourney()
@@ -126,7 +126,7 @@ class TrackingService : Service(), LocationListener {
         return START_NOT_STICKY
     }
 
-    private fun startJourney(selectedMode: Int) {
+    private fun startJourney(selectedMode: Int, journeyTitle: String) {
         if (!hasLocationPermission()) {
             stopSelf()
             return
@@ -745,6 +745,7 @@ class TrackingService : Service(), LocationListener {
         const val ACTION_STOP = "id.morepp.mtrack.action.STOP"
         const val ACTION_CHANGE_MODE = "id.morepp.mtrack.action.CHANGE_MODE"
         const val EXTRA_MODE = "mode"
+        const val EXTRA_TITLE = "journey_title"
         const val EXTRA_JOURNEY_ID = "journey_id"
         private const val PREFS = "mtrack_tracking"
         private const val CHANNEL_ID = "mtrack_tracking"
