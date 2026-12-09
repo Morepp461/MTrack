@@ -125,7 +125,7 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
     var mode by remember { mutableIntStateOf(ui.mode) }
     var language by remember { mutableStateOf(prefs.getString("language", "system") ?: "system") }
     var theme by remember { mutableStateOf(prefs.getString("theme", "system") ?: "system") }
-    var units by remember { mutableStateOf("metric") }
+    var units by remember { mutableStateOf(prefs.getString("units", "metric") ?: "metric") }
     var notificationsEnabled by remember { mutableStateOf(prefs.getBoolean("notifications_enabled", true)) }
     var tts by remember { mutableStateOf(prefs.getBoolean("tts_enabled", false)) }
     var ttsLanguage by remember { mutableStateOf(prefs.getString("tts_language", "id") ?: "id") }
@@ -242,6 +242,7 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
                     3 -> SettingsScreen(
                         language = language,
                         theme = theme,
+                        units = units,
                         notificationsEnabled = notificationsEnabled,
                         tts = tts,
                         ttsLanguage = ttsLanguage,
@@ -263,6 +264,10 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
                         onTheme = { value ->
                             theme = value
                             prefs.edit().putString("theme", value).apply()
+                        },
+                        onUnits = { value ->
+                            units = value
+                            prefs.edit().putString("units", value).apply()
                         },
                         onNotifications = { value ->
                             notificationsEnabled = value
@@ -2265,6 +2270,7 @@ private fun MiniLineGraph(values: List<Double>, breakBeforeIndices: Set<Int> = e
 private fun SettingsScreen(
     language: String,
     theme: String,
+    units: String,
     notificationsEnabled: Boolean,
     tts: Boolean,
     ttsLanguage: String,
@@ -2278,6 +2284,7 @@ private fun SettingsScreen(
     autoResume: Boolean,
     onLanguage: (String) -> Unit,
     onTheme: (String) -> Unit,
+    onUnits: (String) -> Unit,
     onNotifications: (Boolean) -> Unit,
     onDeleteAllData: () -> Unit,
     onTts: (Boolean) -> Unit,
@@ -2312,6 +2319,10 @@ private fun SettingsScreen(
                 SettingRadioOptionRow(tr("Ikuti sistem", "System default", language), theme == "system", { onTheme("system") })
                 SettingRadioOptionRow(tr("Terang", "Light", language), theme == "light", { onTheme("light") })
                 SettingRadioOptionRow(tr("Gelap", "Dark", language), theme == "dark", { onTheme("dark") })
+                Divider()
+                Text(tr("Satuan pengukuran", "Measurement units", language), fontWeight = FontWeight.SemiBold)
+                SettingRadioOptionRow(tr("Metrik (km, km/j, m)", "Metric (km, km/h, m)", language), units == "metric", { onUnits("metric") })
+                SettingRadioOptionRow(tr("Imperial (mi, mph, ft)", "Imperial (mi, mph, ft)", language), units == "imperial", { onUnits("imperial") })
             }
         }
 
