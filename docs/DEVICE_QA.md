@@ -85,6 +85,8 @@ GPS parity execution record:
 - [ ] Confirm Total Time, Moving Time, Stopped Time, and Paused Time remain distinct.
 - [ ] Leave the device stationary long enough to trigger Auto Pause.
 - [ ] Resume movement and verify Auto Resume waits for the configured confirmation samples.
+- [ ] Confirm duplicate, poor-accuracy, and implausible GPS fixes reset Auto Pause stationary evidence rather than counting as stationary.
+- [ ] Confirm Auto Pause resets the GPS anchor, paused-interval fixes are not drawn as route points, and Auto Resume starts a separate route segment after two moving confirmations.
 - [ ] Disable Auto Pause and verify stationary samples do not pause the journey.
 - [ ] Disable Auto Resume and verify an automatically paused journey does not resume by itself.
 - [ ] Press Manual Pause while a location callback is pending and verify no extra route distance is added.
