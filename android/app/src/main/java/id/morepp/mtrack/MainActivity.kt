@@ -1275,7 +1275,12 @@ private fun SettingsScreen(
                     }
                     DropdownMenu(expanded, { expanded = false }) {
                         listOf("system", "dark", "light").forEach { value ->
-                            DropdownMenuItem(text = { Text(value.replaceFirstChar { it.uppercase() }) }, onClick = { onTheme(value); expanded = false })
+                            val label = when (value) {
+                                "system" -> tr("Ikuti sistem", "System", language)
+                                "dark" -> tr("Gelap", "Dark", language)
+                                else -> tr("Terang", "Light", language)
+                            }
+                            DropdownMenuItem(text = { Text(label) }, onClick = { onTheme(value); expanded = false })
                         }
                     }
                 }
@@ -1306,14 +1311,14 @@ private fun SettingsScreen(
                 Divider()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Auto Pause", fontWeight = FontWeight.SemiBold)
+                        Text(tr("Jeda otomatis", "Auto Pause", language), fontWeight = FontWeight.SemiBold)
                         Text(tr("Jeda otomatis ketika berhenti.", "Pause automatically when stationary.", language), style = MaterialTheme.typography.bodySmall)
                     }
                     Switch(checked = autoPause, onCheckedChange = onAutoPause)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Auto Resume", fontWeight = FontWeight.SemiBold)
+                        Text(tr("Lanjut otomatis", "Auto Resume", language), fontWeight = FontWeight.SemiBold)
                         Text(tr("Lanjutkan setelah pergerakan terdeteksi konsisten.", "Resume after consistent movement is detected.", language), style = MaterialTheme.typography.bodySmall)
                     }
                     Switch(checked = autoResume, onCheckedChange = onAutoResume)
