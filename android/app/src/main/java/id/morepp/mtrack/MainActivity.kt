@@ -1445,10 +1445,18 @@ private fun StatisticsScreen(db: JourneyDatabase, ui: TrackingUiState, language:
                 latest.averageSpeedTotalMps?.let { speedText(it, units) } ?: "—", Modifier.fillMaxWidth())
             Metric(tr("Kecepatan maksimum", "Maximum speed", language),
                 latest.maxSpeedMps?.let { speedText(it, units) } ?: "—", Modifier.fillMaxWidth())
-            Text(tr("Grafik kecepatan · perjalanan terbaru", "Speed graph · latest journey", language), fontWeight = FontWeight.SemiBold)
-            if (speedValues.size >= 2) MiniLineGraph(speedValues, speedGraph.second) else Text(tr("Data kecepatan tidak tersedia.", "Speed data unavailable.", language), style = MaterialTheme.typography.bodySmall)
-            Text(tr("Grafik elevasi · perjalanan terbaru", "Elevation graph · latest journey", language), fontWeight = FontWeight.SemiBold)
-            if (elevationValues.size >= 2) MiniLineGraph(elevationValues, elevationGraph.second) else Text(tr("Data elevasi tidak tersedia.", "Elevation data unavailable.", language), style = MaterialTheme.typography.bodySmall)
+            GlassPanel(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(tr("Grafik kecepatan · perjalanan terbaru", "Speed graph · latest journey", language), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                    if (speedValues.size >= 2) MiniLineGraph(speedValues, speedGraph.second) else Text(tr("Data kecepatan tidak tersedia.", "Speed data unavailable.", language), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            GlassPanel(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(tr("Grafik elevasi · perjalanan terbaru", "Elevation graph · latest journey", language), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                    if (elevationValues.size >= 2) MiniLineGraph(elevationValues, elevationGraph.second) else Text(tr("Data elevasi tidak tersedia.", "Elevation data unavailable.", language), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             Metric(tr("Total tanjakan", "Elevation gain", language),
                 latest.elevationGainM?.let { elevationText(it, units) } ?: "—", Modifier.fillMaxWidth())
             Metric(
