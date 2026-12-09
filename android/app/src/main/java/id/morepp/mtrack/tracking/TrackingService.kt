@@ -18,8 +18,8 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.IBinder
-import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.speech.tts.TextToSpeech
@@ -35,7 +35,8 @@ class TrackingService : Service(), LocationListener {
     private lateinit var locationManager: LocationManager
     private lateinit var database: JourneyDatabase
     private val engine = RustJourneyEngine()
-    private val handler = Handler(Looper.getMainLooper())
+    private lateinit var workerThread: HandlerThread
+    private lateinit var handler: Handler
     private var journeyId = -1L
     private var mode = RustJourneyEngine.MODE_WALKING
     private var tracking = false
@@ -94,6 +95,8 @@ class TrackingService : Service(), LocationListener {
 
     override fun onCreate() {
         super.onCreate()
+        workerThread = HandlerThread("MTrackTrackingService").apply { start() }
+        handler = Handler(workerThread.looper)
         locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
         database = JourneyDatabase.get(this)
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -102,14 +105,18 @@ class TrackingService : Service(), LocationListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            ACTION_START -> startJourney(intent.getIntExtra(EXTRA_MODE, RustJourneyEngine.MODE_WALKING))
-            ACTION_RECOVER -> recoverJourney(intent.getLongExtra(EXTRA_JOURNEY_ID, -1L))
-            ACTION_UPDATE_SETTINGS -> updateTrackingSettings()
-            ACTION_PAUSE -> pauseJourney()
-            ACTION_RESUME -> resumeJourney()
-            ACTION_STOP -> stopJourney()
-            ACTION_CHANGE_MODE -> changeMode(intent.getIntExtra(EXTRA_MODE, mode))
+        val command = intent?.let(::Intent) ?: return START_NOT_STICKY
+        // Serialize commands with GPS callbacks and keep SQLite/Rust work off the main thread.
+        handler.post {
+            when (command.action) {
+                ACTION_START -> startJourney(command.getIntExtra(EXTRA_MODE, RustJourneyEngine.MODE_WALKING))
+                ACTION_RECOVER -> recoverJourney(command.getLongExtra(EXTRA_JOURNEY_ID, -1L))
+                ACTION_UPDATE_SETTINGS -> updateTrackingSettings()
+                ACTION_PAUSE -> pauseJourney()
+                ACTION_RESUME -> resumeJourney()
+                ACTION_STOP -> stopJourney()
+                ACTION_CHANGE_MODE -> changeMode(command.getIntExtra(EXTRA_MODE, mode))
+            }
         }
         return START_NOT_STICKY
     }
@@ -330,7 +337,7 @@ class TrackingService : Service(), LocationListener {
         // filter can suppress every callback while the user is standing still.
         val minimumDistanceM = 0f
         try {
-            locationManager.requestLocationUpdates(provider, interval, minimumDistanceM, this, Looper.getMainLooper())
+            locationManager.requestLocationUpdates(provider, interval, minimumDistanceM, this, handler.looper)
         } catch (_: SecurityException) {
             updateNotification(null, gpsUnavailable = true)
         }
@@ -606,15 +613,19 @@ class TrackingService : Service(), LocationListener {
 
     override fun onDestroy() {
         handler.removeCallbacks(trackingTick)
-        if (tracking) {
-            TrackingState.markInterrupted(this)
-            tracking = false
-            engine.nativeReset()
+        // Finish cleanup on the same worker that owns the engine and location callbacks.
+        handler.post {
+            runCatching { locationManager.removeUpdates(this) }
+            if (tracking) {
+                TrackingState.markInterrupted(this)
+                tracking = false
+                engine.nativeReset()
+            }
+            releaseTtsFocus()
+            tts?.stop()
+            tts?.shutdown()
+            workerThread.quitSafely()
         }
-        runCatching { locationManager.removeUpdates(this) }
-        releaseTtsFocus()
-        tts?.stop()
-        tts?.shutdown()
         super.onDestroy()
     }
 
