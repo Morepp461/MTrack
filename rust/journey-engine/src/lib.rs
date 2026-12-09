@@ -368,9 +368,23 @@ impl JourneyEngine {
             });
         }
 
-        let decision = self
+        let mut decision = self
             .filter
             .evaluate(self.last_sample, sample, self.mode.into());
+        // A geometrically plausible point can still be stationary GPS drift.
+        // Reject it at the engine boundary so Android persists it as rejected
+        // and history/statistics never treat it as a real route sample.
+        if matches!(
+            decision,
+            SampleDecision::Accepted {
+                derived_speed_mps: Some(speed),
+                ..
+            } if speed < self.config.movement_threshold_mps
+        ) {
+            decision = SampleDecision::Rejected(
+                mtrack_gps_engine::RejectionReason::DuplicatePoint,
+            );
+        }
         match decision {
             SampleDecision::Accepted {
                 segment_distance_m,
@@ -436,7 +450,7 @@ impl JourneyEngine {
                         self.stopped_duration_ms = self.stopped_duration_ms.saturating_add(delta);
                         self.stationary_since_elapsed_ms = Some(elapsed_realtime_ms);
                     }
-                    self.current_speed_mps = Some(0.0);
+                    self.current_speed_mps = None;
                 } else {
                     self.current_speed_mps = None;
                 }
@@ -653,7 +667,7 @@ mod tests {
             .ingest_location(location(0.0, 0.0, 16_000), 6_000)
             .unwrap();
         assert_eq!(first_duplicate.snapshot.status, JourneyStatus::Tracking);
-        assert_eq!(first_duplicate.snapshot.current_speed_mps, Some(0.0));
+        assert_eq!(first_duplicate.snapshot.current_speed_mps, None);
 
         let second_duplicate = engine
             .ingest_location(location(0.0, 0.0, 22_000), 12_000)
@@ -760,6 +774,12 @@ mod tests {
             .ingest_location(location(0.0, 0.000_03, 6_000), 6_000)
             .unwrap();
 
+        assert_eq!(
+            update.decision,
+            SampleDecision::Rejected(mtrack_gps_engine::RejectionReason::DuplicatePoint)
+        );
+        assert_eq!(update.snapshot.accepted_samples, 1);
+        assert_eq!(update.snapshot.rejected_samples, 1);
         assert_eq!(update.snapshot.total_distance_m, 0.0);
         assert_eq!(update.snapshot.max_speed_mps, None);
         assert_eq!(update.snapshot.moving_duration_ms, 0);
