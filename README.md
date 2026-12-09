@@ -57,7 +57,7 @@ The debug APK is written to `android/app/build/outputs/apk/debug/`. GitHub Actio
 
 ## Release status
 
-The current branch contains substantial implementation, but it is **not yet declared ready to publish**. Current branch-head Android CI, emulator instrumentation, physical-device GPS/background/recovery tests, publisher-signed release build, public privacy-policy contact details, privacy review, and store declarations remain release gates. A CI debug APK is not a substitute for a signed and physically tested release build.
+MTrack is in **private device-testing preparation**, not public release. The immediate target is a CI-verified, installable **debug APK** for the owner to test personally. No support email, publisher keystore, signed release APK/AAB, Play Store assets, or public publishing setup is required for this phase. Current branch-head Android CI and emulator instrumentation must pass first; GPS accuracy, background/screen-off behavior, recovery, TTS, widgets, battery, and Infinix/XOS behavior must then be tested on the actual phone. These physical-device checks cannot be marked complete from CI alone. Public-release tasks remain deliberately deferred until after private testing.
 
 See [Implementation Status](docs/IMPLEMENTATION_STATUS.md), [Roadmap](docs/ROADMAP.md), and [Release Checklist](docs/RELEASE_CHECKLIST.md).
 
