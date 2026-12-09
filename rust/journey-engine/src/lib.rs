@@ -435,8 +435,7 @@ impl JourneyEngine {
             SampleDecision::Rejected(reason) => {
                 self.rejected_samples = self.rejected_samples.saturating_add(1);
                 self.current_speed_mps = match reason {
-                    mtrack_gps_engine::RejectionReason::StationaryNoiseDrift
-                    | mtrack_gps_engine::RejectionReason::DuplicatePoint => Some(0.0),
+                    mtrack_gps_engine::RejectionReason::StationaryNoiseDrift => Some(0.0),
                     _ => None,
                 };
                 self.moving_confirmation_count = 0;
@@ -705,7 +704,7 @@ mod tests {
             .ingest_location(location(0.0, 0.0, 16_000), 6_000)
             .unwrap();
         assert_eq!(first_duplicate.snapshot.status, JourneyStatus::Tracking);
-        assert_eq!(first_duplicate.snapshot.current_speed_mps, Some(0.0));
+        assert_eq!(first_duplicate.snapshot.current_speed_mps, None);
 
         let second_duplicate = engine
             .ingest_location(location(0.0, 0.0, 22_000), 12_000)
