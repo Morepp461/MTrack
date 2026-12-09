@@ -555,8 +555,8 @@ mod tests {
 
     fn location(lat: f64, lon: f64, time: i64) -> LocationSample {
         LocationSample {
-            latitude_deg: lat,
-            longitude_deg: lon,
+            latitude_deg: lat - 7.9,
+            longitude_deg: lon + 112.6,
             timestamp_epoch_ms: time,
             elapsed_realtime_ms: time as u64,
             horizontal_accuracy_m: Some(4.0),
