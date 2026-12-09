@@ -162,15 +162,12 @@ impl GpsFilter {
         let sensor_speed_kmh = reliable_sensor_speed_kmh(current, mode);
 
         let Some(previous) = previous else {
-            let is_moving = sensor_speed_kmh.is_some_and(|speed| speed >= movement_threshold_kmh);
-            let speed_mps = sensor_speed_kmh.map(|speed| speed / 3.6);
-            if let Some(speed) = sensor_speed_kmh.filter(|_| is_moving) {
-                self.push_speed(speed);
-            }
+            // The first fix establishes the route origin. Without a previous
+            // coordinate, a noisy Android speed estimate cannot prove movement.
             return SampleDecision::Accepted {
                 segment_distance_m: 0.0,
-                derived_speed_mps: speed_mps,
-                is_moving_sample: is_moving,
+                derived_speed_mps: None,
+                is_moving_sample: false,
             };
         };
 
@@ -352,6 +349,21 @@ mod tests {
         assert_eq!(
             decision,
             SampleDecision::Rejected(RejectionReason::DuplicatePoint)
+        );
+    }
+
+    #[test]
+    fn first_fix_does_not_trust_unconfirmed_sensor_speed() {
+        let mut first = sample(0.0, 0.0, 1_000);
+        first.reported_speed_mps = Some(0.72);
+        let mut filter = GpsFilter::default();
+        assert_eq!(
+            filter.evaluate(None, first, TransportMode::Bicycle),
+            SampleDecision::Accepted {
+                segment_distance_m: 0.0,
+                derived_speed_mps: None,
+                is_moving_sample: false
+            }
         );
     }
 
