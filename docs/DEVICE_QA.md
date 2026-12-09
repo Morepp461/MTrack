@@ -1,6 +1,6 @@
 # MTrack Physical Device QA Checklist
 
-This checklist is an execution record, not evidence that a test has already passed. Complete it on the actual target device and attach build SHA, Android version, device model, and notes before release approval.
+This checklist is an execution record, not evidence that a test has already passed. Complete it on the actual target device and attach build SHA, Android version, device model, and notes before private-test acceptance. Public release checks are deferred.
 
 ## Test record
 
@@ -22,7 +22,6 @@ This checklist is an execution record, not evidence that a test has already pass
 - [ ] Grant precise location first and verify notification permission is requested separately afterward on Android 13+.
 - [ ] Deny notification permission and verify tracking can still start with a clear explanation of notification limitations.
 - [ ] Grant precise location and verify GPS acquisition status is shown.
-- [ ] Deny notification permission and verify the app explains the resulting notification limitation.
 - [ ] Revoke location permission while idle and verify the next start attempt handles it safely.
 
 ## Journey modes and GPS
@@ -60,6 +59,8 @@ For each suitable mode:
 - [ ] Disable Auto Resume and verify an automatically paused journey does not resume by itself.
 - [ ] Press Manual Pause while a location callback is pending and verify no extra route distance is added.
 - [ ] Change mode while paused and verify the segment history remains valid.
+- [ ] Pause manually, move a short distance, resume, and verify the route map, PDF/PNG, GPX, and CSV start a separate route segment instead of drawing/counting a line across the pause gap.
+- [ ] Change transport mode and verify the first accepted point in the new mode begins a separate route segment.
 
 ## Background, screen-off, and recovery
 
@@ -72,6 +73,7 @@ For each suitable mode:
 - [ ] Enable Battery Saver and record any OS/OEM restrictions.
 - [ ] Simulate process termination using an approved test method; reopen MTrack and verify Recover / Finish / Discard.
 - [ ] After several GPS fixes, terminate the process and recover; verify saved route points, distance, durations, and average speeds agree without losing the last committed sample.
+- [ ] Verify the first accepted GPS point after recovery begins a new route segment and no line bridges the process/device downtime.
 - [ ] Restart the device, open MTrack, verify interrupted-session recovery, then record another sample and confirm the combined route, latest-sample summary, journey segment timeline, elevation gain, and exports remain in insertion order across the elapsed-realtime reset.
 - [ ] Confirm downtime while the process or device was unavailable is not counted as moving time.
 - [ ] Confirm force-stop and power-off limitations are communicated honestly.
@@ -79,6 +81,7 @@ For each suitable mode:
 ## Notifications and text-to-speech
 
 - [ ] Confirm one ongoing notification is updated instead of creating a new notification every minute.
+- [ ] Change the app language while tracking and verify notification title, status, actions, and channel labels use the selected language.
 - [ ] Test Indonesian TTS when the voice is available.
 - [ ] Test English TTS when the voice is available.
 - [ ] Test each supported announcement interval.
@@ -92,6 +95,8 @@ For each suitable mode:
 ## Maps, history, and statistics
 
 - [ ] Confirm the map displays the current route and start/latest markers when online.
+- [ ] Confirm the live map appends all newly recorded GPS samples between refreshes and keeps separate polylines at route-break boundaries.
+- [ ] Open History while a journey is active and verify the active journey is not exposed to destructive history actions; after finishing, verify it appears without leaving/reopening the screen.
 - [ ] Confirm GPS recording and stopwatch continue when internet is unavailable.
 - [ ] Confirm visible OpenStreetMap attribution is not obscured.
 - [ ] Confirm history is newest first by actual save order, remains after app relaunch, and does not reorder if the system clock changes.
@@ -106,9 +111,10 @@ For each suitable mode:
 ## Import, export, and sharing
 
 - [ ] Import a valid GPX, inspect its route preview, cancel once to confirm no journey is inserted, then confirm import and verify the History list and detail explicitly label it as Imported GPX, not a live GPS recording.
+- [ ] Import a GPX containing multiple `trkseg` elements and verify each segment remains disconnected in the preview and saved route.
 - [ ] Reject malformed, oversized, invalid-coordinate, or non-chronological GPX input with a clear message.
-- [ ] Export GPX and open it in a compatible viewer; verify metadata preserves whether the journey was imported and timestamps remain chronological after any system clock adjustment.
-- [ ] Export CSV and open it in a spreadsheet; verify the journey_source column distinguishes imported GPX from MTrack GPS recordings.
+- [ ] Export GPX and open it in a compatible viewer; verify metadata preserves whether the journey was imported, multiple route segments remain separate, and timestamps remain chronological after any system clock adjustment.
+- [ ] Export CSV and open it in a spreadsheet; verify the `journey_source` column distinguishes imported GPX from MTrack GPS recordings and `route_break_before` marks separate route segments as documented in `docs/CSV_FORMAT.md`.
 - [ ] Export PDF and inspect pagination, units, route, notes, and imported-source label.
 - [ ] Share a PNG summary and confirm it is not clipped and carries the correct source label.
 - [ ] Confirm export and sharing do not upload journey data to an MTrack server.
@@ -136,13 +142,17 @@ For each suitable mode:
 - [ ] Verify the OpenStreetMap tile User-Agent identifies MTrack and the cache honours provider expiry headers.
 - [ ] Verify no journey route is transmitted to the tile provider as an app-owned upload.
 - [ ] Review the selected Android TTS engine's own privacy behavior.
-- [ ] Review and publish the privacy policy with a real support contact and effective date before any public store release.
+- [ ] For private testing, review local storage and third-party map/TTS behavior. Public privacy-policy hosting, support contact, and effective date are deferred until public distribution is planned.
 
-## Sign-off
+## Private test sign-off
 
 - [ ] All blocking defects resolved.
 - [ ] All failed tests have documented retest evidence.
 - [ ] No unresolved data-loss or privacy blocker remains.
-- [ ] Publisher approves the tested build for the intended distribution channel.
+- [ ] The debug APK build SHA matches the CI-verified branch head.
+
+## Public distribution sign-off (deferred)
+
+- [ ] Public privacy policy, support contact, publisher keystore, signed release artifact, store declarations, and distribution approval are completed only if public distribution is later approved.
 
 A successful emulator run does not replace this physical-device checklist.
