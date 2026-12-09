@@ -11,7 +11,8 @@ data class ImportedGpxPoint(
     val longitude: Double,
     val timestampMs: Long,
     val elapsedRealtimeMs: Long,
-    val altitudeM: Double?
+    val altitudeM: Double?,
+    val breakBefore: Boolean = false
 )
 
 data class ImportedGpx(
@@ -48,12 +49,18 @@ object GpxImporter {
         val rawPoints = mutableListOf<RawPoint>()
         var currentPoint: RawPoint? = null
         var currentTag: String? = null
+        var inTrackSegment = false
+        var firstPointInTrackSegment = false
         var event = parser.eventType
         while (event != XmlPullParser.END_DOCUMENT) {
             when (event) {
                 XmlPullParser.START_TAG -> {
                     currentTag = parser.name.lowercase()
                     when (currentTag) {
+                        "trkseg" -> {
+                            inTrackSegment = true
+                            firstPointInTrackSegment = true
+                        }
                         "name" -> if (rawPoints.isEmpty() && currentPoint == null) {
                             val value = parser.nextText().trim()
                             if (value.isNotBlank()) name = value.take(80)
@@ -67,7 +74,9 @@ object GpxImporter {
                                 ?: error("Invalid GPX longitude")
                             require(lat.isFinite() && lat in -90.0..90.0) { "Latitude is out of range" }
                             require(lon.isFinite() && lon in -180.0..180.0) { "Longitude is out of range" }
-                            currentPoint = RawPoint(lat, lon)
+                            val breakBefore = currentTag == "trkpt" && inTrackSegment && firstPointInTrackSegment
+                            currentPoint = RawPoint(lat, lon, breakBefore = breakBefore)
+                            if (currentTag == "trkpt" && inTrackSegment) firstPointInTrackSegment = false
                         }
                     }
                 }
@@ -82,6 +91,7 @@ object GpxImporter {
                 }
                 XmlPullParser.END_TAG -> {
                     when (parser.name.lowercase()) {
+                        "trkseg" -> inTrackSegment = false
                         "trkpt", "rtept" -> currentPoint?.let {
                             rawPoints += it
                             currentPoint = null
@@ -100,7 +110,8 @@ object GpxImporter {
                 longitude = point.longitude,
                 timestampMs = point.timestamp ?: baseTime + index * 1_000L,
                 elapsedRealtimeMs = index * 1_000L,
-                altitudeM = point.altitude
+                altitudeM = point.altitude,
+                breakBefore = point.breakBefore
             )
         }
         require(points.zipWithNext().all { (a, b) -> b.timestampMs >= a.timestampMs }) {
@@ -113,6 +124,7 @@ object GpxImporter {
         val latitude: Double,
         val longitude: Double,
         var timestamp: Long? = null,
-        var altitude: Double? = null
+        var altitude: Double? = null,
+        val breakBefore: Boolean = false
     )
 }
