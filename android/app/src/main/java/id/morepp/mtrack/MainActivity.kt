@@ -1062,7 +1062,7 @@ private fun Metric(
     highlight: Boolean = false,
     unit: String? = null
 ) {
-    GlassPanel(modifier = modifier, accentBorder = highlight) {
+    GlassPanel(modifier = modifier) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Text(
                 title,
