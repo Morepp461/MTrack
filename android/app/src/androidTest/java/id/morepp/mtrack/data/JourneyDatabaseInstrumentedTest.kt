@@ -64,11 +64,12 @@ class JourneyDatabaseInstrumentedTest {
         assertEquals(0, database.journeySegments(journeyId).size)
     }
     @Test
-    fun optionalJourneyTitleIsPersistedAndBlankTitleUsesDefault() {
-        val titledId = database.createJourney(mode = 0, name = "Evening Walk")
+    fun optionalJourneyTitleAndCustomModeArePersisted() {
+        val titledId = database.createJourney(mode = 7, name = "Evening Walk", customModeName = "Scooter")
         val blankId = database.createJourney(mode = 1, name = "   ")
 
         assertEquals("Evening Walk", database.journeyById(titledId)!!.name)
+        assertEquals("Scooter", database.journeyById(titledId)!!.customModeName)
         assertEquals("Journey", database.journeyById(blankId)!!.name)
     }
 
