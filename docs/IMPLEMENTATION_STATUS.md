@@ -151,3 +151,7 @@ The source-level UI port is implemented, but visual screenshot parity and physic
 
 - [x] Restore original GPS status thresholds: GOOD at ≤25 m accuracy and WEAK after more than 25 seconds without a fix; add boundary tests.
 - [x] Keep GPS status ACQUIRING until a first fix exists; apply the original 25-second stale threshold only after a fix has been received.
+
+- [x] Restore original Auto Pause hysteresis: only valid non-moving or stationary-drift samples count; invalid/duplicate/poor-accuracy/jump samples reset evidence; three recent samples and the 20-second threshold are required even on timer fallback.
+- [x] Reset the GPS validator at Auto Pause, require two post-origin moving samples to resume, omit paused-interval fixes from route history, and mark route breaks at pause/resume boundaries.
+- [ ] Physical-device Auto Pause/Resume, route-break, and stopped-time validation remains open.
