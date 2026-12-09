@@ -619,7 +619,7 @@ mod tests {
             5_000,
             5_000,
             Some(18.0),
-            Some(location(0.0, 0.0, 29_000)),
+            None,
         )
         .unwrap();
 
@@ -630,6 +630,13 @@ mod tests {
         assert_eq!(snapshot.moving_duration_ms, 20_000);
         assert_eq!(snapshot.stopped_duration_ms, 5_000);
         assert_eq!(snapshot.paused_duration_ms, 5_000);
+
+        let mut restored = restored;
+        let first_fix = restored
+            .ingest_location(location(1.0, 1.0, 50_500), 50_500)
+            .unwrap();
+        assert_eq!(first_fix.snapshot.total_distance_m, 1_250.0);
+        assert_eq!(first_fix.snapshot.status, JourneyStatus::Tracking);
     }
 
     #[test]
