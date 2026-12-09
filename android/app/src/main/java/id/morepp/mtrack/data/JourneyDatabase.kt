@@ -21,7 +21,7 @@ data class RoutePoint(val latitude: Double, val longitude: Double, val breakBefo
 
 data class RouteDelta(val points: List<RoutePoint>, val lastSampleId: Long)
 
-data class JourneySegmentRecord(val mode: Int, val startedAt: Long, val endedAt: Long?, val customModeName: String? = null)
+data class JourneySegmentRecord(val mode: Int, val startedAt: Long, val endedAt: Long?, val customModeName: String? = null, val segmentType: String = "ACTIVE")
 
 data class ImportedRoutePoint(val latitude: Double, val longitude: Double, val timestampMs: Long, val elapsedRealtimeMs: Long, val altitudeM: Double?, val breakBefore: Boolean = false)
 
@@ -90,7 +90,7 @@ class JourneyDatabase internal constructor(context: Context) :
         db.execSQL("CREATE INDEX idx_samples_journey_id ON location_samples(journey_id, id)")
         db.execSQL("""CREATE TABLE journey_segments (
             id INTEGER PRIMARY KEY AUTOINCREMENT, journey_id INTEGER NOT NULL,
-            mode INTEGER NOT NULL, started_at INTEGER NOT NULL, ended_at INTEGER, custom_mode_name TEXT,
+            mode INTEGER NOT NULL, started_at INTEGER NOT NULL, ended_at INTEGER, custom_mode_name TEXT, segment_type TEXT NOT NULL DEFAULT 'ACTIVE',
             FOREIGN KEY(journey_id) REFERENCES journeys(id) ON DELETE CASCADE
         )""".trimIndent())
     }
@@ -130,6 +130,9 @@ class JourneyDatabase internal constructor(context: Context) :
             db.execSQL("ALTER TABLE journeys ADD COLUMN custom_mode_name TEXT")
             db.execSQL("ALTER TABLE journey_segments ADD COLUMN custom_mode_name TEXT")
         }
+        if (oldVersion < 7) {
+            db.execSQL("ALTER TABLE journey_segments ADD COLUMN segment_type TEXT NOT NULL DEFAULT 'ACTIVE'")
+        }
     }
 
     fun createJourney(mode: Int, name: String = "Journey", customModeName: String? = null): Long {
@@ -141,7 +144,7 @@ class JourneyDatabase internal constructor(context: Context) :
                 put("name", name.trim().take(80).ifBlank { "Journey" }); put("mode", mode); put("started_at", now); put("status", 1); put("custom_mode_name", customModeName?.trim()?.take(50)?.takeIf { mode == 7 && it.isNotBlank() })
             })
             db.insertOrThrow("journey_segments", null, ContentValues().apply {
-                put("journey_id", id); put("mode", mode); put("started_at", now); put("custom_mode_name", customModeName?.trim()?.take(50)?.takeIf { mode == 7 && it.isNotBlank() })
+                put("journey_id", id); put("mode", mode); put("started_at", now); put("custom_mode_name", customModeName?.trim()?.take(50)?.takeIf { mode == 7 && it.isNotBlank() }); put("segment_type", "ACTIVE")
             })
             db.setTransactionSuccessful()
             return id
@@ -186,7 +189,7 @@ class JourneyDatabase internal constructor(context: Context) :
                 put("end_latitude", points.last().latitude); put("end_longitude", points.last().longitude)
             })
             db.insertOrThrow("journey_segments", null, ContentValues().apply {
-                put("journey_id", id); put("mode", 7); put("started_at", startedAt); put("ended_at", endedAt)
+                put("journey_id", id); put("mode", 7); put("started_at", startedAt); put("ended_at", endedAt); put("segment_type", "ACTIVE")
             })
             points.forEach { point ->
                 db.insertOrThrow("location_samples", null, ContentValues().apply {
@@ -200,18 +203,67 @@ class JourneyDatabase internal constructor(context: Context) :
             return id
         } finally { db.endTransaction() }
     }
-    fun changeMode(journeyId: Long, mode: Int, customModeName: String? = null) {
+    fun changeMode(
+        journeyId: Long,
+        mode: Int,
+        customModeName: String? = null,
+        segmentType: String = "ACTIVE",
+        timestampMs: Long = System.currentTimeMillis()
+    ) {
         val db = writableDatabase
-        val now = System.currentTimeMillis()
         db.beginTransaction()
         try {
-            db.execSQL("UPDATE journey_segments SET ended_at = ? WHERE journey_id = ? AND ended_at IS NULL", arrayOf(now, journeyId))
+            db.execSQL(
+                "UPDATE journey_segments SET ended_at = ? WHERE journey_id = ? AND ended_at IS NULL",
+                arrayOf(timestampMs, journeyId)
+            )
             db.insertOrThrow("journey_segments", null, ContentValues().apply {
-                put("journey_id", journeyId); put("mode", mode); put("started_at", now); put("custom_mode_name", customModeName?.trim()?.take(50)?.takeIf { mode == 7 && it.isNotBlank() })
+                put("journey_id", journeyId)
+                put("mode", mode)
+                put("started_at", timestampMs)
+                put("custom_mode_name", customModeName?.trim()?.take(50)?.takeIf { mode == 7 && it.isNotBlank() })
+                put("segment_type", segmentType)
             })
-            db.update("journeys", ContentValues().apply { put("mode", mode); put("custom_mode_name", customModeName?.trim()?.take(50)?.takeIf { mode == 7 && it.isNotBlank() }) }, "id = ?", arrayOf(journeyId.toString()))
+            db.update(
+                "journeys",
+                ContentValues().apply {
+                    put("mode", mode)
+                    put("custom_mode_name", customModeName?.trim()?.take(50)?.takeIf { mode == 7 && it.isNotBlank() })
+                },
+                "id = ?",
+                arrayOf(journeyId.toString())
+            )
             db.setTransactionSuccessful()
-        } finally { db.endTransaction() }
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun switchSegment(
+        journeyId: Long,
+        segmentType: String,
+        mode: Int,
+        customModeName: String? = null,
+        timestampMs: Long = System.currentTimeMillis()
+    ) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.execSQL(
+                "UPDATE journey_segments SET ended_at = ? WHERE journey_id = ? AND ended_at IS NULL",
+                arrayOf(timestampMs, journeyId)
+            )
+            db.insertOrThrow("journey_segments", null, ContentValues().apply {
+                put("journey_id", journeyId)
+                put("mode", mode)
+                put("started_at", timestampMs)
+                put("custom_mode_name", customModeName?.trim()?.take(50)?.takeIf { mode == 7 && it.isNotBlank() })
+                put("segment_type", segmentType)
+            })
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun appendLocation(
@@ -366,14 +418,15 @@ class JourneyDatabase internal constructor(context: Context) :
     fun journeySegments(journeyId: Long): List<JourneySegmentRecord> {
         val result = mutableListOf<JourneySegmentRecord>()
         readableDatabase.rawQuery(
-            "SELECT mode,started_at,ended_at,custom_mode_name FROM journey_segments WHERE journey_id=? ORDER BY id ASC",
+            "SELECT mode,started_at,ended_at,custom_mode_name,segment_type FROM journey_segments WHERE journey_id=? ORDER BY id ASC",
             arrayOf(journeyId.toString())
         ).use { cursor ->
             while (cursor.moveToNext()) result += JourneySegmentRecord(
                 mode = cursor.getInt(0),
                 startedAt = cursor.getLong(1),
                 endedAt = if (cursor.isNull(2)) null else cursor.getLong(2),
-                customModeName = if (cursor.isNull(3)) null else cursor.getString(3)
+                customModeName = if (cursor.isNull(3)) null else cursor.getString(3),
+                segmentType = cursor.getString(4)
             )
         }
         return result
@@ -548,7 +601,7 @@ class JourneyDatabase internal constructor(context: Context) :
     }
 
     companion object {
-        private const val DATABASE_VERSION = 6
+        private const val DATABASE_VERSION = 7
         @Volatile private var instance: JourneyDatabase? = null
         fun get(context: Context): JourneyDatabase = instance ?: synchronized(this) {
             instance ?: JourneyDatabase(context.applicationContext).also { instance = it }
