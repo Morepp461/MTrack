@@ -388,26 +388,28 @@ impl JourneyEngine {
                             Some(self.max_speed_mps.map_or(speed, |v| v.max(speed)));
                         self.moving_confirmation_count =
                             self.moving_confirmation_count.saturating_add(1);
-                        if self.stationary_since_elapsed_ms.take().is_some() {
+                        if self.status == JourneyStatus::PausedAuto {
+                            // Movement during auto-pause must be confirmed before
+                            // tracking resumes. Do not count paused time as moving.
+                            if self.config.auto_resume_enabled
+                                && self.moving_confirmation_count
+                                    >= self.config.auto_resume_confirmation_samples
+                            {
+                                self.status = JourneyStatus::Tracking;
+                                self.stationary_since_elapsed_ms = None;
+                            }
+                        } else if self.stationary_since_elapsed_ms.take().is_some() {
                             let delta =
                                 elapsed_realtime_ms.saturating_sub(previous_sample_elapsed_ms);
                             self.stopped_duration_ms =
                                 self.stopped_duration_ms.saturating_sub(delta);
                             self.moving_duration_ms = self.moving_duration_ms.saturating_add(delta);
                         }
-                        if self.status == JourneyStatus::PausedAuto
-                            && self.config.auto_resume_enabled
-                            && self.moving_confirmation_count
-                                >= self.config.auto_resume_confirmation_samples
-                        {
-                            self.status = JourneyStatus::Tracking;
-                            self.stationary_since_elapsed_ms = None;
-                        }
                     } else {
                         self.moving_confirmation_count = 0;
                         if self.stationary_since_elapsed_ms.is_none() {
                             let delta =
-                                elapsed_realtime_ms.saturating_sub(previous_clock_elapsed_ms);
+                                elapsed_realtime_ms.saturating_sub(previous_sample_elapsed_ms);
                             self.moving_duration_ms = self.moving_duration_ms.saturating_sub(delta);
                             self.stopped_duration_ms =
                                 self.stopped_duration_ms.saturating_add(delta);
@@ -428,7 +430,7 @@ impl JourneyEngine {
                 if self.status == JourneyStatus::Tracking {
                     if self.stationary_since_elapsed_ms.is_none() {
                         // This duplicate observation is evidence of a stop. Reclassify
-                        // only the interval since the previous engine clock update.
+                        // the interval since the previous GPS observation.
                         let delta = elapsed_realtime_ms.saturating_sub(previous_clock_elapsed_ms);
                         self.moving_duration_ms = self.moving_duration_ms.saturating_sub(delta);
                         self.stopped_duration_ms = self.stopped_duration_ms.saturating_add(delta);
