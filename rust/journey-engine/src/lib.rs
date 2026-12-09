@@ -656,6 +656,41 @@ mod tests {
     }
 
     #[test]
+    fn auto_pause_tick_uses_one_stationary_sample_when_gps_stops_emitting() {
+        let mut auto_config = config();
+        auto_config.auto_pause_enabled = true;
+        auto_config.auto_pause_threshold_ms = 20_000;
+        auto_config.auto_pause_required_samples = 3;
+        let mut engine =
+            JourneyEngine::start(auto_config, TransportMode::Walking, 10_000, 100).unwrap();
+        engine
+            .ingest_location(location(0.0, 0.0, 11_000), 1_000)
+            .unwrap();
+
+        let paused = engine.tick(21_000).unwrap();
+        assert_eq!(paused.status, JourneyStatus::PausedAuto);
+    }
+
+    #[test]
+    fn auto_paused_time_is_counted_as_stopped_not_manual_pause() {
+        let mut auto_config = config();
+        auto_config.auto_pause_enabled = true;
+        auto_config.auto_pause_threshold_ms = 1_000;
+        auto_config.auto_pause_required_samples = 1;
+        let mut engine =
+            JourneyEngine::start(auto_config, TransportMode::Walking, 10_000, 100).unwrap();
+        engine
+            .ingest_location(location(0.0, 0.0, 11_000), 1_000)
+            .unwrap();
+        engine.tick(2_000).unwrap();
+        let paused = engine.tick(7_000).unwrap();
+
+        assert_eq!(paused.status, JourneyStatus::PausedAuto);
+        assert_eq!(paused.paused_duration_ms, 0);
+        assert!(paused.stopped_duration_ms >= 6_000);
+    }
+
+    #[test]
     fn repeated_duplicate_location_samples_trigger_auto_pause() {
         let mut auto_config = config();
         auto_config.auto_pause_enabled = true;
