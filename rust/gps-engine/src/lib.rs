@@ -162,8 +162,7 @@ impl GpsFilter {
         let sensor_speed_kmh = reliable_sensor_speed_kmh(current, mode);
 
         let Some(previous) = previous else {
-            let is_moving = sensor_speed_kmh
-                .is_some_and(|speed| speed >= movement_threshold_kmh);
+            let is_moving = sensor_speed_kmh.is_some_and(|speed| speed >= movement_threshold_kmh);
             let speed_mps = sensor_speed_kmh.map(|speed| speed / 3.6);
             if let Some(speed) = sensor_speed_kmh.filter(|_| is_moving) {
                 self.push_speed(speed);
@@ -216,8 +215,8 @@ impl GpsFilter {
 
         let candidate_speed_kmh = sensor_speed_kmh.unwrap_or(implied_speed_kmh);
         let bounded_speed_kmh = candidate_speed_kmh.clamp(0.0, max_speed_kmh);
-        let is_moving = bounded_speed_kmh >= movement_threshold_kmh
-            || distance_m >= accuracy_floor_m;
+        let is_moving =
+            bounded_speed_kmh >= movement_threshold_kmh || distance_m >= accuracy_floor_m;
 
         if is_moving {
             self.push_speed(bounded_speed_kmh);
