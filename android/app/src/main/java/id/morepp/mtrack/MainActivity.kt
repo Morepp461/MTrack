@@ -21,6 +21,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
@@ -30,6 +31,11 @@ import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.TwoWheeler
 import androidx.compose.material.icons.filled.Train
+import androidx.compose.material.icons.filled.GpsFixed
+import androidx.compose.material.icons.filled.GpsNotFixed
+import androidx.compose.material.icons.filled.GpsOff
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.foundation.Canvas
@@ -44,23 +50,28 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.CompareArrows
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.text.font.FontWeight
@@ -71,6 +82,7 @@ import id.morepp.mtrack.data.JourneyDatabase
 import id.morepp.mtrack.data.ImportedRoutePoint
 import id.morepp.mtrack.data.RoutePoint
 import id.morepp.mtrack.data.downsampleRoutePoints
+import id.morepp.mtrack.ui.RouteMapView
 import id.morepp.mtrack.export.JourneyExport
 import id.morepp.mtrack.export.GpxImporter
 import id.morepp.mtrack.export.JourneyReportExporter
@@ -83,20 +95,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
-import org.osmdroid.config.Configuration
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
-import org.osmdroid.util.BoundingBox
-import org.osmdroid.util.GeoPoint
-import org.osmdroid.views.MapView
-import org.osmdroid.views.overlay.Marker
-import org.osmdroid.views.overlay.Polyline
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -117,18 +119,16 @@ private val Red = Color(0xFFE53935)
 @Composable
 private fun MTrackApp(initialConfirmStop: Boolean = false) {
     val context = LocalContext.current
-    val currentView = LocalView.current
     val prefs = remember { context.getSharedPreferences("mtrack_tracking", 0) }
     var ui by remember { mutableStateOf(TrackingState.read(context)) }
     var tab by remember { mutableIntStateOf(0) }
     var mode by remember { mutableIntStateOf(ui.mode) }
-    var language by remember { mutableStateOf(prefs.getString("language", "id") ?: "id") }
+    var language by remember { mutableStateOf(prefs.getString("language", "system") ?: "system") }
     var theme by remember { mutableStateOf(prefs.getString("theme", "system") ?: "system") }
     var units by remember { mutableStateOf(prefs.getString("units", "metric") ?: "metric") }
-    var keepScreenOn by remember { mutableStateOf(prefs.getBoolean("keep_screen_on", false)) }
+    var notificationsEnabled by remember { mutableStateOf(prefs.getBoolean("notifications_enabled", true)) }
     var tts by remember { mutableStateOf(prefs.getBoolean("tts_enabled", false)) }
-    var ttsIntervalMinutes by remember { mutableIntStateOf(prefs.getInt("tts_interval_minutes", 1)) }
-    var ttsLanguage by remember { mutableStateOf(prefs.getString("tts_language", "app") ?: "app") }
+    var ttsLanguage by remember { mutableStateOf(prefs.getString("tts_language", "id") ?: "id") }
     var ttsAnnouncePause by remember { mutableStateOf(prefs.getBoolean("tts_announce_pause", false)) }
     var ttsDuration by remember { mutableStateOf(prefs.getBoolean("tts_duration", true)) }
     var ttsDistance by remember { mutableStateOf(prefs.getBoolean("tts_distance", true)) }
@@ -174,9 +174,6 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
             Toast.makeText(context, tr("Izin lokasi presisi diperlukan untuk merekam rute GPS.", "Precise location permission is required to record GPS routes.", language), Toast.LENGTH_LONG).show()
         }
     }
-    LaunchedEffect(keepScreenOn) {
-        currentView.keepScreenOn = keepScreenOn
-    }
     LaunchedEffect(Unit) {
         suspend fun checkInterruptedJourney() {
             val active = withContext(Dispatchers.IO) { db.activeJourney() }
@@ -199,14 +196,12 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
         else -> androidx.compose.foundation.isSystemInDarkTheme()
     }
 
-    MaterialTheme(colorScheme = if (dark) MTrackDarkColorScheme else MTrackLightColorScheme, typography = MTrackTypography) {
+    MaterialTheme(colorScheme = if (dark) MTrackDarkColorScheme else MTrackLightColorScheme, typography = MTrackTypography, shapes = MTrackShapes) {
         Scaffold(
             bottomBar = {
-                Surface(
+                GlassPanel(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
-                    shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 20.dp, bottomEnd = 20.dp),
-                    color = Color(0xFF15161D),
-                    border = BorderStroke(1.dp, Color(0xFF555761))
+                    cornerShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp),
@@ -226,13 +221,13 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
                                     contentAlignment = Alignment.Center
                                 ) {
                                     when (index) {
-                                        0 -> Icon(Icons.Default.MyLocation, contentDescription = label, tint = Color(0xFFF4F1FA), modifier = Modifier.size(25.dp))
-                                        1 -> Icon(Icons.Default.History, contentDescription = label, tint = if (tab == index) Color.White else Color(0xFF9DA0AD), modifier = Modifier.size(25.dp))
-                                        2 -> Icon(Icons.Default.Insights, contentDescription = label, tint = if (tab == index) Color.White else Color(0xFF9DA0AD), modifier = Modifier.size(25.dp))
-                                        else -> Icon(Icons.Default.Settings, contentDescription = label, tint = if (tab == index) Color.White else Color(0xFF9DA0AD), modifier = Modifier.size(25.dp))
+                                        0 -> Icon(Icons.Default.MyLocation, contentDescription = label, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(25.dp))
+                                        1 -> Icon(Icons.Default.History, contentDescription = label, tint = if (tab == index) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(25.dp))
+                                        2 -> Icon(Icons.Default.BarChart, contentDescription = label, tint = if (tab == index) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(25.dp))
+                                        else -> Icon(Icons.Default.Settings, contentDescription = label, tint = if (tab == index) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(25.dp))
                                     }
                                 }
-                                Text(label, color = if (tab == index) Color.White else Color(0xFF9DA0AD), style = MaterialTheme.typography.labelMedium)
+                                Text(label, color = if (tab == index) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }
@@ -243,14 +238,13 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
             Column(Modifier.fillMaxSize().padding(padding)) {
                 when (tab) {
                     1 -> HistoryScreen(db, language, units, ui.journeyId)
-                    2 -> StatisticsScreen(db, ui, language, units)
+                    2 -> StatisticsScreen(db, language, units)
                     3 -> SettingsScreen(
                         language = language,
                         theme = theme,
                         units = units,
-                        keepScreenOn = keepScreenOn,
+                        notificationsEnabled = notificationsEnabled,
                         tts = tts,
-                        ttsIntervalMinutes = ttsIntervalMinutes,
                         ttsLanguage = ttsLanguage,
                         ttsAnnouncePause = ttsAnnouncePause,
                         ttsDuration = ttsDuration,
@@ -274,23 +268,29 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
                         onUnits = { value ->
                             units = value
                             prefs.edit().putString("units", value).apply()
-                            MTrackWidgetProvider.updateAll(context)
-                            MTrackSmallWidgetProvider.updateAll(context)
+                        },
+                        onNotifications = { value ->
+                            notificationsEnabled = value
+                            prefs.edit().putBoolean("notifications_enabled", value).apply()
                             if (ui.status in 1..3) context.startService(
                                 Intent(context, TrackingService::class.java).setAction(TrackingService.ACTION_UPDATE_SETTINGS)
                             )
                         },
-                        onKeepScreenOn = { value ->
-                            keepScreenOn = value
-                            prefs.edit().putBoolean("keep_screen_on", value).apply()
+                        onDeleteAllData = {
+                            scope.launch {
+                                if (ui.status in 1..3) {
+                                    Toast.makeText(context, tr("Selesaikan perjalanan aktif sebelum menghapus semua data.", "Finish the active journey before deleting all data.", language), Toast.LENGTH_LONG).show()
+                                } else {
+                                    withContext(Dispatchers.IO) { db.deleteAllJourneys() }
+                                    MTrackWidgetProvider.updateAll(context)
+                                    MTrackSmallWidgetProvider.updateAll(context)
+                                    Toast.makeText(context, tr("Semua data perjalanan telah dihapus.", "All journey data has been deleted.", language), Toast.LENGTH_SHORT).show()
+                                }
+                            }
                         },
                         onTts = { value ->
                             tts = value
                             prefs.edit().putBoolean("tts_enabled", value).apply()
-                        },
-                        onTtsIntervalMinutes = { value ->
-                            ttsIntervalMinutes = value
-                            prefs.edit().putInt("tts_interval_minutes", value).apply()
                         },
                         onTtsLanguage = { value ->
                             ttsLanguage = value
@@ -439,16 +439,17 @@ private fun HomeScreen(
     onMode: (Int, String) -> Unit, onStart: (String, String) -> Unit, onPause: () -> Unit,
     onResume: () -> Unit, onStop: () -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
     var journeyTitle by remember { mutableStateOf("") }
     var customModeName by remember { mutableStateOf("") }
     var activeCustomModeName by remember { mutableStateOf("") }
-    var showCustomModeDialog by remember { mutableStateOf(false) }
-    var customModeDraft by remember { mutableStateOf("") }
+    var showSwitchModeDialog by remember { mutableStateOf(false) }
+    var nextMode by remember { mutableIntStateOf(mode) }
+    var nextCustomModeName by remember { mutableStateOf("") }
     val points = remember { mutableStateListOf<RoutePoint>() }
     var loadedJourneyId by remember { mutableLongStateOf(-1L) }
     var lastLoadedSampleId by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(ui.journeyId, ui.totalMs / 5_000L) {
+
+    LaunchedEffect(ui.journeyId, ui.totalMs / 1_000L) {
         when {
             ui.journeyId <= 0 -> {
                 points.clear()
@@ -479,29 +480,53 @@ private fun HomeScreen(
 
     val idle = ui.status == 0 || ui.status == 4
     LaunchedEffect(ui.journeyId, ui.mode) {
-        activeCustomModeName = if (ui.journeyId > 0 && ui.mode == 7) withContext(Dispatchers.IO) { db.journeyById(ui.journeyId)?.customModeName.orEmpty() } else ""
+        activeCustomModeName = if (ui.journeyId > 0 && ui.mode == 7) {
+            withContext(Dispatchers.IO) { db.journeyById(ui.journeyId)?.customModeName.orEmpty() }
+        } else ""
     }
+
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
+        Modifier
+            .widthIn(max = 680.dp)
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         if (idle) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("MTrack", style = MaterialTheme.typography.headlineMedium.copy(fontSize = 36.sp, fontWeight = FontWeight.Normal), color = Color(0xFFF4F2F8))
-                Text(tr("Siap Merekam", "Ready to record", language), style = MaterialTheme.typography.bodyLarge, color = Color(0xFF9A9BA6))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary, CircleShape)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "MTrack",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+                Text(
+                    tr("Siap Merekam", "Ready to record", language),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(30.dp),
-                color = Color(0xFF14151C),
-                border = BorderStroke(1.5.dp, Red.copy(alpha = 0.72f))
-            ) {
-                Column(Modifier.padding(22.dp)) {
-                    Text(tr("Pilih Moda Transportasi", "Choose Transport Mode", language), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal), color = Color(0xFFF0EFF5))
-                    Spacer(Modifier.height(14.dp))
+
+            GlassPanel(modifier = Modifier.fillMaxWidth(), accentBorder = true) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(
+                        tr("Pilih Moda Transportasi", "Choose Transport Mode", language),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(12.dp))
                     val labels = modeNames(language)
                     for (row in 0..1) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             for (column in 0..3) {
                                 val index = row * 4 + column
                                 val selected = mode == index
@@ -515,286 +540,644 @@ private fun HomeScreen(
                                     6 -> Icons.Default.Train
                                     else -> Icons.Default.Explore
                                 }
+                                val shape = RoundedCornerShape(14.dp)
                                 Surface(
-                                    modifier = Modifier.weight(1f).height(94.dp).clickable { onMode(index, if (index == 7) customModeName else "") },
-                                    shape = RoundedCornerShape(20.dp),
-                                    color = if (selected) Red else Color(0xFF1D202A),
-                                    border = BorderStroke(1.dp, if (selected) Red else Color(0xFF292D39))
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(58.dp)
+                                        .clip(shape)
+                                        .clickable { onMode(index, if (index == 7) customModeName else "") },
+                                    shape = shape,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                                    },
+                                    border = BorderStroke(
+                                        if (selected) 1.5.dp else 1.dp,
+                                        if (selected) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                                    )
                                 ) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                        Icon(icon, contentDescription = labels.getOrElse(index) { "" }, tint = Color.White, modifier = Modifier.size(28.dp))
-                                        Spacer(Modifier.height(5.dp))
-                                        Text(labels.getOrElse(index) { "" }, color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Icon(
+                                            icon,
+                                            contentDescription = labels.getOrElse(index) { "" },
+                                            tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                        Spacer(Modifier.height(3.dp))
+                                        Text(
+                                            labels.getOrElse(index) { "" },
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
                             }
                         }
-                        if (row == 0) Spacer(Modifier.height(2.dp))
+                        if (row == 0) Spacer(Modifier.height(8.dp))
                     }
+
                     if (mode == 7) {
                         Spacer(Modifier.height(12.dp))
                         OutlinedTextField(
                             value = customModeName,
                             onValueChange = { customModeName = it.take(50) },
-                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text(tr("Nama moda kustom", "Custom mode name", language)) },
+                            placeholder = { Text(tr("Contoh: Skuter, Perahu", "e.g. Scooter, Boat", language)) },
                             singleLine = true,
-                            placeholder = { Text(tr("Nama moda kustom", "Custom mode name", language), color = Color(0xFF9A9BA6)) },
-                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Red, unfocusedBorderColor = Color(0xFF343744), focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = Red)
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
-                    Spacer(Modifier.height(22.dp))
+
+                    Spacer(Modifier.height(14.dp))
                     OutlinedTextField(
                         value = journeyTitle,
                         onValueChange = { journeyTitle = it.take(80) },
-                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(tr("Judul Perjalanan (Opsional)", "Journey Name (Optional)", language)) },
+                        placeholder = { Text(tr("Misalnya: Rumah ke Kantor", "e.g. Home to Office", language)) },
                         singleLine = true,
-                        placeholder = { Text(tr("Judul Perjalanan (Opsional)", "Journey Title (Optional)", language), color = Color(0xFF9A9BA6)) },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Red,
-                            unfocusedBorderColor = Color(0xFF343744),
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White,
-                            cursorColor = Red
-                        )
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(10.dp))
                     Text(
-                        tr("Anda dapat mengganti moda transportasi kapan saja tanpa menghentikan tracking.",
-                            "You can change transport mode at any time without stopping tracking.", language),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFF9A9BA6)
+                        tr(
+                            "Anda dapat mengganti moda transportasi kapan saja tanpa menghentikan tracking.",
+                            "You can change transport mode at any time without stopping tracking.",
+                            language
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
+
             Button(
-                onClick = { onStart(journeyTitle.trim(), customModeName.trim()); journeyTitle = "" },
-                modifier = Modifier.fillMaxWidth().height(58.dp),
-                shape = RoundedCornerShape(22.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Red, contentColor = Color.White)
+                onClick = {
+                    onStart(journeyTitle.trim(), customModeName.trim())
+                    journeyTitle = ""
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 18.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
             ) {
-                Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(26.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(tr("Mulai Perjalanan", "Start Journey", language), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium))
+                Icon(Icons.Default.PlayArrow, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    tr("Mulai Perjalanan", "Start Journey", language),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
             }
         } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(11.dp).background(Red, CircleShape))
-                Spacer(Modifier.width(9.dp))
-                Text("MTrack", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black), color = Color.White)
-                Spacer(Modifier.weight(1f))
-                Surface(color = statusColor(ui.status).copy(alpha = 0.15f), shape = CircleShape) {
-                    Text(statusLabel(ui.status, language), color = statusColor(ui.status), modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
+            val activeModeLabel = if (mode == 7 && activeCustomModeName.isNotBlank()) {
+                activeCustomModeName
+            } else {
+                modeName(mode, language)
+            }
+            val gpsColor = when (ui.gpsStatus) {
+                1 -> Color(0xFF22C55E)
+                2 -> Color(0xFFF59E0B)
+                3 -> Color(0xFFEF4444)
+                else -> Color(0xFFF59E0B)
+            }
+            val gpsIcon = when (ui.gpsStatus) {
+                1 -> Icons.Default.GpsFixed
+                3 -> Icons.Default.GpsOff
+                else -> Icons.Default.GpsNotFixed
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    color = statusColor(ui.status).copy(alpha = 0.18f),
+                    shape = RoundedCornerShape(999.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Icon(
+                            imageVector = when (mode) {
+                                0 -> Icons.AutoMirrored.Filled.DirectionsWalk
+                                1 -> Icons.AutoMirrored.Filled.DirectionsRun
+                                2 -> Icons.AutoMirrored.Filled.DirectionsBike
+                                3 -> Icons.Default.TwoWheeler
+                                4 -> Icons.Default.DirectionsCar
+                                5 -> Icons.Default.DirectionsBus
+                                6 -> Icons.Default.Train
+                                else -> Icons.Default.Explore
+                            },
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            "$activeModeLabel • ${statusLabel(ui.status, language)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+
+                Surface(
+                    color = gpsColor.copy(alpha = 0.16f),
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, gpsColor.copy(alpha = 0.45f))
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    ) {
+                        Box(Modifier.size(7.dp).background(gpsColor, CircleShape))
+                        Spacer(Modifier.width(6.dp))
+                        Icon(gpsIcon, contentDescription = null, tint = gpsColor, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            gpsStatusLabel(ui.gpsStatus, language),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = gpsColor
+                        )
+                    }
                 }
             }
-            Text(
-                tr("GPS: " + gpsStatusLabel(ui.gpsStatus, language), "GPS: " + gpsStatusLabel(ui.gpsStatus, language), language),
-                style = MaterialTheme.typography.labelMedium,
-                color = when (ui.gpsStatus) { 1 -> Color(0xFF43A047); 2 -> Color(0xFFFFA000); 3 -> Red; else -> Color(0xFF9A9BA6) }
-            )
-            val powerManager = LocalContext.current.getSystemService(PowerManager::class.java)
-            if (powerManager.isPowerSaveMode) {
-                Text(tr("Battery Saver aktif. Pembatasan sistem dapat memengaruhi tracking di latar belakang.",
-                    "Battery Saver is active. System restrictions may affect background tracking.", language),
-                    style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFA000))
+
+            if (ui.gpsStatus == 2) {
+                Surface(
+                    color = Color(0xFFF59E0B).copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFF59E0B), modifier = Modifier.size(18.dp))
+                        Text(
+                            tr("Sinyal GPS lemah. Akurasi jarak dan kecepatan dapat berkurang.", "GPS signal is weak. Distance and speed accuracy may be reduced.", language),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
             }
-            Surface(shape = RoundedCornerShape(24.dp), color = Color(0xFF25252D), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                    Text(tr("Moda perjalanan", "Transport mode", language), color = Color(0xFFE6E4EC), style = MaterialTheme.typography.titleMedium)
+
+            GlassPanel(modifier = Modifier.fillMaxWidth(), accentBorder = true) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text(
+                        tr("TOTAL DURASI", "TOTAL DURATION", language),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        formatDuration(ui.totalMs),
+                        style = MaterialTheme.typography.displayLarge.copy(
+                            fontSize = 48.sp,
+                            fontFamily = MTrackTypography.displayLarge.fontFamily
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                     Spacer(Modifier.height(8.dp))
-                    Box {
-                        OutlinedButton(onClick = { expanded = true }, shape = RoundedCornerShape(28.dp)) {
-                            Text(if (mode == 7 && activeCustomModeName.isNotBlank()) activeCustomModeName + "  ▾" else modeName(mode, language) + "  ▾")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        Column {
+                            Text(
+                                tr("Jarak", "Distance", language),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                distanceText(ui.distanceM, units),
+                                style = MaterialTheme.typography.headlineMedium.copy(
+                                    fontFamily = MTrackTypography.displayLarge.fontFamily,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            )
                         }
-                        DropdownMenu(expanded, { expanded = false }) {
-                            modeNames(language).forEachIndexed { index, name ->
-                                DropdownMenuItem(text = { Text(name) }, onClick = {
-                                expanded = false
-                                if (index == 7) { customModeDraft = activeCustomModeName; showCustomModeDialog = true }
-                                else onMode(index, "")
-                            })
+                        FilledTonalButton(
+                            onClick = {
+                                nextMode = mode
+                                nextCustomModeName = activeCustomModeName
+                                showSwitchModeDialog = true
+                            },
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(tr("Ganti Moda", "Switch Mode", language))
+                        }
+                    }
+                }
+            }
+
+            val currentSpeedParts = ui.currentSpeedMps?.let { speedText(it, units).split(" ", limit = 2) }
+            val averageSpeedParts = ui.averageSpeedMovingMps?.let { speedText(it, units).split(" ", limit = 2) }
+            val maximumSpeedParts = ui.maxSpeedMps?.let { speedText(it, units).split(" ", limit = 2) }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Metric(
+                    tr("Kecepatan saat ini", "Current speed", language),
+                    currentSpeedParts?.getOrNull(0) ?: "—",
+                    Modifier.weight(1f),
+                    highlight = true,
+                    unit = currentSpeedParts?.getOrNull(1)
+                )
+                Metric(
+                    tr("Rata-rata bergerak", "Moving average", language),
+                    averageSpeedParts?.getOrNull(0) ?: "—",
+                    Modifier.weight(1f),
+                    unit = averageSpeedParts?.getOrNull(1)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Metric(
+                    tr("Maksimum", "Maximum", language),
+                    maximumSpeedParts?.getOrNull(0) ?: "—",
+                    Modifier.weight(1f),
+                    unit = maximumSpeedParts?.getOrNull(1)
+                )
+                Metric(
+                    tr("Bergerak", "Moving", language),
+                    formatDuration(ui.movingMs),
+                    Modifier.weight(1f)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Metric(
+                    tr("Berhenti", "Stopped", language),
+                    formatDuration(ui.stoppedMs),
+                    Modifier.weight(1f)
+                )
+                Metric(
+                    tr("Jeda", "Paused", language),
+                    formatDuration(ui.pausedMs),
+                    Modifier.weight(1f)
+                )
+            }
+
+            LiveMap(
+                points,
+                ui.status == 1,
+                language,
+                Modifier.fillMaxWidth().height(230.dp)
+            )
+
+            val isPaused = ui.status == 2 || ui.status == 3
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                FilledTonalButton(
+                    onClick = { if (isPaused) onResume() else onPause() },
+                    shape = RoundedCornerShape(16.dp),
+                    contentPadding = PaddingValues(vertical = 16.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
+                        contentDescription = null
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        tr(if (isPaused) "Lanjutkan" else "Jeda", if (isPaused) "Resume" else "Pause", language),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Button(
+                    onClick = onStop,
+                    shape = RoundedCornerShape(16.dp),
+                    contentPadding = PaddingValues(vertical = 16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Default.Stop, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        tr("Selesai", "Stop", language),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+    }
+
+    if (showSwitchModeDialog) {
+        AlertDialog(
+            onDismissRequest = { showSwitchModeDialog = false },
+            title = { Text(tr("Ganti Moda Transportasi", "Change Transport Mode", language)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val labels = modeNames(language)
+                    for (row in 0..1) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                            for (column in 0..3) {
+                                val index = row * 4 + column
+                                val selected = nextMode == index
+                                val icon = when (index) {
+                                    0 -> Icons.AutoMirrored.Filled.DirectionsWalk
+                                    1 -> Icons.AutoMirrored.Filled.DirectionsRun
+                                    2 -> Icons.AutoMirrored.Filled.DirectionsBike
+                                    3 -> Icons.Default.TwoWheeler
+                                    4 -> Icons.Default.DirectionsCar
+                                    5 -> Icons.Default.DirectionsBus
+                                    6 -> Icons.Default.Train
+                                    else -> Icons.Default.Explore
+                                }
+                                val shape = RoundedCornerShape(12.dp)
+                                Surface(
+                                    modifier = Modifier.weight(1f).height(62.dp).clickable {
+                                        nextMode = index
+                                        if (index != 7) nextCustomModeName = ""
+                                    },
+                                    shape = shape,
+                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                    border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Icon(
+                                            icon,
+                                            contentDescription = labels.getOrElse(index) { "" },
+                                            tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Text(
+                                            labels.getOrElse(index) { "" },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
-                    if (showCustomModeDialog) {
-                        AlertDialog(
-                            onDismissRequest = { showCustomModeDialog = false },
-                            title = { Text(tr("Moda kustom", "Custom mode", language)) },
-                            text = {
-                                OutlinedTextField(
-                                    value = customModeDraft,
-                                    onValueChange = { customModeDraft = it.take(50) },
-                                    singleLine = true,
-                                    label = { Text(tr("Nama moda", "Mode name", language)) }
-                                )
-                            },
-                            confirmButton = {
-                                TextButton(onClick = {
-                                    onMode(7, customModeDraft.trim())
-                                    activeCustomModeName = customModeDraft.trim()
-                                    showCustomModeDialog = false
-                                }) { Text(tr("Simpan", "Save", language)) }
-                            },
-                            dismissButton = { TextButton(onClick = { showCustomModeDialog = false }) { Text(tr("Batal", "Cancel", language)) } }
+                    if (nextMode == 7) {
+                        OutlinedTextField(
+                            value = nextCustomModeName,
+                            onValueChange = { nextCustomModeName = it.take(50) },
+                            label = { Text(tr("Nama moda kustom", "Custom mode name", language)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
-                    Spacer(Modifier.height(14.dp))
-                    Text(formatDuration(ui.totalMs), style = MaterialTheme.typography.displayLarge.copy(fontSize = 48.sp), fontWeight = FontWeight.Bold, color = Color.White)
-                    Text(tr("TOTAL DURASI", "TOTAL DURATION", language), style = MaterialTheme.typography.labelSmall, color = Color(0xFFD0CED8))
                 }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                Metric(tr("Jarak", "Distance", language), distanceText(ui.distanceM, units), Modifier.weight(1f))
-                Metric(tr("Kecepatan", "Speed", language), ui.currentSpeedMps?.let { speedText(it, units) } ?: "—", Modifier.weight(1f))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                Metric(tr("Rata-rata bergerak", "Moving average", language), ui.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—", Modifier.weight(1f))
-                Metric(tr("Rata-rata total", "Total average", language), ui.averageSpeedTotalMps?.let { speedText(it, units) } ?: "—", Modifier.weight(1f))
-                Metric(tr("Maksimum", "Maximum", language), ui.maxSpeedMps?.let { speedText(it, units) } ?: "—", Modifier.weight(1f))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                Metric(tr("Bergerak", "Moving", language), formatDuration(ui.movingMs), Modifier.weight(1f))
-                Metric(tr("Berhenti", "Stopped", language), formatDuration(ui.stoppedMs), Modifier.weight(1f))
-                Metric(tr("Jeda", "Paused", language), formatDuration(ui.pausedMs), Modifier.weight(1f))
-            }
-            Surface(shape = RoundedCornerShape(22.dp), color = Color(0xFF1C1D24), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(tr("Rute perjalanan", "Journey route", language), fontWeight = FontWeight.SemiBold, color = Color.White)
-                        Spacer(Modifier.weight(1f))
-                        Text(points.size.toString() + " GPS", style = MaterialTheme.typography.labelSmall, color = Color(0xFFB5B4BE))
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onMode(nextMode, if (nextMode == 7) nextCustomModeName.trim() else "")
+                        activeCustomModeName = if (nextMode == 7) nextCustomModeName.trim() else ""
+                        showSwitchModeDialog = false
                     }
-                    Spacer(Modifier.height(8.dp))
-                    LiveMap(points, ui.status == 1, language, Modifier.fillMaxWidth().height(230.dp))
-                    Text(tr("Peta memerlukan internet. Perekaman GPS tetap berjalan offline.",
-                        "The map needs internet. GPS recording continues offline.", language),
-                        style = MaterialTheme.typography.labelSmall, color = Color(0xFFB5B4BE))
+                ) { Text(tr("Simpan", "Save", language)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSwitchModeDialog = false }) {
+                    Text(tr("Batal", "Cancel", language))
                 }
-            }
-            when (ui.status) {
-                1 -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(onClick = onPause, modifier = Modifier.weight(1f).height(56.dp), colors = ButtonDefaults.buttonColors(containerColor = Red)) {
-                        Icon(Icons.Default.Pause, null); Spacer(Modifier.width(6.dp)); Text(tr("Jeda", "Pause", language))
-                    }
-                    OutlinedButton(onClick = onStop, modifier = Modifier.weight(1f).height(56.dp)) {
-                        Icon(Icons.Default.Stop, null); Spacer(Modifier.width(6.dp)); Text(tr("Selesai", "Stop", language))
-                    }
-                }
-                else -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(onClick = onResume, modifier = Modifier.weight(1f).height(56.dp), colors = ButtonDefaults.buttonColors(containerColor = Red)) {
-                        Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text(tr("Lanjutkan", "Resume", language))
-                    }
-                    OutlinedButton(onClick = onStop, modifier = Modifier.weight(1f).height(56.dp)) {
-                        Icon(Icons.Default.Stop, null); Spacer(Modifier.width(6.dp)); Text(tr("Selesai", "Stop", language))
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Metric(title: String, value: String, modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(22.dp),
-        color = Color(0xFF25252D),
-        border = BorderStroke(1.dp, Color(0xFF30313A))
-    ) {
-        Column(Modifier.fillMaxWidth().padding(14.dp)) {
-            Text(title, style = MaterialTheme.typography.labelLarge, color = Color(0xFFD0CED8))
-            Spacer(Modifier.height(7.dp))
-            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
-        }
-    }
-}
-
-@Composable
-private fun LiveMap(points: List<RoutePoint>, followLatest: Boolean, language: String, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val mapView = remember {
-        Configuration.getInstance().userAgentValue = "MTrack/0.1.0 (+https://github.com/Morepp461/MTrack)"
-        MapView(context).apply {
-            setTileSource(TileSourceFactory.MAPNIK)
-            setMultiTouchControls(true)
-            controller.setZoom(15.0)
-        }
-    }
-    val routeKey = points.hashCode()
-    var framedRouteKey by remember(mapView) { mutableIntStateOf(Int.MIN_VALUE) }
-
-    DisposableEffect(mapView, lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_RESUME -> mapView.onResume()
-                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
-                else -> Unit
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-            mapView.onPause()
-            mapView.onDetach()
-        }
-    }
-
-    Box(modifier) {
-        AndroidView(
-            factory = { mapView },
-            update = { map ->
-                map.overlays.clear()
-                if (points.isNotEmpty()) {
-                    val geoPoints = points.map { GeoPoint(it.latitude, it.longitude) }
-                    val routeSegments = mutableListOf<MutableList<GeoPoint>>()
-                    points.forEachIndexed { index, point ->
-                        if (index == 0 || point.breakBefore) routeSegments.add(mutableListOf())
-                        routeSegments.last().add(geoPoints[index])
-                    }
-                    routeSegments.filter { it.size >= 2 }.forEach { segment ->
-                        val route = Polyline().apply {
-                            setPoints(segment)
-                            outlinePaint.color = android.graphics.Color.rgb(229, 57, 53)
-                            outlinePaint.strokeWidth = 7f
-                        }
-                        map.overlays.add(route)
-                    }
-                    val start = Marker(map).apply {
-                        position = geoPoints.first()
-                        title = tr("Titik awal", "Start", language)
-                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                    }
-                    val latest = Marker(map).apply {
-                        position = geoPoints.last()
-                        title = tr("Lokasi terbaru", "Latest location", language)
-                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                    }
-                    map.overlays.add(start)
-                    if (geoPoints.size > 1) map.overlays.add(latest)
-                    if (followLatest) {
-                        map.controller.setCenter(geoPoints.last())
-                    } else if (framedRouteKey != routeKey) {
-                        // Frame a saved route once, then preserve the user's map pan/zoom.
-                        map.zoomToBoundingBox(BoundingBox.fromGeoPoints(geoPoints), false, 48)
-                        framedRouteKey = routeKey
-                    }
-                }
-                map.invalidate()
             }
         )
-        Surface(
-            modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp),
-            color = Color.White.copy(alpha = 0.92f),
-            shape = RoundedCornerShape(4.dp)
+    }
+}
+
+@Composable
+private fun GlassPanel(
+    modifier: Modifier = Modifier,
+    accentBorder: Boolean = false,
+    cornerShape: RoundedCornerShape = RoundedCornerShape(22.dp),
+    content: @Composable () -> Unit
+) {
+    val dark = MaterialTheme.colorScheme.background == MTrackDarkColorScheme.background
+    val shape = cornerShape
+    val glassBrush = Brush.verticalGradient(
+        colors = if (dark) {
+            listOf(
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.86f),
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.68f)
+            )
+        } else {
+            listOf(
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+            )
+        }
+    )
+    val edge = when {
+        accentBorder -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+        dark -> Color.White.copy(alpha = 0.12f)
+        else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+    }
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(glassBrush)
+            .border(1.dp, edge, shape)
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun DetailRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(
+            label,
+            modifier = Modifier.weight(0.9f),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            value,
+            modifier = Modifier.weight(1.1f),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.End
+        )
+    }
+}
+
+@Composable
+private fun DetailChart(
+    title: String,
+    values: List<Double>,
+    unit: String,
+    language: String,
+    lineColor: Color = Red,
+    breakBeforeIndices: Set<Int> = emptySet()
+) {
+    GlassPanel(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                if (values.size >= 2) {
+                    Text(
+                        "%.1f – %.1f %s".format(Locale.US, values.minOrNull() ?: 0.0, values.maxOrNull() ?: 0.0, unit),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            if (values.size < 2) {
+                Box(
+                    Modifier.fillMaxWidth().height(116.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        tr("Data belum cukup untuk grafik.", "Not enough data for a graph.", language),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                MiniLineGraph(values, breakBeforeIndices, lineColor)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompareRow(
+    label: String,
+    firstValue: String,
+    secondValue: String,
+    firstHighlighted: Boolean,
+    secondHighlighted: Boolean
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                "© OpenStreetMap contributors",
-                color = Color.DarkGray,
-                style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                firstValue,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = MTrackTypography.displayLarge.fontFamily
+                ),
+                fontWeight = FontWeight.SemiBold,
+                color = if (firstHighlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                secondValue,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = MTrackTypography.displayLarge.fontFamily
+                ),
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.End,
+                color = if (secondHighlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
             )
         }
     }
+}
+
+@Composable
+private fun Metric(
+    title: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    highlight: Boolean = false,
+    unit: String? = null
+) {
+    GlassPanel(modifier = modifier) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(4.dp))
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    value,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontFamily = MTrackTypography.displayLarge.fontFamily
+                    ),
+                    fontWeight = FontWeight.Bold,
+                    color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (!unit.isNullOrBlank()) {
+                    Text(
+                        unit,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 2.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LiveMap(
+    points: List<RoutePoint>,
+    followLatest: Boolean,
+    language: String,
+    modifier: Modifier = Modifier
+) {
+    RouteMapView(
+        points = points,
+        isLiveTracking = followLatest,
+        language = language,
+        modifier = modifier
+    )
 }
 
 @Composable
@@ -828,6 +1211,7 @@ private fun RoutePreview(points: List<RoutePoint>, modifier: Modifier = Modifier
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, refreshKey: Long) {
     val context = LocalContext.current
@@ -839,7 +1223,6 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
     var editNote by remember { mutableStateOf("") }
     var editNoteMode by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
-    var confirmDeleteAll by remember { mutableStateOf(false) }
     var exportTarget by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
     var detailTarget by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
     var pendingGpx by remember { mutableStateOf<id.morepp.mtrack.export.ImportedGpx?>(null) }
@@ -847,6 +1230,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
     var modeFilter by remember { mutableStateOf<Int?>(null) }
     var importingGpx by remember { mutableStateOf(false) }
     var showComparison by remember { mutableStateOf(false) }
+    var compareMode by remember { mutableStateOf(false) }
 
     val gpxExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gpx+xml")) { uri ->
         val journey = exportTarget
@@ -931,12 +1315,44 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
             (searchQuery.isBlank() || row.name.contains(searchQuery, true) || row.note.contains(searchQuery, true) || label.contains(searchQuery, true))
     }
 
-    Column(Modifier.fillMaxSize().padding(18.dp)) {
-        Text(tr("Riwayat perjalanan", "Journey history", language), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-        Text(tr("Pilih dua perjalanan untuk membandingkan statistik.", "Select two journeys to compare their statistics.", language), style = MaterialTheme.typography.bodySmall)
-        OutlinedButton(onClick = { gpxImporter.launch(arrayOf("application/gpx+xml", "application/xml", "text/xml")) }) {
-            Text(tr("Impor GPX", "Import GPX", language))
+    Column(
+        Modifier.widthIn(max = 720.dp).fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(tr("Riwayat perjalanan", "Journey history", language), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
+            if (rows.size >= 2) {
+                if (compareMode) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedButton(onClick = { compareMode = false; selected.clear() }) {
+                            Text(tr("Batal", "Cancel", language))
+                        }
+                        Button(
+                            enabled = comparison.size == 2,
+                            onClick = { showComparison = true; compareMode = false }
+                        ) {
+                            Text(tr("Bandingkan (" + comparison.size + "/2)", "Compare (" + comparison.size + "/2)", language))
+                        }
+                    }
+                } else {
+                    OutlinedButton(onClick = { compareMode = true }) {
+                        Icon(Icons.Default.CompareArrows, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(tr("Bandingkan", "Compare", language))
+                    }
+                }
+            }
+        }
+        if (compareMode) {
+            Text(
+                tr("Pilih dua perjalanan untuk membandingkan statistik.", "Select two journeys to compare their statistics.", language),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary
+            )
         }
         OutlinedTextField(
             value = searchQuery,
@@ -952,41 +1368,22 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
                 FilterChip(selected = modeFilter == index, onClick = { modeFilter = if (modeFilter == index) null else index }, label = { Text(name) })
             }
         }
-        OutlinedButton(
-            enabled = comparison.size == 2,
-            onClick = { showComparison = true }
-        ) { Text(tr("Bandingkan terpilih (" + comparison.size + "/2)", "Compare selected (" + comparison.size + "/2)", language)) }
-        OutlinedButton(onClick = {
-            scope.launch {
-                val hasActiveJourney = withContext(Dispatchers.IO) { db.activeJourney() != null }
-                if (hasActiveJourney) {
-                    Toast.makeText(context, tr("Selesaikan atau buang perjalanan aktif terlebih dahulu.", "Finish or discard the active journey first.", language), Toast.LENGTH_LONG).show()
-                } else {
-                    confirmDeleteAll = true
-                }
-            }
-        }) {
-            Text(tr("Hapus semua perjalanan", "Delete all journeys", language))
-        }
-        Spacer(Modifier.height(10.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.weight(1f)) {
             items(filteredRows, key = { it.id }) { row ->
                 val rowModeLabel = row.customModeName?.takeIf { row.mode == 7 && it.isNotBlank() } ?: modeName(row.mode, language)
-                Card(
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                GlassPanel(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(
-                                checked = row.id in selected,
-                                onCheckedChange = { checked ->
-                                    if (checked) {
-                                        if (selected.size < 2) selected.add(row.id)
-                                    } else selected.remove(row.id)
-                                }
-                            )
+                            if (compareMode) {
+                                Checkbox(
+                                    checked = row.id in selected,
+                                    onCheckedChange = { checked ->
+                                        if (checked) {
+                                            if (selected.size < 2) selected.add(row.id)
+                                        } else selected.remove(row.id)
+                                    }
+                                )
+                            }
                             Column(Modifier.weight(1f)) {
                                 TextButton(onClick = { detailTarget = row }, contentPadding = PaddingValues(0.dp)) {
                                     Text(row.name, fontWeight = FontWeight.SemiBold)
@@ -1077,32 +1474,126 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
         if (comparison.size == 2 && showComparison) {
             val first = comparison[0]
             val second = comparison[1]
-            AlertDialog(
-                onDismissRequest = { showComparison = false },
-                title = { Text(tr("Perbandingan perjalanan", "Journey comparison", language)) },
-                text = {
-                    Column(
-                        Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(first.name + "  vs  " + second.name, fontWeight = FontWeight.SemiBold)
-                        Text(tr("Jarak", "Distance", language) + ": " + distanceText(first.distanceM, units) + "  /  " + distanceText(second.distanceM, units))
-                        Text(tr("Durasi total", "Total duration", language) + ": " + formatDuration(first.totalMs) + "  /  " + formatDuration(second.totalMs))
-                        Text(tr("Waktu bergerak", "Moving time", language) + ": " + formatDuration(first.movingMs) + "  /  " + formatDuration(second.movingMs))
-                        Text(tr("Waktu berhenti", "Stopped time", language) + ": " + formatDuration(first.stoppedMs) + "  /  " + formatDuration(second.stoppedMs))
-                        Text(tr("Waktu jeda", "Paused time", language) + ": " + formatDuration(first.pausedMs) + "  /  " + formatDuration(second.pausedMs))
-                        Text(tr("Rata-rata bergerak", "Moving average", language) + ": " + (first.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—") + "  /  " + (second.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—"))
-                        Text(tr("Rata-rata total", "Total average", language) + ": " + (first.averageSpeedTotalMps?.let { speedText(it, units) } ?: "—") + "  /  " + (second.averageSpeedTotalMps?.let { speedText(it, units) } ?: "—"))
-                        Text(tr("Kecepatan maksimum", "Maximum speed", language) + ": " + (first.maxSpeedMps?.let { speedText(it, units) } ?: "—") + "  /  " + (second.maxSpeedMps?.let { speedText(it, units) } ?: "—"))
-                        Text(tr("Moda", "Transport mode", language) + ": " + (first.customModeName?.takeIf { first.mode == 7 && it.isNotBlank() } ?: modeName(first.mode, language)) + "  /  " + (second.customModeName?.takeIf { second.mode == 7 && it.isNotBlank() } ?: modeName(second.mode, language)))
-                        Text(tr("Tanggal", "Date", language) + ": " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(first.startedAt)) + "  /  " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(second.startedAt)))
+            val modeA = first.customModeName?.takeIf { first.mode == 7 && it.isNotBlank() } ?: modeName(first.mode, language)
+            val modeB = second.customModeName?.takeIf { second.mode == 7 && it.isNotBlank() } ?: modeName(second.mode, language)
+            Dialog(
+                onDismissRequest = { showComparison = false; selected.clear() },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    Scaffold(
+                        topBar = {
+                            TopAppBar(
+                                title = { Text(tr("Perbandingan perjalanan", "Journey comparison", language)) },
+                                navigationIcon = {
+                                    IconButton(onClick = { showComparison = false; selected.clear() }) {
+                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Kembali", "Back", language))
+                                    }
+                                }
+                            )
+                        },
+                        containerColor = MaterialTheme.colorScheme.background
+                    ) { innerPadding ->
+                        Column(
+                            Modifier.fillMaxSize().padding(innerPadding)
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                GlassPanel(modifier = Modifier.weight(1f), accentBorder = true) {
+                                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                                        Text(first.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        Text(modeA, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                                        Text(
+                                            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(first.startedAt)),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                GlassPanel(modifier = Modifier.weight(1f), accentBorder = true) {
+                                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                                        Text(second.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        Text(modeB, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                                        Text(
+                                            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(second.startedAt)),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                            GlassPanel(modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                                    CompareRow(
+                                        tr("Jarak", "Distance", language),
+                                        distanceText(first.distanceM, units),
+                                        distanceText(second.distanceM, units),
+                                        first.distanceM > second.distanceM,
+                                        second.distanceM > first.distanceM
+                                    )
+                                    Divider(Modifier.padding(vertical = 8.dp))
+                                    CompareRow(
+                                        tr("Durasi total", "Total duration", language),
+                                        formatDuration(first.totalMs),
+                                        formatDuration(second.totalMs),
+                                        first.totalMs > second.totalMs,
+                                        second.totalMs > first.totalMs
+                                    )
+                                    Divider(Modifier.padding(vertical = 8.dp))
+                                    CompareRow(
+                                        tr("Waktu bergerak", "Moving time", language),
+                                        formatDuration(first.movingMs),
+                                        formatDuration(second.movingMs),
+                                        first.movingMs > second.movingMs,
+                                        second.movingMs > first.movingMs
+                                    )
+                                    Divider(Modifier.padding(vertical = 8.dp))
+                                    CompareRow(
+                                        tr("Rata-rata bergerak", "Moving average", language),
+                                        first.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—",
+                                        second.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—",
+                                        (first.averageSpeedMovingMps ?: 0.0) > (second.averageSpeedMovingMps ?: 0.0),
+                                        (second.averageSpeedMovingMps ?: 0.0) > (first.averageSpeedMovingMps ?: 0.0)
+                                    )
+                                    Divider(Modifier.padding(vertical = 8.dp))
+                                    CompareRow(
+                                        tr("Kecepatan maksimum", "Maximum speed", language),
+                                        first.maxSpeedMps?.let { speedText(it, units) } ?: "—",
+                                        second.maxSpeedMps?.let { speedText(it, units) } ?: "—",
+                                        (first.maxSpeedMps ?: 0.0) > (second.maxSpeedMps ?: 0.0),
+                                        (second.maxSpeedMps ?: 0.0) > (first.maxSpeedMps ?: 0.0)
+                                    )
+                                    Divider(Modifier.padding(vertical = 8.dp))
+                                    CompareRow(
+                                        tr("Moda transportasi", "Transport mode", language),
+                                        modeA,
+                                        modeB,
+                                        false,
+                                        false
+                                    )
+                                    Divider(Modifier.padding(vertical = 8.dp))
+                                    CompareRow(
+                                        tr("Waktu mulai", "Start time", language),
+                                        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(first.startedAt)),
+                                        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(second.startedAt)),
+                                        false,
+                                        false
+                                    )
+                                }
+                            }
+                        }
                     }
-                },
-                confirmButton = { TextButton(onClick = { showComparison = false }) { Text(tr("Tutup", "Close", language)) } }
-            )
+                }
+            }
         }
-    }
-
     pendingGpx?.let { imported ->
         val sourcePoints = imported.points
         val previewPoints = remember(imported) {
@@ -1169,13 +1660,43 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
     detailTarget?.let { row ->
         var detailRoutePoints by remember(row.id) { mutableStateOf<List<RoutePoint>>(emptyList()) }
         var detailSegments by remember(row.id) { mutableStateOf<List<id.morepp.mtrack.data.JourneySegmentRecord>>(emptyList()) }
+        var detailSamples by remember(row.id) { mutableStateOf<List<id.morepp.mtrack.data.JourneySample>>(emptyList()) }
         LaunchedEffect(row.id) {
             val detail = withContext(Dispatchers.IO) {
-                db.routePoints(row.id) to db.journeySegments(row.id)
+                Triple(db.routePoints(row.id), db.journeySegments(row.id), db.exportSamples(row.id))
             }
             detailRoutePoints = detail.first
             detailSegments = detail.second
+            detailSamples = detail.third
         }
+
+        val validSamples = detailSamples.filter { it.validationStatus == "accepted" || it.validationStatus == "imported" }
+        val speedUnit = if (units == "imperial") "mph" else "km/h"
+        val elevationUnit = if (units == "imperial") "ft" else "m"
+        val speedPoints = validSamples.mapNotNull { sample ->
+            sample.speedMps?.let { speed ->
+                (if (units == "imperial") speed * 2.236936 else speed * 3.6) to sample.routeBreakBefore
+            }
+        }
+        val speedSeries = speedPoints.map { it.first }
+        val speedBreaks = speedPoints.mapIndexedNotNull { index, point -> if (point.second) index else null }.toSet()
+        val elevationPoints = validSamples.filter {
+            it.altitudeM != null && (it.verticalAccuracyM == null || it.verticalAccuracyM <= 45.0)
+        }.mapNotNull { sample ->
+            sample.altitudeM?.let { altitude ->
+                (if (units == "imperial") altitude * 3.28084 else altitude) to sample.routeBreakBefore
+            }
+        }
+        val elevationSeries = elevationPoints.map { it.first }
+        val elevationBreaks = elevationPoints.mapIndexedNotNull { index, point -> if (point.second) index else null }.toSet()
+        val distanceParts = distanceText(row.distanceM, units).split(" ", limit = 2)
+        val maxSpeedParts = row.maxSpeedMps?.let { speedText(it, units).split(" ", limit = 2) }
+        val movingAverageParts = row.averageSpeedMovingMps?.let { speedText(it, units).split(" ", limit = 2) }
+        val totalAverageParts = row.averageSpeedTotalMps?.let { speedText(it, units).split(" ", limit = 2) }
+        val elevationParts = row.elevationGainM?.let { elevationText(it, units).split(" ", limit = 2) }
+        val sourceLabel = if (row.isImported) tr("Sumber: file GPX impor", "Source: imported GPX file", language)
+            else tr("Sumber: rekaman GPS MTrack", "Source: MTrack GPS recording", language)
+
         Dialog(
             onDismissRequest = { detailTarget = null },
             properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -1185,68 +1706,275 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
                 color = MaterialTheme.colorScheme.background,
                 shape = RoundedCornerShape(0.dp)
             ) {
-                Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(row.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        TextButton(onClick = { detailTarget = null }) { Text(tr("Tutup", "Close", language)) }
-                    }
-                    Spacer(Modifier.height(8.dp))
+                Scaffold(
+                    topBar = {
+                        TopAppBar(
+                            title = { Text(row.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            navigationIcon = {
+                                IconButton(onClick = { detailTarget = null }) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Kembali", "Back", language))
+                                }
+                            },
+                            actions = {
+                                IconButton(onClick = {
+                                    editing = row
+                                    editName = row.name
+                                    editNote = row.note
+                                    editNoteMode = false
+                                }) {
+                                    Icon(Icons.Default.Edit, contentDescription = tr("Ubah nama", "Rename", language))
+                                }
+                                IconButton(onClick = {
+                                    val summary = row.name + "\n" +
+                                        distanceText(row.distanceM, units) + " · " + formatDuration(row.totalMs) + "\n" +
+                                        tr("Waktu bergerak", "Moving time", language) + ": " + formatDuration(row.movingMs) + "\n" +
+                                        tr("Moda", "Mode", language) + ": " + modeName(row.mode, language) +
+                                        if (row.note.isNotBlank()) "\n" + row.note else ""
+                                    val share = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_TEXT, summary)
+                                    }
+                                    context.startActivity(Intent.createChooser(share, tr("Bagikan perjalanan", "Share journey", language)))
+                                }) {
+                                    Icon(Icons.Default.Share, contentDescription = tr("Bagikan", "Share", language))
+                                }
+                                IconButton(onClick = { pendingDelete = row }) {
+                                    Icon(Icons.Default.Delete, contentDescription = tr("Hapus", "Delete", language))
+                                }
+                            }
+                        )
+                    },
+                    containerColor = MaterialTheme.colorScheme.background
+                ) { innerPadding ->
                     Column(
-                        Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        Modifier.widthIn(max = 720.dp).fillMaxSize().padding(innerPadding)
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                    LiveMap(detailRoutePoints, false, language, Modifier.fillMaxWidth().height(190.dp))
-                    Text(tr("Mulai", "Started", language) + ": " +
-                        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(row.startedAt)))
-                    row.endedAt?.let {
-                        Text(tr("Selesai", "Finished", language) + ": " +
-                            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)))
-                    }
-                    Text(row.customModeName?.takeIf { row.mode == 7 && it.isNotBlank() } ?: modeName(row.mode, language))
-                    Text(tr("Segmen perjalanan", "Journey segments", language), fontWeight = FontWeight.SemiBold)
-                    detailSegments.forEachIndexed { index, segment ->
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("${index + 1}. " + if (segment.mode == 7 && !segment.customModeName.isNullOrBlank()) segment.customModeName else modeName(segment.mode, language), fontWeight = FontWeight.Medium)
-                            Text(
-                                tr("Mulai", "Start", language) + ": " +
-                                    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(segment.startedAt)),
-                                style = MaterialTheme.typography.bodySmall
+                        LiveMap(detailRoutePoints, false, language, Modifier.fillMaxWidth().height(230.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Metric(
+                                tr("Jarak", "Distance", language),
+                                distanceParts.getOrNull(0) ?: "—",
+                                Modifier.weight(1f),
+                                highlight = true,
+                                unit = distanceParts.getOrNull(1)
                             )
-                            segment.endedAt?.let { endedAt ->
+                            Metric(
+                                tr("Durasi total", "Total duration", language),
+                                formatDuration(row.totalMs),
+                                Modifier.weight(1f)
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Metric(tr("Waktu bergerak", "Moving time", language), formatDuration(row.movingMs), Modifier.weight(1f))
+                            Metric(tr("Waktu berhenti", "Stopped time", language), formatDuration(row.stoppedMs), Modifier.weight(1f))
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Metric(tr("Waktu jeda", "Paused time", language), formatDuration(row.pausedMs), Modifier.weight(1f))
+                            Metric(
+                                tr("Kecepatan maksimum", "Maximum speed", language),
+                                maxSpeedParts?.getOrNull(0) ?: "—",
+                                Modifier.weight(1f),
+                                unit = maxSpeedParts?.getOrNull(1) ?: speedUnit
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Metric(
+                                tr("Rata-rata bergerak", "Moving average", language),
+                                movingAverageParts?.getOrNull(0) ?: "—",
+                                Modifier.weight(1f),
+                                unit = movingAverageParts?.getOrNull(1) ?: speedUnit
+                            )
+                            Metric(
+                                tr("Rata-rata total", "Total average", language),
+                                totalAverageParts?.getOrNull(0) ?: "—",
+                                Modifier.weight(1f),
+                                unit = totalAverageParts?.getOrNull(1) ?: speedUnit
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Metric(
+                                tr("Total tanjakan", "Elevation gain", language),
+                                elevationParts?.getOrNull(0) ?: "—",
+                                Modifier.weight(1f),
+                                unit = elevationParts?.getOrNull(1) ?: elevationUnit
+                            )
+                            Metric(
+                                tr("Estimasi kalori", "Calories estimate", language),
+                                row.caloriesEstimate?.let { "%.0f".format(Locale.US, it) } ?: "—",
+                                Modifier.weight(1f),
+                                unit = "kcal"
+                            )
+                        }
+                        Text(
+                            tr(
+                                "Estimasi kalori merupakan perkiraan umum, bukan pengukuran personal atau medis.",
+                                "Calories are a general estimate, not a personal or medical measurement.",
+                                language
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        GlassPanel(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(tr("Detail perjalanan", "Journey details", language), style = MaterialTheme.typography.titleMedium)
+                                DetailRow(
+                                    tr("Mulai", "Started", language),
+                                    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(row.startedAt))
+                                )
+                                DetailRow(
+                                    tr("Selesai", "Finished", language),
+                                    row.endedAt?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)) } ?: "—"
+                                )
+                                DetailRow(tr("Titik awal", "Start point", language), if (row.startLatitude != null && row.startLongitude != null) "%.5f, %.5f".format(Locale.US, row.startLatitude, row.startLongitude) else "—")
+                                DetailRow(tr("Titik akhir", "End point", language), if (row.endLatitude != null && row.endLongitude != null) "%.5f, %.5f".format(Locale.US, row.endLatitude, row.endLongitude) else "—")
+                                DetailRow(tr("Moda", "Transport mode", language), row.customModeName?.takeIf { row.mode == 7 && it.isNotBlank() } ?: modeName(row.mode, language))
+                                DetailRow(tr("Sumber", "Source", language), sourceLabel)
                                 Text(
-                                    tr("Selesai", "End", language) + ": " +
-                                        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(endedAt)),
-                                    style = MaterialTheme.typography.bodySmall
+                                    tr("Sampel diterima: ", "Accepted samples: ", language) + validSamples.size +
+                                        " · " + tr("ditolak: ", "rejected: ", language) + (detailSamples.size - validSamples.size).coerceAtLeast(0),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 4.dp)
                                 )
                             }
                         }
-                    }
-                    Text(if (row.isImported) tr("Sumber: file GPX impor", "Source: imported GPX file", language) else tr("Sumber: rekaman GPS MTrack", "Source: MTrack GPS recording", language))
-                    Text(tr("Jarak", "Distance", language) + ": " + distanceText(row.distanceM, units))
-                    Text(tr("Durasi total", "Total duration", language) + ": " + formatDuration(row.totalMs))
-                    Text(tr("Waktu bergerak", "Moving time", language) + ": " + formatDuration(row.movingMs))
-                    Text(tr("Waktu berhenti", "Stopped time", language) + ": " + formatDuration(row.stoppedMs))
-                    Text(tr("Waktu jeda", "Paused time", language) + ": " + formatDuration(row.pausedMs))
-                    Text(tr("Rata-rata saat bergerak", "Moving average", language) + ": " +
-                        (row.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—"))
-                    Text(tr("Rata-rata total", "Total average", language) + ": " +
-                        (row.averageSpeedTotalMps?.let { speedText(it, units) } ?: "—"))
-                    Text(tr("Kecepatan maksimum", "Maximum speed", language) + ": " +
-                        (row.maxSpeedMps?.let { speedText(it, units) } ?: "—"))
-                    Text(tr("Total tanjakan", "Elevation gain", language) + ": " +
-                        (row.elevationGainM?.let { elevationText(it, units) } ?: "—"))
-                    Text(tr("Estimasi kalori", "Calories estimate", language) + ": " +
-                        (row.caloriesEstimate?.let { "%.0f kcal".format(Locale.US, it) } ?: tr("Tidak tersedia", "Unavailable", language)))
-                    Text(tr("Titik awal", "Start point", language) + ": " +
-                        if (row.startLatitude != null && row.startLongitude != null)
-                            "%.5f, %.5f".format(Locale.US, row.startLatitude, row.startLongitude) else "—")
-                    Text(tr("Titik akhir", "End point", language) + ": " +
-                        if (row.endLatitude != null && row.endLongitude != null)
-                            "%.5f, %.5f".format(Locale.US, row.endLatitude, row.endLongitude) else "—")
-                    if (row.note.isNotBlank()) Text(tr("Catatan", "Notes", language) + ": " + row.note)
+
+                        DetailChart(
+                            title = tr("Grafik kecepatan", "Speed graph", language),
+                            values = speedSeries,
+                            unit = speedUnit,
+                            language = language,
+                            breakBeforeIndices = speedBreaks
+                        )
+                        DetailChart(
+                            title = tr("Grafik elevasi", "Elevation graph", language),
+                            values = elevationSeries,
+                            unit = elevationUnit,
+                            language = language,
+                            lineColor = Color(0xFF22C55E),
+                            breakBeforeIndices = elevationBreaks
+                        )
+
+                        if (detailSegments.isNotEmpty()) {
+                            GlassPanel(modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(tr("Segmen perjalanan", "Journey segments", language), style = MaterialTheme.typography.titleMedium)
+                                    detailSegments.forEachIndexed { index, segment ->
+                                        val segmentMode = segment.customModeName?.takeIf { segment.mode == 7 && it.isNotBlank() }
+                                            ?: modeName(segment.mode, language)
+                                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Icon(transportModeIcon(segment.mode), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                                Spacer(Modifier.width(8.dp))
+                                                Text((index + 1).toString() + ". " + segmentMode, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                            }
+                                            Text(
+                                                DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(segment.startedAt)) +
+                                                    " – " + (segment.endedAt?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)) } ?: "—"),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        if (index != detailSegments.lastIndex) Divider()
+                                    }
+                                }
+                            }
+                        }
+
+                        GlassPanel(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(tr("Catatan perjalanan", "Journey notes", language), style = MaterialTheme.typography.titleMedium)
+                                    TextButton(onClick = {
+                                        editing = row
+                                        editName = row.name
+                                        editNote = row.note
+                                        editNoteMode = true
+                                    }) { Text(tr("Ubah", "Edit", language)) }
+                                }
+                                Text(
+                                    row.note.ifBlank { tr("Belum ada catatan.", "No notes yet.", language) },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (row.note.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+
+                        GlassPanel(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(tr("Ekspor & Bagikan", "Export & Share", language), style = MaterialTheme.typography.titleMedium)
+                                Row(
+                                    Modifier.horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedButton(onClick = { exportTarget = row; gpxExporter.launch("mtrack-" + row.id + ".gpx") }) { Text("GPX") }
+                                    OutlinedButton(onClick = { exportTarget = row; csvExporter.launch("mtrack-" + row.id + ".csv") }) { Text("CSV") }
+                                    OutlinedButton(onClick = { exportTarget = row; pdfExporter.launch("mtrack-" + row.id + ".pdf") }) { Text("PDF") }
+                                    OutlinedButton(onClick = {
+                                        scope.launch {
+                                            try {
+                                                val uri = withContext(Dispatchers.IO) {
+                                                    val bitmap = JourneyReportExporter.createShareImage(row, db.exportSamples(row.id), units)
+                                                    val directory = File(context.cacheDir, "mtrack-share").apply { mkdirs() }
+                                                    val file = File(directory, "journey-" + row.id + ".png")
+                                                    try {
+                                                        file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                                                    } finally {
+                                                        bitmap.recycle()
+                                                    }
+                                                    FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+                                                }
+                                                val share = Intent(Intent.ACTION_SEND).apply {
+                                                    type = "image/png"
+                                                    putExtra(Intent.EXTRA_STREAM, uri)
+                                                    clipData = android.content.ClipData.newUri(context.contentResolver, "MTrack journey", uri)
+                                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                }
+                                                context.startActivity(Intent.createChooser(share, tr("Bagikan gambar perjalanan", "Share journey image", language)))
+                                            } catch (error: Exception) {
+                                                Toast.makeText(context, tr("Gambar gagal dibuat", "Image generation failed", language) + ": " + error.localizedMessage, Toast.LENGTH_LONG).show()
+                                            }
+                                        }
+                                    }) { Text(tr("Gambar", "Image", language)) }
+                                    OutlinedButton(onClick = {
+                                        val summary = row.name + "\n" +
+                                            distanceText(row.distanceM, units) + " · " + formatDuration(row.totalMs) + "\n" +
+                                            tr("Waktu bergerak", "Moving time", language) + ": " + formatDuration(row.movingMs) + "\n" +
+                                            tr("Moda", "Mode", language) + ": " + modeName(row.mode, language) +
+                                            if (row.note.isNotBlank()) "\n" + row.note else ""
+                                        val share = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_TEXT, summary)
+                                        }
+                                        context.startActivity(Intent.createChooser(share, tr("Bagikan perjalanan", "Share journey", language)))
+                                    }) { Text(tr("Bagikan teks", "Share text", language)) }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1280,41 +2008,6 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
         )
     }
 
-    if (confirmDeleteAll) {
-        AlertDialog(
-            onDismissRequest = { confirmDeleteAll = false },
-            title = { Text(tr("Hapus semua perjalanan?", "Delete all journeys?", language)) },
-            text = {
-                Text(tr(
-                    "Semua riwayat, rute GPS, dan segmen perjalanan di perangkat akan dihapus. Pengaturan aplikasi tidak akan berubah.",
-                    "All journey history, GPS routes, and journey segments on this device will be deleted. App settings will remain unchanged.",
-                    language
-                ))
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    scope.launch {
-                        val hasActiveJourney = withContext(Dispatchers.IO) { db.activeJourney() != null }
-                        if (hasActiveJourney) {
-                            Toast.makeText(context, tr("Selesaikan atau buang perjalanan aktif terlebih dahulu.", "Finish or discard the active journey first.", language), Toast.LENGTH_LONG).show()
-                        } else {
-                            withContext(Dispatchers.IO) { db.deleteAllJourneys() }
-                            rows.clear()
-                            selected.clear()
-                            detailTarget = null
-                            pendingDelete = null
-                            Toast.makeText(context, tr("Semua perjalanan dihapus.", "All journeys deleted.", language), Toast.LENGTH_SHORT).show()
-                        }
-                        confirmDeleteAll = false
-                    }
-                }) { Text(tr("Hapus semua", "Delete all", language)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDeleteAll = false }) { Text(tr("Batal", "Cancel", language)) }
-            }
-        )
-    }
-
     pendingDelete?.let { row ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
@@ -1333,116 +2026,230 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
         )
     }
 }
+}
 
 @Composable
-private fun StatisticsScreen(db: JourneyDatabase, ui: TrackingUiState, language: String, units: String) {
+private fun StatisticsScreen(db: JourneyDatabase, language: String, units: String) {
     val rows = remember { mutableStateListOf<id.morepp.mtrack.data.JourneyRecord>() }
     LaunchedEffect(db) {
         while (true) {
             val latestRows = withContext(Dispatchers.IO) { db.recentJourneys(500) }
             rows.clear()
-            rows.addAll(latestRows)
+            rows.addAll(latestRows.filter { it.endedAt != null || it.status == 4 })
             delay(30_000)
         }
     }
+
     val distance = rows.sumOf { it.distanceM }
     val duration = rows.sumOf { it.totalMs }
     val moving = rows.sumOf { it.movingMs }
-    val latest = rows.firstOrNull()
-    var samples by remember { mutableStateOf<List<id.morepp.mtrack.data.JourneySample>>(emptyList()) }
-    LaunchedEffect(latest?.id, latest?.totalMs, latest?.endedAt) {
-        val latestId = latest?.id
-        samples = if (latestId == null) emptyList() else withContext(Dispatchers.IO) {
-            downsampleSamples(
-                db.exportSamples(latestId).filter { sample ->
-                    sample.validationStatus == "accepted" || sample.validationStatus == "imported"
-                },
-                2_000
-            )
+    val averageMovingSpeed = if (moving > 0L) distance / (moving / 1_000.0) else 0.0
+    val maxSpeed = rows.mapNotNull { it.maxSpeedMps }.maxOrNull() ?: 0.0
+    val calories = rows.sumOf { it.caloriesEstimate ?: 0.0 }
+    val distanceByMode = rows.groupBy { it.mode }.mapValues { (_, items) -> items.sumOf { it.distanceM } }
+    val countByMode = rows.groupBy { it.mode }.mapValues { (_, items) -> items.size }
+    val maxDistance = distanceByMode.values.maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
+    val unitSpeed = if (units == "imperial") "mph" else "km/h"
+    val distanceParts = distanceText(distance, units).split(" ", limit = 2)
+    val averageParts = speedText(averageMovingSpeed, units).split(" ", limit = 2)
+    val maxParts = speedText(maxSpeed, units).split(" ", limit = 2)
+    val recentChronological = remember(rows) { rows.take(15).reversed() }
+    val speedValues = recentChronological.mapNotNull { journey ->
+        journey.averageSpeedMovingMps?.let { speed ->
+            if (units == "imperial") speed * 2.236936 else speed * 3.6
         }
     }
-    val speedGraph = remember(samples) {
-        val values = mutableListOf<Double>()
-        val breaks = mutableSetOf<Int>()
-        samples.zipWithNext().forEach { (a, b) ->
-            if (b.routeBreakBefore) return@forEach
-            val deltaMs = if (a.validationStatus == "imported" || b.validationStatus == "imported")
-                b.timestampMs - a.timestampMs else b.elapsedRealtimeMs - a.elapsedRealtimeMs
-            val elapsedSeconds = deltaMs / 1_000.0
-            if (elapsedSeconds > 0.0) {
-                val lat1 = Math.toRadians(a.latitude)
-                val lat2 = Math.toRadians(b.latitude)
-                val dLat = Math.toRadians(b.latitude - a.latitude)
-                val dLon = Math.toRadians(b.longitude - a.longitude)
-                val h = kotlin.math.sin(dLat / 2).let { it * it } +
-                    kotlin.math.cos(lat1) * kotlin.math.cos(lat2) * kotlin.math.sin(dLon / 2).let { it * it }
-                val speed = (2 * 6_371_000.0 * kotlin.math.asin(kotlin.math.sqrt(h.coerceIn(0.0, 1.0))) / elapsedSeconds) * 3.6
-                if (speed.isFinite() && speed >= 0.0) {
-                    if (a.routeBreakBefore) breaks += values.size
-                    values += speed
+
+    Column(
+        Modifier.widthIn(max = 720.dp).fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            tr("Statistik", "Statistics", language),
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+
+        if (rows.isEmpty()) {
+            GlassPanel(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier.fillMaxWidth().padding(vertical = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Insights,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(44.dp)
+                    )
+                    Text(
+                        tr("Belum ada statistik perjalanan.", "No journey statistics yet.", language),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
-        }
-        values.toList() to breaks.toSet()
-    }
-    val speedValues = speedGraph.first
-    val elevationGraph = remember(samples) {
-        val values = mutableListOf<Double>()
-        val breaks = mutableSetOf<Int>()
-        var pendingBreak = false
-        samples.forEach { sample ->
-            if (sample.routeBreakBefore) pendingBreak = true
-            val altitude = sample.altitudeM?.takeIf { it.isFinite() } ?: return@forEach
-            if (pendingBreak) breaks += values.size
-            values += altitude
-            pendingBreak = false
-        }
-        values.toList() to breaks.toSet()
-    }
-    val elevationValues = elevationGraph.first
-
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(tr("Statistik", "Statistics", language), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Metric(tr("Jumlah perjalanan", "Journeys", language), rows.size.toString(), Modifier.fillMaxWidth())
-        Metric(tr("Total jarak", "Total distance", language), distanceText(distance, units), Modifier.fillMaxWidth())
-        Metric(tr("Total durasi", "Total duration", language), formatDuration(duration), Modifier.fillMaxWidth())
-        Metric(tr("Waktu bergerak", "Moving time", language), formatDuration(moving), Modifier.fillMaxWidth())
-        Divider()
-        Text(tr("Sesi saat ini", "Current session", language), fontWeight = FontWeight.SemiBold)
-        Metric(tr("Jarak aktif", "Current distance", language), distanceText(ui.distanceM, units), Modifier.fillMaxWidth())
-        Metric(tr("Durasi aktif", "Current duration", language), formatDuration(ui.totalMs), Modifier.fillMaxWidth())
-        Divider()
-        Text(tr("Perjalanan terbaru", "Latest journey", language), fontWeight = FontWeight.SemiBold)
-        if (latest == null) {
-            Text(tr("Belum ada perjalanan tersimpan.", "No saved journeys yet.", language), style = MaterialTheme.typography.bodySmall)
         } else {
-            Text(latest.name, fontWeight = FontWeight.SemiBold)
-            Metric(tr("Kecepatan rata-rata saat bergerak", "Average moving speed", language),
-                latest.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—", Modifier.fillMaxWidth())
-            Metric(tr("Kecepatan rata-rata total", "Average total speed", language),
-                latest.averageSpeedTotalMps?.let { speedText(it, units) } ?: "—", Modifier.fillMaxWidth())
-            Metric(tr("Kecepatan maksimum", "Maximum speed", language),
-                latest.maxSpeedMps?.let { speedText(it, units) } ?: "—", Modifier.fillMaxWidth())
-            Text(tr("Grafik kecepatan · perjalanan terbaru", "Speed graph · latest journey", language), fontWeight = FontWeight.SemiBold)
-            if (speedValues.size >= 2) MiniLineGraph(speedValues, speedGraph.second) else Text(tr("Data kecepatan tidak tersedia.", "Speed data unavailable.", language), style = MaterialTheme.typography.bodySmall)
-            Text(tr("Grafik elevasi · perjalanan terbaru", "Elevation graph · latest journey", language), fontWeight = FontWeight.SemiBold)
-            if (elevationValues.size >= 2) MiniLineGraph(elevationValues, elevationGraph.second) else Text(tr("Data elevasi tidak tersedia.", "Elevation data unavailable.", language), style = MaterialTheme.typography.bodySmall)
-            Metric(tr("Total tanjakan", "Elevation gain", language),
-                latest.elevationGainM?.let { elevationText(it, units) } ?: "—", Modifier.fillMaxWidth())
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Metric(
+                    tr("Jumlah perjalanan", "Total journeys", language),
+                    rows.size.toString(),
+                    Modifier.weight(1f),
+                    highlight = true
+                )
+                Metric(
+                    tr("Total jarak", "Total distance", language),
+                    distanceParts.getOrNull(0) ?: "0.00",
+                    Modifier.weight(1f),
+                    unit = distanceParts.getOrNull(1)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Metric(
+                    tr("Total durasi", "Total duration", language),
+                    formatDuration(duration),
+                    Modifier.weight(1f)
+                )
+                Metric(
+                    tr("Waktu bergerak", "Moving time", language),
+                    formatDuration(moving),
+                    Modifier.weight(1f)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Metric(
+                    tr("Rata-rata bergerak", "Moving average", language),
+                    averageParts.getOrNull(0) ?: "—",
+                    Modifier.weight(1f),
+                    unit = unitSpeed
+                )
+                Metric(
+                    tr("Kecepatan maksimum", "Maximum speed", language),
+                    maxParts.getOrNull(0) ?: "—",
+                    Modifier.weight(1f),
+                    unit = unitSpeed
+                )
+            }
             Metric(
-                tr("Estimasi kalori", "Calories estimate", language),
-                latest.caloriesEstimate?.let { "%.0f kcal".format(Locale.US, it) } ?: tr("Tidak tersedia", "Unavailable", language),
-                Modifier.fillMaxWidth()
+                tr("Estimasi kalori", "Estimated calories", language),
+                "%.0f".format(Locale.US, calories),
+                Modifier.fillMaxWidth(),
+                unit = "kcal"
             )
-            Text(tr("Perkiraan kasar berdasarkan moda dan durasi dengan profil referensi umum, bukan pengukuran personal atau medis.",
-                "A rough estimate based on mode and duration using a generic reference profile, not a personal or medical measurement.", language),
-                style = MaterialTheme.typography.bodySmall)
+            Text(
+                tr(
+                    "Estimasi kalori merupakan perkiraan umum, bukan pengukuran personal atau medis.",
+                    "Calories are a general estimate, not a personal or medical measurement.",
+                    language
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            GlassPanel(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            tr("Grafik kecepatan", "Speed graph", language),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        if (speedValues.size >= 2) {
+                            Text(
+                                "%.1f – %.1f %s".format(
+                                    Locale.US,
+                                    speedValues.minOrNull() ?: 0.0,
+                                    speedValues.maxOrNull() ?: 0.0,
+                                    unitSpeed
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    if (speedValues.size < 2) {
+                        Box(
+                            Modifier.fillMaxWidth().height(120.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                tr("Data belum cukup untuk grafik.", "Not enough data for a graph.", language),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    } else {
+                        MiniLineGraph(speedValues, emptySet())
+                    }
+                }
+            }
+
+            if (distanceByMode.isNotEmpty()) {
+                GlassPanel(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            tr("Jarak berdasarkan moda", "Distance by transport mode", language),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        distanceByMode.entries.sortedByDescending { it.value }.forEach { (mode, value) ->
+                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            transportModeIcon(mode),
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            "${modeName(mode, language)} (${countByMode[mode] ?: 0})",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                    Text(
+                                        distanceText(value, units),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                LinearProgressIndicator(
+                                    progress = (value / maxDistance).toFloat().coerceIn(0f, 1f),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun MiniLineGraph(values: List<Double>, breakBeforeIndices: Set<Int> = emptySet()) {
+private fun MiniLineGraph(values: List<Double>, breakBeforeIndices: Set<Int> = emptySet(), lineColor: Color = Red) {
     Canvas(Modifier.fillMaxWidth().height(116.dp)) {
         if (values.size < 2) return@Canvas
         val minValue = values.minOrNull() ?: return@Canvas
@@ -1455,7 +2262,7 @@ private fun MiniLineGraph(values: List<Double>, breakBeforeIndices: Set<Int> = e
             if (index == 0 || index in breakBeforeIndices) path.moveTo(x, y) else path.lineTo(x, y)
         }
         drawLine(Color.Gray.copy(alpha = 0.35f), Offset(0f, size.height - 1f), Offset(size.width, size.height - 1f), 1.dp.toPx())
-        drawPath(path, Red, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(path, lineColor, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
     }
 }
 
@@ -1464,9 +2271,8 @@ private fun SettingsScreen(
     language: String,
     theme: String,
     units: String,
-    keepScreenOn: Boolean,
+    notificationsEnabled: Boolean,
     tts: Boolean,
-    ttsIntervalMinutes: Int,
     ttsLanguage: String,
     ttsAnnouncePause: Boolean,
     ttsDuration: Boolean,
@@ -1479,9 +2285,9 @@ private fun SettingsScreen(
     onLanguage: (String) -> Unit,
     onTheme: (String) -> Unit,
     onUnits: (String) -> Unit,
-    onKeepScreenOn: (Boolean) -> Unit,
+    onNotifications: (Boolean) -> Unit,
+    onDeleteAllData: () -> Unit,
     onTts: (Boolean) -> Unit,
-    onTtsIntervalMinutes: (Int) -> Unit,
     onTtsLanguage: (String) -> Unit,
     onTtsAnnouncePause: (Boolean) -> Unit,
     onTtsDuration: (Boolean) -> Unit,
@@ -1492,48 +2298,37 @@ private fun SettingsScreen(
     onAutoPause: (Boolean) -> Unit,
     onAutoResume: (Boolean) -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
     var gpsExpanded by remember { mutableStateOf(false) }
+    var showDeleteAllDialog by remember { mutableStateOf(false) }
     val settingsContext = LocalContext.current
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(tr("Pengaturan", "Settings", language), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Card {
+    Column(
+        Modifier.widthIn(max = 720.dp).fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(tr("Pengaturan", "Settings", language), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
+        GlassPanel(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(tr("Tampilan & Bahasa", "Appearance & Language", language), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                 Text(tr("Bahasa aplikasi", "App language", language), fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { onLanguage("id") }) { Text(if (language == "id") "✓ Indonesia" else "Indonesia") }
-                    OutlinedButton(onClick = { onLanguage("en") }) { Text(if (language == "en") "✓ English" else "English") }
-                }
+                SettingRadioOptionRow(tr("Ikuti sistem", "System default", language), language == "system", { onLanguage("system") })
+                SettingRadioOptionRow("Indonesia", language == "id", { onLanguage("id") })
+                SettingRadioOptionRow("English", language == "en", { onLanguage("en") })
                 Divider()
                 Text(tr("Tema", "Theme", language), fontWeight = FontWeight.SemiBold)
-                Box {
-                    OutlinedButton(onClick = { expanded = true }) {
-                        Text(when (theme) { "dark" -> tr("Gelap", "Dark", language); "light" -> tr("Terang", "Light", language); else -> tr("Ikuti sistem", "System", language) })
-                    }
-                    DropdownMenu(expanded, { expanded = false }) {
-                        listOf("system", "dark", "light").forEach { value ->
-                            val label = when (value) {
-                                "system" -> tr("Ikuti sistem", "System", language)
-                                "dark" -> tr("Gelap", "Dark", language)
-                                else -> tr("Terang", "Light", language)
-                            }
-                            DropdownMenuItem(text = { Text(label) }, onClick = { onTheme(value); expanded = false })
-                        }
-                    }
-                }
+                SettingRadioOptionRow(tr("Ikuti sistem", "System default", language), theme == "system", { onTheme("system") })
+                SettingRadioOptionRow(tr("Terang", "Light", language), theme == "light", { onTheme("light") })
+                SettingRadioOptionRow(tr("Gelap", "Dark", language), theme == "dark", { onTheme("dark") })
                 Divider()
-                Text(tr("Satuan", "Units", language), fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { onUnits("metric") }) { Text(if (units == "metric") "✓ Metric" else "Metric") }
-                    OutlinedButton(onClick = { onUnits("imperial") }) { Text(if (units == "imperial") "✓ Imperial" else "Imperial") }
-                }
-                SettingSwitch(tr("Layar tetap menyala saat aplikasi terbuka", "Keep screen on while app is open", language), keepScreenOn, onKeepScreenOn)
-                Text(tr("Dapat meningkatkan konsumsi baterai.", "May increase battery consumption.", language), style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = {
-                    val intent = Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${settingsContext.packageName}"))
-                    settingsContext.startActivity(intent)
-                }) { Text(tr("Bantuan pengaturan baterai aplikasi", "Open app battery settings", language)) }
-                Divider()
+                Text(tr("Satuan pengukuran", "Measurement units", language), fontWeight = FontWeight.SemiBold)
+                SettingRadioOptionRow(tr("Metrik (km, km/j, m)", "Metric (km, km/h, m)", language), units == "metric", { onUnits("metric") })
+                SettingRadioOptionRow(tr("Imperial (mi, mph, ft)", "Imperial (mi, mph, ft)", language), units == "imperial", { onUnits("imperial") })
+            }
+        }
+
+        GlassPanel(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(tr("GPS & Jeda Otomatis", "GPS & Auto Pause", language), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                 Text(tr("Akurasi GPS", "GPS accuracy", language), fontWeight = FontWeight.SemiBold)
                 Box {
                     OutlinedButton(onClick = { gpsExpanded = true }) {
@@ -1560,7 +2355,28 @@ private fun SettingsScreen(
                     }
                     Switch(checked = autoResume, onCheckedChange = onAutoResume)
                 }
-                Divider()
+            }
+        }
+
+        GlassPanel(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(tr("Notifikasi", "Notifications", language), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                SettingSwitch(
+                    tr("Aktifkan pembaruan notifikasi", "Enable notification updates", language),
+                    notificationsEnabled,
+                    onNotifications
+                )
+                Text(
+                    tr("Notifikasi layanan yang wajib selama tracking tetap ditampilkan oleh Android.", "Android still displays the required foreground-service notification while tracking.", language),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        GlassPanel(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(tr("Pengumuman Suara", "Voice Announcements", language), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(tr("Teks ke Suara", "Text-to-Speech", language), fontWeight = FontWeight.SemiBold)
@@ -1568,17 +2384,8 @@ private fun SettingsScreen(
                     }
                     Switch(checked = tts, onCheckedChange = onTts)
                 }
-                Text(tr("Frekuensi pengumuman", "Announcement frequency", language), fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(1, 2, 5).forEach { minutes ->
-                        OutlinedButton(onClick = { onTtsIntervalMinutes(minutes) }) {
-                            Text(if (ttsIntervalMinutes == minutes) "✓ ${minutes}m" else "${minutes}m")
-                        }
-                    }
-                }
                 Text(tr("Bahasa suara", "Voice language", language), fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(onClick = { onTtsLanguage("app") }) { Text(if (ttsLanguage == "app") "✓ App" else "App") }
                     OutlinedButton(onClick = { onTtsLanguage("id") }) { Text(if (ttsLanguage == "id") "✓ ID" else "ID") }
                     OutlinedButton(onClick = { onTtsLanguage("en") }) { Text(if (ttsLanguage == "en") "✓ EN" else "EN") }
                 }
@@ -1598,11 +2405,7 @@ private fun SettingsScreen(
                     testEngine = TextToSpeech(ttsContext) { status ->
                         val engine = testEngine
                         if (status == TextToSpeech.SUCCESS && engine != null) {
-                            val locale = when (ttsLanguage) {
-                                "en" -> Locale.US
-                                "id" -> Locale("id", "ID")
-                                else -> if (language == "en") Locale.US else Locale("id", "ID")
-                            }
+                            val locale = if (ttsLanguage == "en") Locale.US else Locale("id", "ID")
                             val availability = engine.setLanguage(locale)
                             if (availability >= TextToSpeech.LANG_AVAILABLE &&
                                 audioManager.requestAudioFocus(focusRequest) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
@@ -1643,9 +2446,67 @@ private fun SettingsScreen(
                 SettingSwitch(tr("Umumkan jeda dan lanjutkan", "Announce pause and resume", language), ttsAnnouncePause, onTtsAnnouncePause)
             }
         }
-        Text(tr("MTrack menyimpan perjalanan di perangkat. Tidak perlu akun dan tidak mengunggah riwayat lokasi.",
-            "MTrack stores journeys on this device. No account and no location-history uploads.", language))
-        Text("MTrack 0.1.0 · Morepp", style = MaterialTheme.typography.labelSmall)
+
+        GlassPanel(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(tr("Privasi & Perangkat", "Privacy & Device", language), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                Text(
+                    tr("MTrack menyimpan perjalanan di perangkat. Tidak perlu akun dan tidak mengunggah riwayat lokasi.",
+                        "MTrack stores journeys on this device. No account and no location-history uploads.", language),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(tr("Pengaturan baterai dapat membantu menjaga tracking berjalan di latar belakang.", "Battery settings can help keep tracking reliable in the background.", language), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = {
+                    val intent = Intent(AndroidSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                    runCatching { settingsContext.startActivity(intent) }.onFailure {
+                        settingsContext.startActivity(
+                            Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${settingsContext.packageName}"))
+                        )
+                    }
+                }) { Text(tr("Bantuan pengaturan baterai aplikasi", "Open app battery settings", language)) }
+                Button(
+                    onClick = { showDeleteAllDialog = true },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Icon(Icons.Default.Delete, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(tr("Hapus semua data", "Delete all data", language))
+                }
+                Text("MTrack 0.1.0 · Morepp", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+    if (showDeleteAllDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteAllDialog = false },
+            title = { Text(tr("Hapus semua data?", "Delete all data?", language)) },
+            text = { Text(tr("Semua perjalanan, titik GPS, dan segmen moda yang tersimpan di perangkat akan dihapus permanen.", "All journeys, GPS samples, and transport segments stored on this device will be permanently deleted.", language)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteAllData()
+                        showDeleteAllDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text(tr("Hapus", "Delete", language)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteAllDialog = false }) { Text(tr("Batal", "Cancel", language)) }
+            }
+        )
+    }
+}
+
+@Composable
+private fun SettingRadioOptionRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(selected = selected, onClick = onClick)
+        Spacer(Modifier.width(6.dp))
+        Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -1657,11 +2518,22 @@ private fun SettingSwitch(label: String, checked: Boolean, onCheckedChange: (Boo
     }
 }
 
-private fun modeNames(language: String) = if (language == "en")
+private fun modeNames(language: String) = if (isEnglish(language))
     listOf("Walking", "Running", "Bicycle", "Motorcycle", "Car", "Bus", "Train", "Other")
 else listOf("Jalan kaki", "Lari", "Sepeda", "Sepeda motor", "Mobil", "Bus", "Kereta", "Lainnya")
 
 private fun modeName(mode: Int, language: String) = modeNames(language).getOrElse(mode) { modeNames(language).last() }
+
+private fun transportModeIcon(mode: Int) = when (mode) {
+    0 -> Icons.AutoMirrored.Filled.DirectionsWalk
+    1 -> Icons.AutoMirrored.Filled.DirectionsRun
+    2 -> Icons.AutoMirrored.Filled.DirectionsBike
+    3 -> Icons.Default.TwoWheeler
+    4 -> Icons.Default.DirectionsCar
+    5 -> Icons.Default.DirectionsBus
+    6 -> Icons.Default.Train
+    else -> Icons.Default.Explore
+}
 private fun downsampleSamples(
     samples: List<id.morepp.mtrack.data.JourneySample>,
     maximum: Int
@@ -1714,8 +2586,8 @@ private fun statusLabel(status: Int, language: String) = when (status) {
     else -> tr("SIAP", "READY", language)
 }
 private fun statusColor(status: Int) = when (status) {
-    1 -> Color(0xFF43A047)
-    2, 3 -> Color(0xFFFFA000)
+    1 -> Color(0xFF22C55E)
+    2, 3 -> Color(0xFFF59E0B)
     4 -> Color(0xFF78909C)
     else -> Red
 }
@@ -1723,4 +2595,5 @@ private fun formatDuration(ms: Long): String {
     val seconds = ms.coerceAtLeast(0) / 1_000
     return "%02d:%02d:%02d".format(seconds / 3_600, (seconds % 3_600) / 60, seconds % 60)
 }
-private fun tr(id: String, en: String, language: String) = if (language == "en") en else id
+private fun isEnglish(language: String) = language == "en" || (language == "system" && Locale.getDefault().language.startsWith("en"))
+private fun tr(id: String, en: String, language: String) = if (isEnglish(language)) en else id
