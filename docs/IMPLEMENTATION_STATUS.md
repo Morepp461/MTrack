@@ -48,7 +48,7 @@ This document separates code implementation from verified behavior. A feature is
 - [x] A previous Android workflow failed because several declared AndroidX dependency versions were not published. Dependencies were corrected to published stable versions; the resulting Android build still needs a fresh successful run.
 - [x] Instrumentation coverage exists for fresh database persistence, v1-to-v3 migration, GPX import persistence, GPX parsing, and PDF/share-image rendering. These tests still need a successful current emulator run.
 - [x] The first branch-head Android CI attempt passed Rust checks, Android unit tests, and lint, but emulator instrumentation could not start because the hosted Linux runner had no KVM and the emulator rejected software acceleration without explicit TCG opt-in. The CI workflow now enables `ANDROID_I_WANT_MY_TCG=yes` and allows a longer emulator boot window; this correction still requires a new green run.
-- [x] A subsequent CI run exposed unresolved Compose compiler plugin resolution with the previous AGP/Kotlin/Gradle combination. The build toolchain is now aligned to AGP 9.6.0, Compose compiler/KGP 2.4.20, and Gradle 9.8.2; a fresh green CI run is still required.
+- [x] A subsequent CI run showed AGP 9.6.0 was not resolvable from the configured repositories. The build toolchain is reset to published AGP 9.4.0, its Gradle 9.6.0 requirement, and Compose compiler 2.2.10 matching AGP 9.4's built-in Kotlin Gradle Plugin default; a fresh green CI run is still required.
 - [ ] Current branch-head Android CI must pass Rust checks, Android unit tests/lint, emulator instrumentation tests, debug APK build, and artifact upload.
 - [ ] Confirm the final branch-head commit and its exact CI run before marking CI complete.
 
