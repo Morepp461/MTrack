@@ -850,7 +850,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) 
                                     Toast.makeText(context, tr("Gambar gagal dibuat", "Image generation failed", language) + ": " + error.localizedMessage, Toast.LENGTH_LONG).show()
                                 }
                             }
-                            }) { Text("Image") }
+                            }) { Text(tr("Gambar", "Image", language)) }
                             TextButton(onClick = {
                                 val summary = row.name + "\n" +
                                     distanceText(row.distanceM, units) + " · " + formatDuration(row.totalMs) + "\n" +
@@ -1326,7 +1326,7 @@ private fun SettingsScreen(
                 Divider()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Text-to-Speech", fontWeight = FontWeight.SemiBold)
+                        Text(tr("Teks ke Suara", "Text-to-Speech", language), fontWeight = FontWeight.SemiBold)
                         Text(tr("Pengumuman suara setiap menit", "Voice updates every minute", language), style = MaterialTheme.typography.bodySmall)
                     }
                     Switch(checked = tts, onCheckedChange = onTts)
