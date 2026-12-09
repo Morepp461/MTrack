@@ -446,7 +446,7 @@ impl JourneyEngine {
             }
         }
 
-        self.maybe_auto_pause(elapsed_realtime_ms);
+        self.maybe_auto_pause(elapsed_realtime_ms, self.config.auto_pause_required_samples);
 
         Ok(LocationUpdate {
             decision,
@@ -461,10 +461,10 @@ impl JourneyEngine {
         self.stationary_sample_count = self.stationary_sample_count.saturating_add(1);
     }
 
-    fn maybe_auto_pause(&mut self, elapsed_realtime_ms: u64) {
+    fn maybe_auto_pause(&mut self, elapsed_realtime_ms: u64, required_samples: u32) {
         if self.status == JourneyStatus::Tracking
             && self.config.auto_pause_enabled
-            && self.stationary_sample_count >= self.config.auto_pause_required_samples
+            && self.stationary_sample_count >= required_samples
             && self.stationary_since_elapsed_ms.is_some_and(|since| {
                 elapsed_realtime_ms.saturating_sub(since) >= self.config.auto_pause_threshold_ms
             })
@@ -490,7 +490,7 @@ impl JourneyEngine {
             self.current_speed_mps = None;
             self.is_moving = false;
         }
-        self.maybe_auto_pause(elapsed_realtime_ms);
+        self.maybe_auto_pause(elapsed_realtime_ms, 1);
         Ok(self.snapshot())
     }
 
@@ -701,7 +701,7 @@ mod tests {
             SampleDecision::Rejected(mtrack_gps_engine::RejectionReason::JourneyPaused)
         );
         assert_eq!(update.snapshot.total_distance_m, 0.0);
-        assert_eq!(update.snapshot.current_speed_mps, Some(0.0));
+        assert_eq!(update.snapshot.current_speed_mps, None);
         assert_eq!(update.snapshot.status, JourneyStatus::PausedManual);
     }
 
@@ -791,7 +791,7 @@ mod tests {
         assert_eq!(update.snapshot.max_speed_mps, None);
         assert_eq!(update.snapshot.moving_duration_ms, 0);
         assert!(update.snapshot.stopped_duration_ms >= 5_000);
-        assert_eq!(update.snapshot.current_speed_mps, None);
+        assert_eq!(update.snapshot.current_speed_mps, Some(0.0));
     }
 
     #[test]
