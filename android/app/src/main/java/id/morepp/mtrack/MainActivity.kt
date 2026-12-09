@@ -2412,7 +2412,11 @@ private fun SettingsScreen(
                         null -> tr("Memeriksa ketersediaan suara…", "Checking voice availability…", language)
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (ttsEngineReady == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = when (ttsEngineReady) {
+                        true -> MaterialTheme.colorScheme.primary
+                        false -> MaterialTheme.colorScheme.error
+                        null -> MaterialTheme.colorScheme.onSurfaceVariant
+                    }
                 )
                 val ttsContext = LocalContext.current
                 TextButton(onClick = {
