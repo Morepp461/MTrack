@@ -453,7 +453,7 @@ private fun HomeScreen(
     var loadedJourneyId by remember { mutableLongStateOf(-1L) }
     var lastLoadedSampleId by remember { mutableLongStateOf(0L) }
 
-    LaunchedEffect(ui.journeyId, ui.totalMs / 5_000L) {
+    LaunchedEffect(ui.journeyId, ui.totalMs / 1_000L) {
         when {
             ui.journeyId <= 0 -> {
                 points.clear()
@@ -747,7 +747,7 @@ private fun HomeScreen(
                     Text(
                         formatDuration(ui.totalMs),
                         style = MaterialTheme.typography.displayLarge.copy(
-                            fontSize = 44.sp,
+                            fontSize = 48.sp,
                             fontFamily = MTrackTypography.displayLarge.fontFamily
                         ),
                         color = MaterialTheme.colorScheme.onSurface
@@ -788,20 +788,25 @@ private fun HomeScreen(
                 }
             }
 
+            val currentSpeedParts = ui.currentSpeedMps?.let { speedText(it, units).split(" ", limit = 2) }
+            val averageSpeedParts = ui.averageSpeedMovingMps?.let { speedText(it, units).split(" ", limit = 2) }
+            val maximumSpeedParts = ui.maxSpeedMps?.let { speedText(it, units).split(" ", limit = 2) }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Metric(
                     tr("Kecepatan saat ini", "Current speed", language),
-                    ui.currentSpeedMps?.let { speedText(it, units) } ?: "—",
+                    currentSpeedParts?.getOrNull(0) ?: "—",
                     Modifier.weight(1f),
-                    highlight = true
+                    highlight = true,
+                    unit = currentSpeedParts?.getOrNull(1)
                 )
                 Metric(
                     tr("Rata-rata bergerak", "Moving average", language),
-                    ui.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—",
-                    Modifier.weight(1f)
+                    averageSpeedParts?.getOrNull(0) ?: "—",
+                    Modifier.weight(1f),
+                    unit = averageSpeedParts?.getOrNull(1)
                 )
             }
             Row(
@@ -810,8 +815,9 @@ private fun HomeScreen(
             ) {
                 Metric(
                     tr("Maksimum", "Maximum", language),
-                    ui.maxSpeedMps?.let { speedText(it, units) } ?: "—",
-                    Modifier.weight(1f)
+                    maximumSpeedParts?.getOrNull(0) ?: "—",
+                    Modifier.weight(1f),
+                    unit = maximumSpeedParts?.getOrNull(1)
                 )
                 Metric(
                     tr("Bergerak", "Moving", language),
@@ -1009,7 +1015,8 @@ private fun Metric(
     title: String,
     value: String,
     modifier: Modifier = Modifier,
-    highlight: Boolean = false
+    highlight: Boolean = false,
+    unit: String? = null
 ) {
     GlassPanel(modifier = modifier, accentBorder = highlight) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
@@ -1021,16 +1028,29 @@ private fun Metric(
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.height(4.dp))
-            Text(
-                value,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontFamily = MTrackTypography.displayLarge.fontFamily
-                ),
-                fontWeight = FontWeight.Bold,
-                color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    value,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontFamily = MTrackTypography.displayLarge.fontFamily
+                    ),
+                    fontWeight = FontWeight.Bold,
+                    color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (!unit.isNullOrBlank()) {
+                    Text(
+                        unit,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 2.dp)
+                    )
+                }
+            }
         }
     }
 }
