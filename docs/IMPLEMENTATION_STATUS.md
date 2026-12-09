@@ -58,8 +58,11 @@ This document separates code implementation from verified behavior. A feature is
 - [x] Instrumentation/unit coverage exists for fresh database persistence, v1-to-v5 migration, GPX import persistence, GPX parsing, PDF/share-image rendering, multi-mode segment ordering, history order after wall-clock rollback, atomic individual/all-journey deletion, separate live average speeds, explicit interruption, stale-heartbeat recovery, and chronological GPX timestamps, GPX multi-track-segment import/export, route-break persistence and distance/elevation isolation, and incremental route-delta sample ordering. The CI workflow retains connected-test HTML/XML reports on every run so failures can be diagnosed accurately.
 - [x] The first branch-head Android CI attempt passed Rust checks, Android unit tests, and lint, but emulator instrumentation could not start because the hosted Linux runner had no KVM and the emulator rejected software acceleration without explicit TCG opt-in. The CI workflow now enables `ANDROID_I_WANT_MY_TCG=yes` and allows a longer emulator boot window; this correction still requires a new green run.
 - [x] A subsequent CI run showed the Compose compiler plugin marker for Kotlin 2.2.10 could not be resolved by the runner. The build now uses the published Kotlin Compose compiler plugin 2.5.0 with AGP 9.4.0 and Gradle 9.6.0; Kotlin's compatibility matrix supports this AGP/Gradle range. A fresh green CI run is required before accepting the toolchain.
-- [ ] Current branch-head Android CI must pass Rust checks, Android unit tests/lint, emulator instrumentation tests, debug APK build, and artifact upload.
-- [ ] Confirm the final branch-head commit and its exact CI run before marking CI complete.
+- [x] Current PR #21 branch-head Android CI passed Rust checks, Android unit tests/lint, emulator instrumentation tests, and artifact upload on `9d0681d1aca84128574439880c6f104f9b26c030` (Android CI run `48340304881`).
+- [x] Current PR #21 branch-head debug APK build and artifact upload passed on the same commit (run `48340304680`; artifact `mtrack-debug-apk-preview`, 20,806,631 bytes).
+- [x] PR #20 base branch Android CI passed on `b41272e4364d512deed8ccec383316b8bad0b5ed` (run `48340277599`); debug APK artifact passed (run `48340277632`).
+- [x] Rust CI passed on PR #20 commit `b41272e4364d512deed8ccec383316b8bad0b5ed` (run `48340277606`) and PR #21 commit `9d0681d1aca84128574439880c6f104f9b26c030` (run `48340304537`).
+- [x] Exact tested branch-head and workflow run IDs recorded. The latest PR #21 debug APK SHA-256 is `40e2bd7c24d2b7115c552640ef87535d6366a9a9ee00db3760aea81f35a5f1c9` (contains `arm64-v8a` and `x86_64` Rust JNI libraries).
 
 ## Not yet verified on a physical device
 
@@ -79,8 +82,8 @@ This document separates code implementation from verified behavior. A feature is
 
 - [x] Calculate a rough mode-weighted calorie estimate from moving time using a disclosed generic 70 kg reference profile; unsupported/custom modes remain Unavailable.
 - [x] Calculate elevation gain from reliable accepted altitude pairs with a noise deadband; GPX imports calculate gain from available elevation points.
-- [ ] Verify start/end timestamp presentation and all journey summary fields against the PRD.
-- [ ] Add/verify additional end-to-end tests for notification controls, tracking lifecycle, recovery, and export/share flows.
+- [ ] Verify start/end timestamp presentation and all journey summary fields against the PRD on device.
+- [ ] Expand end-to-end coverage for notification controls, tracking lifecycle, recovery, and export/share flows beyond the current database/import/export instrumentation coverage.
 - [ ] Execute the physical-device test matrix in `docs/DEVICE_QA.md`; the checklist is prepared but no physical-device result is claimed.
 - [ ] Complete privacy/network review for third-party map tiles and the selected Android TTS engine.
 - Public privacy-policy hosting, effective date, and support contact are deferred until public distribution is planned.
@@ -111,8 +114,10 @@ MTrack is ready for private owner testing when every PRD Initial Release behavio
 - [x] Added end-to-end persistence of the optional journey title through the start intent, foreground service, and local SQLite journey row.
 - [x] Reworked the live Home screen composition and navigation dock toward the original information hierarchy and visual treatment.
 - [ ] Validate this branch head with current Rust CI, Android CI, emulator instrumentation, and APK artifact workflows.
-- [ ] Complete screen-by-screen visual parity for History, Journey Detail, Comparison, Statistics, and Settings.
-- [ ] Verify custom font parity and responsive behavior on Android phone sizes.
+- [x] Restore source-level History, Journey Detail, Comparison, Statistics, and Settings flows based on the untouched legacy Compose implementation; see `docs/UI_UX_SPEC.md`.
+- [x] Restore the original typography font assets.
+- [ ] Complete screenshot-by-screenshot visual comparison for History, Journey Detail, Comparison, Statistics, and Settings on matching phone viewport dimensions.
+- [ ] Verify custom font scaling/fallback and responsive behavior on the physical Android device.
 - [ ] Complete physical-device QA on the owner's Android device. This cannot be inferred from CI.
 
-The UI port is in progress. The app is not yet declared ready for daily use or release until the unchecked gates above and the original Definition of Done are satisfied.
+The source-level UI port is implemented, but visual screenshot parity and physical-device interaction QA remain open. MTrack is not yet declared ready for daily use or public release.
