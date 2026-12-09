@@ -228,7 +228,7 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
                                         0 -> Icon(Icons.Default.MyLocation, contentDescription = label, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(25.dp))
                                         1 -> Icon(Icons.Default.History, contentDescription = label, tint = if (tab == index) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(25.dp))
                                         2 -> Icon(Icons.Default.Insights, contentDescription = label, tint = if (tab == index) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(25.dp))
-                                        else -> Icon(Icons.Default.Settings, contentDescription = label, tint = if (tab == index) Color.White else Color(0xFF9DA0AD), modifier = Modifier.size(25.dp))
+                                        else -> Icon(Icons.Default.Settings, contentDescription = label, tint = if (tab == index) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(25.dp))
                                     }
                                 }
                                 Text(label, color = if (tab == index) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
@@ -556,7 +556,7 @@ private fun HomeScreen(
                         tr("Anda dapat mengganti moda transportasi kapan saja tanpa menghentikan tracking.",
                             "You can change transport mode at any time without stopping tracking.", language),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFF9A9BA6)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
