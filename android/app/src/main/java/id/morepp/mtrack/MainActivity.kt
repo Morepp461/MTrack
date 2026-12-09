@@ -432,7 +432,6 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
         )
     }
 }
-}
 
 @Composable
 private fun HomeScreen(
@@ -2026,6 +2025,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
             dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text(tr("Batal", "Cancel", language)) } }
         )
     }
+}
 }
 
 @Composable
