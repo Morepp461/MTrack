@@ -105,7 +105,7 @@ class TrackingService : Service(), LocationListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val command = intent?.let(::Intent) ?: return START_NOT_STICKY
+        val command = intent?.let { Intent(it) } ?: return START_NOT_STICKY
         // Serialize commands with GPS callbacks and keep SQLite/Rust work off the main thread.
         handler.post {
             when (command.action) {
