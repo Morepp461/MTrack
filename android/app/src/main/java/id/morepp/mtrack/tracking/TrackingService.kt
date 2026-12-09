@@ -683,7 +683,7 @@ class TrackingService : Service(), LocationListener {
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         if (!prefs.getBoolean("tts_enabled", false) || values[0] != 1L) return
         val nowElapsed = SystemClock.elapsedRealtime()
-        val intervalMs = prefs.getInt("tts_interval_minutes", 1).coerceIn(1, 10) * 60_000L
+        val intervalMs = MINUTE_MS
         if (lastTtsAnnouncementElapsedMs > 0L && nowElapsed - lastTtsAnnouncementElapsedMs < intervalMs) return
         val duration = formatDuration(values[2])
         val imperial = prefs.getString("units", "metric") == "imperial"
