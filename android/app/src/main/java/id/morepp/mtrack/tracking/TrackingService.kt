@@ -70,7 +70,7 @@ class TrackingService : Service(), LocationListener {
                 val gpsEnabled = isAnyLocationProviderEnabled()
                 val nextGpsStatus = when {
                     !gpsEnabled -> GPS_UNAVAILABLE
-                    lastGpsFixElapsedMs == 0L || nowElapsed - lastGpsFixElapsedMs > GPS_WEAK_AFTER_MS -> GPS_WEAK
+                    lastGpsFixElapsedMs == 0L || isGpsFixStale(nowElapsed - lastGpsFixElapsedMs) -> GPS_WEAK
                     else -> previousState.gpsStatus
                 }
                 if (nextGpsStatus != previousState.gpsStatus) {
@@ -467,7 +467,7 @@ class TrackingService : Service(), LocationListener {
     private fun processLocation(location: Location) {
         if (!tracking) return
         lastGpsFixElapsedMs = SystemClock.elapsedRealtime()
-        val gpsStatus = if (location.hasAccuracy() && location.accuracy <= GPS_GOOD_ACCURACY_M) GPS_GOOD else GPS_WEAK
+        val gpsStatus = if (location.hasAccuracy() && isGpsAccuracyGood(location.accuracy)) GPS_GOOD else GPS_WEAK
         TrackingState.setGpsStatus(this, gpsStatus)
         val previousStatus = TrackingState.read(this).status
         val values = engine.nativeIngest(
@@ -820,8 +820,6 @@ class TrackingService : Service(), LocationListener {
         private const val GPS_GOOD = 1
         private const val GPS_WEAK = 2
         private const val GPS_UNAVAILABLE = 3
-        private const val GPS_GOOD_ACCURACY_M = 20f
-        private const val GPS_WEAK_AFTER_MS = 30_000L
 
         const val ACTION_START = "id.morepp.mtrack.action.START"
         const val ACTION_RECOVER = "id.morepp.mtrack.action.RECOVER"
