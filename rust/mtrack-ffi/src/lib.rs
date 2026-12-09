@@ -166,6 +166,7 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeCo
     _this: JObject<'_>,
     auto_pause_enabled: jboolean,
     auto_resume_enabled: jboolean,
+    gps_profile_high_accuracy: jboolean,
 ) -> jboolean {
     let Ok(mut guard) = engine().lock() else {
         return JNI_FALSE;
@@ -175,6 +176,7 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeCo
     };
     value.set_auto_pause_enabled(auto_pause_enabled == JNI_TRUE);
     value.set_auto_resume_enabled(auto_resume_enabled == JNI_TRUE);
+    value.set_gps_profile_high_accuracy(gps_profile_high_accuracy == JNI_TRUE);
     JNI_TRUE
 }
 
@@ -307,6 +309,7 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeIn
     epoch_ms: jlong,
     elapsed_ms: jlong,
     accuracy_m: jdouble,
+    reported_speed_mps: jdouble,
 ) -> jlongArray {
     let Ok(mut guard) = engine().lock() else {
         return std::ptr::null_mut();
@@ -324,7 +327,7 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeIn
         timestamp_epoch_ms: epoch_ms,
         elapsed_realtime_ms: elapsed_ms as u64,
         horizontal_accuracy_m: (accuracy_m >= 0.0).then_some(accuracy_m),
-        reported_speed_mps: None,
+        reported_speed_mps: (reported_speed_mps >= 0.0).then_some(reported_speed_mps),
     };
     match value.ingest_location(sample, elapsed_ms as u64) {
         Ok(update) => {

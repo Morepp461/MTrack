@@ -18,7 +18,7 @@ class RustJourneyEngine {
         lastElapsedRealtimeMs: Long,
         accuracyM: Double
     ): Boolean
-    external fun nativeConfigure(autoPauseEnabled: Boolean, autoResumeEnabled: Boolean): Boolean
+    external fun nativeConfigure(autoPauseEnabled: Boolean, autoResumeEnabled: Boolean, highAccuracyProfile: Boolean): Boolean
     external fun nativePause(epochMs: Long, elapsedRealtimeMs: Long): Boolean
     external fun nativeResume(epochMs: Long, elapsedRealtimeMs: Long): Boolean
     external fun nativeStop(epochMs: Long, elapsedRealtimeMs: Long): Boolean
@@ -29,7 +29,8 @@ class RustJourneyEngine {
         longitude: Double,
         epochMs: Long,
         elapsedRealtimeMs: Long,
-        accuracyM: Double
+        accuracyM: Double,
+        reportedSpeedMps: Double
     ): LongArray?
     external fun nativeSnapshot(): LongArray?
     external fun nativeReset()
