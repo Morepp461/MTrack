@@ -155,6 +155,7 @@ class TrackingService : Service(), LocationListener {
             stopSelf()
             return
         }
+        routeBreakBeforeNextSample = false
         tracking = true
         lastGpsFixElapsedMs = SystemClock.elapsedRealtime()
         lastNotificationUpdateElapsedMs = lastGpsFixElapsedMs
