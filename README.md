@@ -12,12 +12,12 @@ MTrack is an offline-first Android GPS journey tracker built from the Smart GPS 
 
 ## Current source capabilities
 
-- Eight transport modes and multi-mode journey segments.
+- Eight transport modes and multi-mode journey segments, with route breaks after manual pause/resume, interrupted-session recovery, mode changes, and imported GPX track-segment boundaries.
 - GPS foreground service on a dedicated worker thread, adaptive Balanced/High Accuracy sampling, GPS signal status, and notification controls.
 - Manual and automatic pause/resume with separate moving, stopped, and paused time.
 - Configurable 1/2/5-minute TTS with language/field/pause settings; playback requires supported device voice and granted transient audio focus.
 - Local journey history, route detail with multi-mode segment timeline, rename, notes, delete, comparison, and sharing. Heavy history reads and export/image generation run on IO dispatchers.
-- OpenStreetMap live basemap, GPX import/export, CSV export, PDF report, shareable PNG image.
+- OpenStreetMap live basemap, GPX import/export with multiple track segments, CSV export with documented columns and route-break markers, PDF report, shareable PNG image.
 - Live moving-time and total-duration average speed, speed/elevation graphs, mode-weighted rough calorie estimates, separate small/large home-screen widgets, Battery Saver warning, and battery settings help.
 - Interrupted-session recovery prompt that restores a session paused.
 
@@ -27,7 +27,7 @@ MTrack is an offline-first Android GPS journey tracker built from the Smart GPS 
 - `rust/gps-engine`: coordinate validation, GPS filtering, distance primitives.
 - `rust/journey-engine`: journey state machine, multi-mode segments, monotonic timers.
 - `rust/mtrack-ffi`: Android JNI bridge.
-- `docs`: implementation status, roadmap, privacy, terms, store listing, and release checklist.
+- `docs`: implementation status, roadmap, device QA, privacy, terms, store listing, release checklist, and [CSV format](docs/CSV_FORMAT.md).
 
 ## Build requirements
 
@@ -57,7 +57,7 @@ The debug APK is written to `android/app/build/outputs/apk/debug/`. GitHub Actio
 
 ## Release status
 
-The current branch contains substantial implementation, but it is **not yet declared ready to publish**. Current branch-head Android CI, emulator instrumentation, physical-device GPS/background/recovery tests, publisher-signed release build, public privacy-policy contact details, privacy review, and store declarations remain release gates. A CI debug APK is not a substitute for a signed and physically tested release build.
+MTrack is in **private device-testing preparation**, not public release. The immediate target is a CI-verified, installable **debug APK** for the owner to test personally. No support email, publisher keystore, signed release APK/AAB, Play Store assets, or public publishing setup is required for this phase. Current branch-head Android CI and emulator instrumentation must pass first; GPS accuracy, background/screen-off behavior, recovery, TTS, widgets, battery, and Infinix/XOS behavior must then be tested on the actual phone. These physical-device checks cannot be marked complete from CI alone. Public-release tasks remain deliberately deferred until after private testing.
 
 See [Implementation Status](docs/IMPLEMENTATION_STATUS.md), [Roadmap](docs/ROADMAP.md), and [Release Checklist](docs/RELEASE_CHECKLIST.md).
 
