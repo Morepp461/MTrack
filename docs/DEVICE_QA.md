@@ -72,7 +72,7 @@ For each suitable mode:
 - [ ] Enable Battery Saver and record any OS/OEM restrictions.
 - [ ] Simulate process termination using an approved test method; reopen MTrack and verify Recover / Finish / Discard.
 - [ ] After several GPS fixes, terminate the process and recover; verify saved route points, distance, durations, and average speeds agree without losing the last committed sample.
-- [ ] Restart the device, open MTrack, verify interrupted-session recovery, then record another sample and confirm the combined route, latest-sample summary, elevation gain, and exports remain in insertion order across the elapsed-realtime reset.
+- [ ] Restart the device, open MTrack, verify interrupted-session recovery, then record another sample and confirm the combined route, latest-sample summary, journey segment timeline, elevation gain, and exports remain in insertion order across the elapsed-realtime reset.
 - [ ] Confirm downtime while the process or device was unavailable is not counted as moving time.
 - [ ] Confirm force-stop and power-off limitations are communicated honestly.
 
@@ -107,7 +107,7 @@ For each suitable mode:
 
 - [ ] Import a valid GPX, inspect its route preview, cancel once to confirm no journey is inserted, then confirm import and verify the History list and detail explicitly label it as Imported GPX, not a live GPS recording.
 - [ ] Reject malformed, oversized, invalid-coordinate, or non-chronological GPX input with a clear message.
-- [ ] Export GPX and open it in a compatible viewer; verify metadata preserves whether the journey was imported.
+- [ ] Export GPX and open it in a compatible viewer; verify metadata preserves whether the journey was imported and timestamps remain chronological after any system clock adjustment.
 - [ ] Export CSV and open it in a spreadsheet; verify the journey_source column distinguishes imported GPX from MTrack GPS recordings.
 - [ ] Export PDF and inspect pagination, units, route, notes, and imported-source label.
 - [ ] Share a PNG summary and confirm it is not clipped and carries the correct source label.
