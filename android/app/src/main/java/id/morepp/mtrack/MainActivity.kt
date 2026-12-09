@@ -17,6 +17,21 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.automirrored.filled.DirectionsRun
+import androidx.compose.material.icons.automirrored.filled.DirectionsBike
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.DirectionsBus
+import androidx.compose.material.icons.filled.TwoWheeler
+import androidx.compose.material.icons.filled.Train
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -126,11 +141,13 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
     val db = remember { JourneyDatabase.get(context) }
     val scope = rememberCoroutineScope()
 
+    var pendingJourneyTitle by remember { mutableStateOf("") }
     val start = {
         ContextCompat.startForegroundService(
             context,
             Intent(context, TrackingService::class.java).setAction(TrackingService.ACTION_START)
                 .putExtra(TrackingService.EXTRA_MODE, mode)
+                .putExtra(TrackingService.EXTRA_TITLE, pendingJourneyTitle)
         )
     }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -182,11 +199,40 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
     MaterialTheme(colorScheme = if (dark) Dark else Light) {
         Scaffold(
             bottomBar = {
-                NavigationBar {
-                    NavigationBarItem(tab == 0, { tab = 0 }, icon = { Text("⌂") }, label = { Text(tr("Beranda", "Home", language)) })
-                    NavigationBarItem(tab == 1, { tab = 1 }, icon = { Icon(Icons.Default.History, null) }, label = { Text(tr("Riwayat", "History", language)) })
-                    NavigationBarItem(tab == 2, { tab = 2 }, icon = { Icon(Icons.Default.Insights, null) }, label = { Text(tr("Statistik", "Stats", language)) })
-                    NavigationBarItem(tab == 3, { tab = 3 }, icon = { Icon(Icons.Default.Settings, null) }, label = { Text(tr("Pengaturan", "Settings", language)) })
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+                    shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 20.dp, bottomEnd = 20.dp),
+                    color = Color(0xFF15161D),
+                    border = BorderStroke(1.dp, Color(0xFF555761))
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        val navLabels = listOf(tr("Beranda", "Home", language), tr("Riwayat", "History", language), tr("Statistik", "Statistics", language), tr("Pengaturan", "Settings", language))
+                        navLabels.forEachIndexed { index, label ->
+                            Column(
+                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(22.dp))
+                                    .clickable { tab = index }.padding(vertical = 7.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier.width(76.dp).height(42.dp).clip(RoundedCornerShape(24.dp))
+                                        .background(if (tab == index) Color(0xFF494458) else Color.Transparent),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    when (index) {
+                                        0 -> Icon(Icons.Default.MyLocation, contentDescription = label, tint = Color(0xFFF4F1FA), modifier = Modifier.size(25.dp))
+                                        1 -> Icon(Icons.Default.History, contentDescription = label, tint = if (tab == index) Color.White else Color(0xFF9DA0AD), modifier = Modifier.size(25.dp))
+                                        2 -> Icon(Icons.Default.Insights, contentDescription = label, tint = if (tab == index) Color.White else Color(0xFF9DA0AD), modifier = Modifier.size(25.dp))
+                                        else -> Icon(Icons.Default.Settings, contentDescription = label, tint = if (tab == index) Color.White else Color(0xFF9DA0AD), modifier = Modifier.size(25.dp))
+                                    }
+                                }
+                                Text(label, color = if (tab == index) Color.White else Color(0xFF9DA0AD), style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
                 }
             },
             containerColor = MaterialTheme.colorScheme.background
@@ -299,7 +345,8 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
                                     .putExtra(TrackingService.EXTRA_MODE, next))
                             }
                         },
-                        onStart = {
+                        onStart = { title ->
+                            pendingJourneyTitle = title
                             val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
                             val notificationGranted = Build.VERSION.SDK_INT < 33 ||
                                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -383,10 +430,11 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
 @Composable
 private fun HomeScreen(
     ui: TrackingUiState, mode: Int, language: String, db: JourneyDatabase, units: String,
-    onMode: (Int) -> Unit, onStart: () -> Unit, onPause: () -> Unit,
+    onMode: (Int) -> Unit, onStart: (String) -> Unit, onPause: () -> Unit,
     onResume: () -> Unit, onStop: () -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
+    var journeyTitle by remember { mutableStateOf("") }
     val points = remember { mutableStateListOf<RoutePoint>() }
     var loadedJourneyId by remember { mutableLongStateOf(-1L) }
     var lastLoadedSampleId by remember { mutableLongStateOf(0L) }
@@ -405,9 +453,7 @@ private fun HomeScreen(
                 lastLoadedSampleId = routeDelta.lastSampleId
             }
             else -> {
-                val routeDelta = withContext(Dispatchers.IO) {
-                    db.routeDelta(ui.journeyId, lastLoadedSampleId)
-                }
+                val routeDelta = withContext(Dispatchers.IO) { db.routeDelta(ui.journeyId, lastLoadedSampleId) }
                 if (routeDelta.points.isNotEmpty()) {
                     points.addAll(routeDelta.points)
                     if (points.size > 2_000) {
@@ -420,126 +466,194 @@ private fun HomeScreen(
             }
         }
     }
-    Column(Modifier.fillMaxSize().padding(18.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(11.dp).background(Red, CircleShape))
-            Spacer(Modifier.width(9.dp))
-            Text("MTrack", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
-            Spacer(Modifier.weight(1f))
-            Surface(color = statusColor(ui.status).copy(alpha = 0.15f), shape = CircleShape) {
-                Text(statusLabel(ui.status, language), color = statusColor(ui.status), modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
+
+    val idle = ui.status == 0 || ui.status == 4
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        if (idle) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("MTrack", style = MaterialTheme.typography.headlineMedium.copy(fontSize = 36.sp, fontWeight = FontWeight.Normal), color = Color(0xFFF4F2F8))
+                Text(tr("Siap Merekam", "Ready to record", language), style = MaterialTheme.typography.bodyLarge, color = Color(0xFF9A9BA6))
             }
-        }
-        Text(
-            tr("GPS: " + gpsStatusLabel(if (ui.status == 0) -1 else ui.gpsStatus, language), "GPS: " + gpsStatusLabel(if (ui.status == 0) -1 else ui.gpsStatus, language), language),
-            style = MaterialTheme.typography.labelMedium,
-            color = when (ui.gpsStatus) { 1 -> Color(0xFF43A047); 2 -> Color(0xFFFFA000); 3 -> Red; else -> MaterialTheme.colorScheme.onSurfaceVariant }
-        )
-        val powerManager = LocalContext.current.getSystemService(PowerManager::class.java)
-        if (powerManager.isPowerSaveMode) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(30.dp),
+                color = Color(0xFF14151C),
+                border = BorderStroke(1.5.dp, Red.copy(alpha = 0.72f))
+            ) {
+                Column(Modifier.padding(22.dp)) {
+                    Text(tr("Pilih Moda Transportasi", "Choose Transport Mode", language), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal), color = Color(0xFFF0EFF5))
+                    Spacer(Modifier.height(14.dp))
+                    val labels = modeNames(language)
+                    for (row in 0..1) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                            for (column in 0..3) {
+                                val index = row * 4 + column
+                                val selected = mode == index
+                                val icon = when (index) {
+                                    0 -> Icons.AutoMirrored.Filled.DirectionsWalk
+                                    1 -> Icons.AutoMirrored.Filled.DirectionsRun
+                                    2 -> Icons.AutoMirrored.Filled.DirectionsBike
+                                    3 -> Icons.Default.TwoWheeler
+                                    4 -> Icons.Default.DirectionsCar
+                                    5 -> Icons.Default.DirectionsBus
+                                    6 -> Icons.Default.Train
+                                    else -> Icons.Default.Explore
+                                }
+                                Surface(
+                                    modifier = Modifier.weight(1f).height(94.dp).clickable { onMode(index) },
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = if (selected) Red else Color(0xFF1D202A),
+                                    border = BorderStroke(1.dp, if (selected) Red else Color(0xFF292D39))
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                        Icon(icon, contentDescription = labels.getOrElse(index) { "" }, tint = Color.White, modifier = Modifier.size(28.dp))
+                                        Spacer(Modifier.height(5.dp))
+                                        Text(labels.getOrElse(index) { "" }, color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                        }
+                        if (row == 0) Spacer(Modifier.height(2.dp))
+                    }
+                    Spacer(Modifier.height(22.dp))
+                    OutlinedTextField(
+                        value = journeyTitle,
+                        onValueChange = { journeyTitle = it.take(80) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        placeholder = { Text(tr("Judul Perjalanan (Opsional)", "Journey Title (Optional)", language), color = Color(0xFF9A9BA6)) },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Red,
+                            unfocusedBorderColor = Color(0xFF343744),
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            cursorColor = Red
+                        )
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        tr("Anda dapat mengganti moda transportasi kapan saja tanpa menghentikan tracking.",
+                            "You can change transport mode at any time without stopping tracking.", language),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color(0xFF9A9BA6)
+                    )
+                }
+            }
+            Button(
+                onClick = { onStart(journeyTitle.trim()); journeyTitle = "" },
+                modifier = Modifier.fillMaxWidth().height(58.dp),
+                shape = RoundedCornerShape(22.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Red, contentColor = Color.White)
+            ) {
+                Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(26.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(tr("Mulai Perjalanan", "Start Journey", language), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium))
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(11.dp).background(Red, CircleShape))
+                Spacer(Modifier.width(9.dp))
+                Text("MTrack", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black), color = Color.White)
+                Spacer(Modifier.weight(1f))
+                Surface(color = statusColor(ui.status).copy(alpha = 0.15f), shape = CircleShape) {
+                    Text(statusLabel(ui.status, language), color = statusColor(ui.status), modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
+                }
+            }
             Text(
-                tr("Battery Saver aktif. Pembatasan sistem dapat memengaruhi tracking di latar belakang.",
-                    "Battery Saver is active. System restrictions may affect background tracking.", language),
-                style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFFFFA000)
+                tr("GPS: " + gpsStatusLabel(ui.gpsStatus, language), "GPS: " + gpsStatusLabel(ui.gpsStatus, language), language),
+                style = MaterialTheme.typography.labelMedium,
+                color = when (ui.gpsStatus) { 1 -> Color(0xFF43A047); 2 -> Color(0xFFFFA000); 3 -> Red; else -> Color(0xFF9A9BA6) }
             )
-        }
-        Spacer(Modifier.height(12.dp))
-        Card {
-            Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text(tr("Moda perjalanan", "Transport mode", language))
-                Box {
-                    OutlinedButton(onClick = { expanded = true }) { Text(modeName(mode, language) + "  ▾") }
-                    DropdownMenu(expanded, { expanded = false }) {
-                        modeNames(language).forEachIndexed { index, name ->
-                            DropdownMenuItem(text = { Text(name) }, onClick = { onMode(index); expanded = false })
+            val powerManager = LocalContext.current.getSystemService(PowerManager::class.java)
+            if (powerManager.isPowerSaveMode) {
+                Text(tr("Battery Saver aktif. Pembatasan sistem dapat memengaruhi tracking di latar belakang.",
+                    "Battery Saver is active. System restrictions may affect background tracking.", language),
+                    style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFA000))
+            }
+            Surface(shape = RoundedCornerShape(24.dp), color = Color(0xFF25252D), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                    Text(tr("Moda perjalanan", "Transport mode", language), color = Color(0xFFE6E4EC), style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(8.dp))
+                    Box {
+                        OutlinedButton(onClick = { expanded = true }, shape = RoundedCornerShape(28.dp)) {
+                            Text(modeName(mode, language) + "  ▾")
+                        }
+                        DropdownMenu(expanded, { expanded = false }) {
+                            modeNames(language).forEachIndexed { index, name ->
+                                DropdownMenuItem(text = { Text(name) }, onClick = { onMode(index); expanded = false })
+                            }
                         }
                     }
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(formatDuration(ui.totalMs), style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
-                Text(tr("TOTAL DURASI", "TOTAL DURATION", language), style = MaterialTheme.typography.labelSmall)
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Metric(tr("Jarak", "Distance", language), distanceText(ui.distanceM, units), Modifier.weight(1f))
-            Metric(tr("Kecepatan", "Speed", language), ui.currentSpeedMps?.let { speedText(it, units) } ?: "—", Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Metric(
-                tr("Rata-rata bergerak", "Moving average", language),
-                ui.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—",
-                Modifier.weight(1f)
-            )
-            Metric(
-                tr("Rata-rata total", "Total average", language),
-                ui.averageSpeedTotalMps?.let { speedText(it, units) } ?: "—",
-                Modifier.weight(1f)
-            )
-            Metric(
-                tr("Maksimum", "Maximum", language),
-                ui.maxSpeedMps?.let { speedText(it, units) } ?: "—",
-                Modifier.weight(1f)
-            )
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Metric(tr("Bergerak", "Moving", language), formatDuration(ui.movingMs), Modifier.weight(1f))
-            Metric(tr("Berhenti", "Stopped", language), formatDuration(ui.stoppedMs), Modifier.weight(1f))
-            Metric(tr("Jeda", "Paused", language), formatDuration(ui.pausedMs), Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(10.dp))
-        Card {
-            Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("Rute perjalanan", "Journey route", language), fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.weight(1f))
-                    Text(points.size.toString() + " GPS", style = MaterialTheme.typography.labelSmall)
-                }
-                Spacer(Modifier.height(8.dp))
-                LiveMap(points, ui.status == 1, language, Modifier.fillMaxWidth().height(160.dp))
-                Text(tr("Peta memerlukan internet. Perekaman GPS tetap berjalan offline.",
-                    "The map needs internet. GPS recording continues offline.", language),
-                    style = MaterialTheme.typography.labelSmall)
-            }
-        }
-        Spacer(Modifier.weight(1f))
-        when (ui.status) {
-            0, 4 -> Button(onClick = onStart, modifier = Modifier.fillMaxWidth().height(54.dp)) {
-                Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text(tr("Mulai perjalanan", "Start journey", language))
-            }
-            1 -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = onPause, modifier = Modifier.weight(1f).height(54.dp)) {
-                    Icon(Icons.Default.Pause, null); Spacer(Modifier.width(6.dp)); Text(tr("Jeda", "Pause", language))
-                }
-                OutlinedButton(onClick = onStop, modifier = Modifier.weight(1f).height(54.dp)) {
-                    Icon(Icons.Default.Stop, null); Spacer(Modifier.width(6.dp)); Text(tr("Selesai", "Stop", language))
+                    Spacer(Modifier.height(14.dp))
+                    Text(formatDuration(ui.totalMs), style = MaterialTheme.typography.displayLarge.copy(fontSize = 48.sp), fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(tr("TOTAL DURASI", "TOTAL DURATION", language), style = MaterialTheme.typography.labelSmall, color = Color(0xFFD0CED8))
                 }
             }
-            else -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = onResume, modifier = Modifier.weight(1f).height(54.dp)) {
-                    Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text(tr("Lanjutkan", "Resume", language))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                Metric(tr("Jarak", "Distance", language), distanceText(ui.distanceM, units), Modifier.weight(1f))
+                Metric(tr("Kecepatan", "Speed", language), ui.currentSpeedMps?.let { speedText(it, units) } ?: "—", Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Metric(tr("Rata-rata bergerak", "Moving average", language), ui.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—", Modifier.weight(1f))
+                Metric(tr("Rata-rata total", "Total average", language), ui.averageSpeedTotalMps?.let { speedText(it, units) } ?: "—", Modifier.weight(1f))
+                Metric(tr("Maksimum", "Maximum", language), ui.maxSpeedMps?.let { speedText(it, units) } ?: "—", Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Metric(tr("Bergerak", "Moving", language), formatDuration(ui.movingMs), Modifier.weight(1f))
+                Metric(tr("Berhenti", "Stopped", language), formatDuration(ui.stoppedMs), Modifier.weight(1f))
+                Metric(tr("Jeda", "Paused", language), formatDuration(ui.pausedMs), Modifier.weight(1f))
+            }
+            Surface(shape = RoundedCornerShape(22.dp), color = Color(0xFF1C1D24), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(tr("Rute perjalanan", "Journey route", language), fontWeight = FontWeight.SemiBold, color = Color.White)
+                        Spacer(Modifier.weight(1f))
+                        Text(points.size.toString() + " GPS", style = MaterialTheme.typography.labelSmall, color = Color(0xFFB5B4BE))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    LiveMap(points, ui.status == 1, language, Modifier.fillMaxWidth().height(230.dp))
+                    Text(tr("Peta memerlukan internet. Perekaman GPS tetap berjalan offline.",
+                        "The map needs internet. GPS recording continues offline.", language),
+                        style = MaterialTheme.typography.labelSmall, color = Color(0xFFB5B4BE))
                 }
-                OutlinedButton(onClick = onStop, modifier = Modifier.weight(1f).height(54.dp)) {
-                    Icon(Icons.Default.Stop, null); Spacer(Modifier.width(6.dp)); Text(tr("Selesai", "Stop", language))
+            }
+            when (ui.status) {
+                1 -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = onPause, modifier = Modifier.weight(1f).height(56.dp), colors = ButtonDefaults.buttonColors(containerColor = Red)) {
+                        Icon(Icons.Default.Pause, null); Spacer(Modifier.width(6.dp)); Text(tr("Jeda", "Pause", language))
+                    }
+                    OutlinedButton(onClick = onStop, modifier = Modifier.weight(1f).height(56.dp)) {
+                        Icon(Icons.Default.Stop, null); Spacer(Modifier.width(6.dp)); Text(tr("Selesai", "Stop", language))
+                    }
+                }
+                else -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = onResume, modifier = Modifier.weight(1f).height(56.dp), colors = ButtonDefaults.buttonColors(containerColor = Red)) {
+                        Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text(tr("Lanjutkan", "Resume", language))
+                    }
+                    OutlinedButton(onClick = onStop, modifier = Modifier.weight(1f).height(56.dp)) {
+                        Icon(Icons.Default.Stop, null); Spacer(Modifier.width(6.dp)); Text(tr("Selesai", "Stop", language))
+                    }
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
-        Text(tr("Lokasi hanya direkam setelah kamu memulai perjalanan.", "Location is recorded only after you explicitly start a journey.", language),
-            style = MaterialTheme.typography.labelSmall)
     }
 }
 
 @Composable
 private fun Metric(title: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier) {
-        Column(Modifier.fillMaxWidth().padding(13.dp)) {
-            Text(title, style = MaterialTheme.typography.labelMedium)
-            Spacer(Modifier.height(5.dp))
-            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(22.dp),
+        color = Color(0xFF25252D),
+        border = BorderStroke(1.dp, Color(0xFF30313A))
+    ) {
+        Column(Modifier.fillMaxWidth().padding(14.dp)) {
+            Text(title, style = MaterialTheme.typography.labelLarge, color = Color(0xFFD0CED8))
+            Spacer(Modifier.height(7.dp))
+            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
         }
     }
 }
