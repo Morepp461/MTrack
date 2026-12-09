@@ -7,6 +7,7 @@
 - [ ] Android unit tests, lint, and emulator instrumentation tests pass on the final commit.
 - [ ] Release AAB builds from a clean checkout.
 - [ ] Release AAB is signed with the publisher-controlled upload key.
+- [ ] Installable release APK is signed with the same publisher-controlled key and installs successfully.
 - [ ] Install, upgrade, and uninstall behavior verified.
 - [ ] JNI library packaged for every supported ABI.
 - [ ] ProGuard/R8 behavior verified if minification is enabled.
