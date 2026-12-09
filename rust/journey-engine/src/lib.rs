@@ -704,7 +704,7 @@ mod tests {
             .ingest_location(location(0.0, 0.0, 16_000), 6_000)
             .unwrap();
         assert_eq!(first_duplicate.snapshot.status, JourneyStatus::Tracking);
-        assert_eq!(first_duplicate.snapshot.current_speed_mps, None);
+        assert_eq!(first_duplicate.snapshot.current_speed_mps, Some(0.0));
 
         let second_duplicate = engine
             .ingest_location(location(0.0, 0.0, 22_000), 12_000)
