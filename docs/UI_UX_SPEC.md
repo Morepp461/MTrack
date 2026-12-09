@@ -69,10 +69,6 @@ Theme: Light, Dark, System Default.
 
 ### Export/share flows
 - GPX, CSV, PDF, Share Image; use Android SAF and Sharesheet.
-- GPX import includes file selection, validation, route preview, and explicit import confirmation.
-
-### Mountain Mode
-- Separate approved extension surface. Show only available, sourced environmental/trip information. Display unavailable states clearly; never manufacture temperature or conditions.
 
 ## 5. Component states
 
@@ -151,3 +147,8 @@ Reference files inspected:
 - [ ] Run interaction tests for every visible action after visual porting.
 
 A completed checklist item means the source implementation was ported, not that physical-device screenshot QA has passed. Do not close the remaining work without screenshot and interaction evidence.
+
+## 10. Initial-release scope guard
+
+- Keep the initial rebuild limited to features present in the original Smart GPS Tracker source and the supplied PRD.
+- GPX import, Mountain Mode, and wearable/smartwatch integrations are not part of the initial-release acceptance scope unless explicitly approved later.
