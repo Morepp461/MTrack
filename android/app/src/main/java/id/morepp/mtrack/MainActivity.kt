@@ -433,6 +433,7 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
         )
     }
 }
+}
 
 @Composable
 private fun HomeScreen(
