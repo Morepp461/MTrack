@@ -115,6 +115,7 @@ For each suitable mode:
 - [ ] Test Light, Dark, and System themes.
 - [ ] Test metric and imperial units across dashboard, history, notification, TTS, reports, and widgets.
 - [ ] Test Balanced and High Accuracy GPS profiles.
+- [ ] Verify Balanced cadence slows at low speed and tightens at higher speed, High Accuracy remains more responsive, Auto Pause still detects stationary samples, and Manual Pause stops GPS callbacks.
 - [ ] Test keep-screen-on preference.
 - [ ] Test Auto Pause and Auto Resume settings during an active session.
 - [ ] Test small and large widgets on the device launcher.
