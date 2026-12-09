@@ -36,9 +36,9 @@ This document separates code implementation from verified behavior. A feature is
 - [x] Live map, route preview, speed graph, PDF/PNG share route, GPX, and CSV preserve route-segment boundaries so no straight line is drawn across a manual pause/recovery gap.
 - [x] Settings, map markers, notification content, and notification channel labels respect the selected Indonesian/English language.
 - [x] Route points, incremental route deltas, latest-sample lookup, journey history, journey segments, elevation accumulation, and exports use database insertion order, preserving append order across wall-clock changes and elapsed-realtime resets after device reboot.
-- [x] GPX import/export preserves multiple track segments and manual-pause/recovery/mode-change route breaks; GPX export normalizes point timestamps to remain chronological after wall-clock rollback, using monotonic elapsed-time deltas when available. Calorie estimates return Unavailable when a segment duration becomes invalid due to clock rollback.
+- [x] GPX export preserves multiple track segments and manual-pause/recovery/mode-change route breaks; export normalizes point timestamps to remain chronological after wall-clock rollback, using monotonic elapsed-time deltas when available. Calorie estimates return Unavailable when a segment duration becomes invalid due to clock rollback. GPX import is excluded from the initial release and is not exposed in the MTrack UI.
 - [x] Users can transactionally delete an individual journey or all saved journeys, GPS samples, and transport segments after confirming; delete-all is blocked while a journey is active.
-- [x] GPX export and GPX import through Android document pickers, with route preview, explicit import confirmation, parsing/persistence on an IO dispatcher, and a visible Imported GPX source label in history/details and GPX/CSV/PDF/PNG exports.
+- [x] GPX export through Android document picker. No GPX import action or Imported GPX source label is part of the initial-release UI.
 - [x] CSV export with journey summary, GPS sample/validation columns, and documented `route_break_before` markers (`docs/CSV_FORMAT.md`).
 - [x] PDF journey report and shareable PNG summary image through scoped FileProvider cache access.
 - [x] Separate small and large Android home-screen widgets showing actual local tracking status, duration, distance, and speed metrics.
@@ -55,7 +55,7 @@ This document separates code implementation from verified behavior. A feature is
 - [x] Android instrumentation coverage added for atomic deletion of all journey records, samples, and segments.
 - [x] Rust Android native library cross-compilation passed in the Android workflow associated with that validation.
 - [x] A previous Android workflow failed because several declared AndroidX dependency versions were not published. Dependencies were corrected to published stable versions; the resulting Android build still needs a fresh successful run.
-- [x] Instrumentation/unit coverage exists for fresh database persistence, v1-to-v5 migration, GPX import persistence, GPX parsing, PDF/share-image rendering, multi-mode segment ordering, history order after wall-clock rollback, atomic individual/all-journey deletion, separate live average speeds, explicit interruption, stale-heartbeat recovery, and chronological GPX timestamps, GPX multi-track-segment import/export, route-break persistence and distance/elevation isolation, and incremental route-delta sample ordering. The CI workflow retains connected-test HTML/XML reports on every run so failures can be diagnosed accurately.
+- [x] Instrumentation/unit coverage exists for fresh database persistence, v1-to-v5 migration, PDF/share-image rendering, multi-mode segment ordering, history order after wall-clock rollback, atomic individual/all-journey deletion, separate live average speeds, explicit interruption, stale-heartbeat recovery, and chronological GPX timestamps, GPX multi-track-segment export, route-break persistence and distance/elevation isolation, and incremental route-delta sample ordering. The CI workflow retains connected-test HTML/XML reports on every run so failures can be diagnosed accurately.
 - [x] The first branch-head Android CI attempt passed Rust checks, Android unit tests, and lint, but emulator instrumentation could not start because the hosted Linux runner had no KVM and the emulator rejected software acceleration without explicit TCG opt-in. The CI workflow now enables `ANDROID_I_WANT_MY_TCG=yes` and allows a longer emulator boot window; this correction still requires a new green run.
 - [x] A subsequent CI run showed the Compose compiler plugin marker for Kotlin 2.2.10 could not be resolved by the runner. The build now uses the published Kotlin Compose compiler plugin 2.5.0 with AGP 9.4.0 and Gradle 9.6.0; Kotlin's compatibility matrix supports this AGP/Gradle range. A fresh green CI run is required before accepting the toolchain.
 - [x] Current PR #21 branch-head Android CI passed Rust checks (33 Rust unit tests: 16 GPS + 17 journey), Android unit tests/lint, emulator instrumentation (26/26 tests passed), and artifact upload on `9d0681d1aca84128574439880c6f104f9b26c030` (Android CI run `48340304881`).
@@ -86,13 +86,13 @@ This document separates code implementation from verified behavior. A feature is
 - [x] Calculate a rough mode-weighted calorie estimate from moving time using a disclosed generic 70 kg reference profile; unsupported/custom modes remain Unavailable.
 - [x] Calculate elevation gain from reliable accepted altitude pairs with a noise deadband; GPX imports calculate gain from available elevation points.
 - [ ] Verify start/end timestamp presentation and all journey summary fields against the PRD on device.
-- [ ] Expand end-to-end coverage for notification controls, tracking lifecycle, recovery, and export/share flows beyond the current database/import/export instrumentation coverage.
+- [ ] Expand end-to-end coverage for notification controls, tracking lifecycle, recovery, and export/share flows beyond the current database/export instrumentation coverage.
 - [ ] Execute the physical-device test matrix in `docs/DEVICE_QA.md`; the checklist is prepared but no physical-device result is claimed.
 - [ ] Complete privacy/network review for third-party map tiles and the selected Android TTS engine.
 - Public privacy-policy hosting, effective date, and support contact are deferred until public distribution is planned.
 - Store icon/feature graphic/screenshots and Play Console declarations are deferred until public distribution is planned.
 - Publisher keystore, signed release APK/AAB, and release install/upgrade testing are deferred until private device testing is accepted and public distribution is approved.
-- [ ] Review approved extensions such as Mountain Mode and smartwatch interoperability separately from the original PRD Initial Release gate.
+- [ ] Keep Mountain Mode and smartwatch interoperability out of the initial release unless the owner explicitly approves them.
 
 ## Important platform limitations
 
