@@ -410,7 +410,7 @@ class TrackingService : Service(), LocationListener {
                     journeyId, location.latitude, location.longitude, location.time,
                     if (location.hasAccuracy()) location.accuracy else null,
                     if (location.hasAltitude()) location.altitude else null,
-                    if (location.hasSpeed()) location.speed else null,
+                    if (snapshot[6] >= 0L) (snapshot[6].toDouble() / 1_000.0).toFloat() else null,
                     if (location.hasBearing()) location.bearing else null,
                     location.elapsedRealtimeNanos / 1_000_000L,
                     if (Build.VERSION.SDK_INT >= 26 && location.hasVerticalAccuracy()) location.verticalAccuracyMeters else null,
