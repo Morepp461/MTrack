@@ -126,7 +126,7 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
     var language by remember { mutableStateOf(prefs.getString("language", "system") ?: "system") }
     var theme by remember { mutableStateOf(prefs.getString("theme", "system") ?: "system") }
     val units = "metric"
-    var notificationIntervalMinutes by remember { mutableIntStateOf(prefs.getInt("notification_interval_minutes", 1).coerceIn(1, 60)) }
+    var notificationIntervalMinutes by remember { mutableIntStateOf(prefs.getInt("notification_interval_minutes", 1).let { if (it in listOf(1, 5, 10, 30, 60)) it else 1 }) }
     var tts by remember { mutableStateOf(prefs.getBoolean("tts_enabled", false)) }
     var ttsLanguage by remember { mutableStateOf(prefs.getString("tts_language", "id") ?: "id") }
     var ttsAnnouncePause by remember { mutableStateOf(prefs.getBoolean("tts_announce_pause", false)) }
@@ -242,7 +242,7 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
                     3 -> SettingsScreen(
                         language = language,
                         theme = theme,
-                         notificationIntervalMinutes = notificationIntervalMinutes,
+                        notificationIntervalMinutes = notificationIntervalMinutes,
                         tts = tts,
                         ttsLanguage = ttsLanguage,
                         ttsAnnouncePause = ttsAnnouncePause,
@@ -264,7 +264,7 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
                             theme = value
                             prefs.edit().putString("theme", value).apply()
                         },
-                         onNotificationIntervalChange = { value ->
+                        onNotificationIntervalChange = { value ->
                             notificationIntervalMinutes = value
                             prefs.edit().putInt("notification_interval_minutes", value).apply()
                             if (ui.status in 1..3) context.startService(
