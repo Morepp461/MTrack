@@ -27,8 +27,8 @@ class GpsSamplingPolicyTest {
     }
 
     @Test
-    fun invalidSpeedUsesConservativeStationaryCadence() {
-        assertEquals(7_000L, GpsSamplingPolicy.intervalMs("balanced", 1, Double.NaN))
-        assertEquals(3_000L, GpsSamplingPolicy.intervalMs("high_accuracy", 1, Double.POSITIVE_INFINITY))
+    fun invalidSpeedFallsBackToUnknownSpeedCadence() {
+        assertEquals(5_000L, GpsSamplingPolicy.intervalMs("balanced", 1, Double.NaN))
+        assertEquals(2_000L, GpsSamplingPolicy.intervalMs("high_accuracy", 1, Double.POSITIVE_INFINITY))
     }
 }
