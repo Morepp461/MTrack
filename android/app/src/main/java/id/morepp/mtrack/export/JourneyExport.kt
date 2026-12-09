@@ -10,10 +10,18 @@ object JourneyExport {
         appendLine("""<gpx version="1.1" creator="MTrack" xmlns="http://www.topografix.com/GPX/1/1">""")
         val sourceDescription = if (journey.isImported) "Imported GPX" else "Recorded by MTrack GPS"
         appendLine("  <metadata><name>${xml(journey.name)}</name><time>${Instant.ofEpochMilli(journey.startedAt)}</time><desc>${xml(sourceDescription)}</desc></metadata>")
-        appendLine("  <trk><name>${xml(journey.name)}</name><trkseg>")
+        appendLine("  <trk><name>${xml(journey.name)}</name>")
+        var segmentOpen = false
+        var segmentHasPoint = false
         var previousTimestampMs: Long? = null
         var previousElapsedRealtimeMs: Long? = null
         samples.filter { it.validationStatus == "accepted" || it.validationStatus == "imported" }.forEach { sample ->
+            if (!segmentOpen || (sample.routeBreakBefore && segmentHasPoint)) {
+                if (segmentOpen) appendLine("  </trkseg>")
+                appendLine("  <trkseg>")
+                segmentOpen = true
+                segmentHasPoint = false
+            }
             val timestampMs = previousTimestampMs?.let { previous ->
                 val elapsedDelta = previousElapsedRealtimeMs?.let { sample.elapsedRealtimeMs - it }
                     ?.takeIf { it > 0L } ?: 1L
@@ -25,8 +33,10 @@ object JourneyExport {
             appendLine("</trkpt>")
             previousTimestampMs = timestampMs
             previousElapsedRealtimeMs = sample.elapsedRealtimeMs
+            segmentHasPoint = true
         }
-        appendLine("  </trkseg></trk>")
+        if (segmentOpen) appendLine("  </trkseg>")
+        appendLine("  </trk>")
         appendLine("</gpx>")
     }
 
@@ -37,7 +47,7 @@ object JourneyExport {
             "average_speed_moving_mps", "average_speed_total_mps", "maximum_speed_mps", "elevation_gain_m", "calories_estimate",
             "sample_index", "latitude", "longitude", "timestamp_iso8601", "elapsed_realtime_ms",
             "horizontal_accuracy_m", "vertical_accuracy_m", "altitude_m", "speed_mps", "bearing_deg",
-            "validation_status", "rejection_reason"
+            "validation_status", "route_break_before", "rejection_reason"
         )
         appendLine(headers.joinToString(",") { csv(it) })
         val summary = listOf(
@@ -50,7 +60,7 @@ object JourneyExport {
             journey.averageSpeedMovingMps?.toString() ?: "",
             journey.averageSpeedTotalMps?.toString() ?: "",
             journey.maxSpeedMps?.toString() ?: "", journey.elevationGainM?.toString() ?: "", journey.caloriesEstimate?.toString() ?: ""
-        ) + List(12) { "" }
+        ) + List(13) { "" }
         appendLine(summary.joinToString(",") { csv(it) })
         samples.forEachIndexed { index, sample ->
             val row = listOf(
@@ -61,7 +71,7 @@ object JourneyExport {
                 Instant.ofEpochMilli(sample.timestampMs).toString(), sample.elapsedRealtimeMs.toString(),
                 sample.accuracyM?.toString() ?: "", sample.verticalAccuracyM?.toString() ?: "",
                 sample.altitudeM?.toString() ?: "", sample.speedMps?.toString() ?: "",
-                sample.bearingDeg?.toString() ?: "", sample.validationStatus, sample.rejectionReason ?: ""
+                sample.bearingDeg?.toString() ?: "", sample.validationStatus, sample.routeBreakBefore.toString(), sample.rejectionReason ?: ""
             )
             appendLine(row.joinToString(",") { csv(it) })
         }
