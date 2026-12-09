@@ -23,6 +23,28 @@ data class JourneySegmentRecord(val mode: Int, val startedAt: Long, val endedAt:
 
 data class ImportedRoutePoint(val latitude: Double, val longitude: Double, val timestampMs: Long, val elapsedRealtimeMs: Long, val altitudeM: Double?, val breakBefore: Boolean = false)
 
+fun downsampleRoutePoints(points: List<RoutePoint>, limit: Int = 2_000): List<RoutePoint> {
+    val safeLimit = limit.coerceAtLeast(2)
+    if (points.size <= safeLimit) return points
+    val lastIndex = points.lastIndex
+    val required = points.indices.filter { it == 0 || it == lastIndex || points[it].breakBefore }
+    val keptRequired = if (required.size <= safeLimit) {
+        required
+    } else {
+        List(safeLimit) { index ->
+            required[(index * required.lastIndex / (safeLimit - 1.0)).toInt().coerceIn(0, required.lastIndex)]
+        }.distinct()
+    }
+    val remaining = (safeLimit - keptRequired.size).coerceAtLeast(0)
+    val candidates = points.indices.filterNot { it in keptRequired }
+    val extras = if (remaining == 0 || candidates.isEmpty()) emptyList() else {
+        List(remaining) { index ->
+            candidates[(index * candidates.lastIndex / (remaining - 1.0).coerceAtLeast(1.0)).toInt().coerceIn(0, candidates.lastIndex)]
+        }
+    }
+    return (keptRequired + extras).distinct().sorted().take(safeLimit).map(points::get)
+}
+
 data class JourneySample(
     val latitude: Double,
     val longitude: Double,
@@ -412,13 +434,7 @@ class JourneyDatabase internal constructor(context: Context) :
         ).use { cursor ->
             while (cursor.moveToNext()) all += RoutePoint(cursor.getDouble(0), cursor.getDouble(1), cursor.getInt(2) == 1)
         }
-        val safeLimit = limit.coerceAtLeast(2)
-        if (all.size <= safeLimit) return all
-        val lastIndex = all.lastIndex
-        return List(safeLimit) { index ->
-            val sourceIndex = (index * lastIndex / (safeLimit - 1.0)).toInt().coerceIn(0, lastIndex)
-            all[sourceIndex]
-        }
+        return downsampleRoutePoints(all, limit)
     }
 
     fun exportSamples(journeyId: Long): List<JourneySample> {
