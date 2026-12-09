@@ -1040,7 +1040,7 @@ private fun DetailRow(label: String, value: String) {
 }
 
 @Composable
-private fun DetailChart(title: String, values: List<Double>, unit: String, language: String) {
+private fun DetailChart(title: String, values: List<Double>, unit: String, language: String, lineColor: Color = Red) {
     GlassPanel(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Row(
@@ -1070,7 +1070,7 @@ private fun DetailChart(title: String, values: List<Double>, unit: String, langu
                     )
                 }
             } else {
-                MiniLineGraph(values)
+                MiniLineGraph(values, lineColor = lineColor)
             }
         }
     }
@@ -1461,7 +1461,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
             items(filteredRows, key = { it.id }) { row ->
                 val rowModeLabel = row.customModeName?.takeIf { row.mode == 7 && it.isNotBlank() } ?: modeName(row.mode, language)
                 GlassPanel(modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (compareMode) {
                                 Checkbox(
@@ -1950,7 +1950,8 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
                             title = tr("Grafik elevasi", "Elevation graph", language),
                             values = elevationSeries,
                             unit = elevationUnit,
-                            language = language
+                            language = language,
+                            lineColor = Color(0xFF22C55E)
                         )
 
                         if (detailSegments.isNotEmpty()) {
@@ -2361,7 +2362,7 @@ private fun StatisticsScreen(db: JourneyDatabase, language: String, units: Strin
 }
 
 @Composable
-private fun MiniLineGraph(values: List<Double>, breakBeforeIndices: Set<Int> = emptySet()) {
+private fun MiniLineGraph(values: List<Double>, breakBeforeIndices: Set<Int> = emptySet(), lineColor: Color = Red) {
     Canvas(Modifier.fillMaxWidth().height(116.dp)) {
         if (values.size < 2) return@Canvas
         val minValue = values.minOrNull() ?: return@Canvas
@@ -2374,7 +2375,7 @@ private fun MiniLineGraph(values: List<Double>, breakBeforeIndices: Set<Int> = e
             if (index == 0 || index in breakBeforeIndices) path.moveTo(x, y) else path.lineTo(x, y)
         }
         drawLine(Color.Gray.copy(alpha = 0.35f), Offset(0f, size.height - 1f), Offset(size.width, size.height - 1f), 1.dp.toPx())
-        drawPath(path, Red, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(path, lineColor, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
     }
 }
 
