@@ -247,7 +247,7 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
             Column(Modifier.fillMaxSize().padding(padding)) {
                 when (tab) {
                     1 -> HistoryScreen(db, language, units, ui.journeyId)
-                    2 -> StatisticsScreen(db, ui, language, units)
+                    2 -> StatisticsScreen(db, language, units)
                     3 -> SettingsScreen(
                         language = language,
                         theme = theme,
@@ -1678,116 +1678,221 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
 }
 
 @Composable
-private fun StatisticsScreen(db: JourneyDatabase, ui: TrackingUiState, language: String, units: String) {
+private fun StatisticsScreen(db: JourneyDatabase, language: String, units: String) {
     val rows = remember { mutableStateListOf<id.morepp.mtrack.data.JourneyRecord>() }
     LaunchedEffect(db) {
         while (true) {
             val latestRows = withContext(Dispatchers.IO) { db.recentJourneys(500) }
             rows.clear()
-            rows.addAll(latestRows)
+            rows.addAll(latestRows.filter { it.endedAt != null || it.status == 4 })
             delay(30_000)
         }
     }
+
     val distance = rows.sumOf { it.distanceM }
     val duration = rows.sumOf { it.totalMs }
     val moving = rows.sumOf { it.movingMs }
-    val latest = rows.firstOrNull()
-    var samples by remember { mutableStateOf<List<id.morepp.mtrack.data.JourneySample>>(emptyList()) }
-    LaunchedEffect(latest?.id, latest?.totalMs, latest?.endedAt) {
-        val latestId = latest?.id
-        samples = if (latestId == null) emptyList() else withContext(Dispatchers.IO) {
-            downsampleSamples(
-                db.exportSamples(latestId).filter { sample ->
-                    sample.validationStatus == "accepted" || sample.validationStatus == "imported"
-                },
-                2_000
-            )
+    val averageMovingSpeed = if (moving > 0L) distance / (moving / 1_000.0) else 0.0
+    val maxSpeed = rows.mapNotNull { it.maxSpeedMps }.maxOrNull() ?: 0.0
+    val calories = rows.sumOf { it.caloriesEstimate ?: 0.0 }
+    val distanceByMode = rows.groupBy { it.mode }.mapValues { (_, items) -> items.sumOf { it.distanceM } }
+    val countByMode = rows.groupBy { it.mode }.mapValues { (_, items) -> items.size }
+    val maxDistance = distanceByMode.values.maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
+    val unitSpeed = if (units == "imperial") "mph" else "km/h"
+    val distanceParts = distanceText(distance, units).split(" ", limit = 2)
+    val averageParts = speedText(averageMovingSpeed, units).split(" ", limit = 2)
+    val maxParts = speedText(maxSpeed, units).split(" ", limit = 2)
+    val recentChronological = remember(rows) { rows.take(15).reversed() }
+    val speedValues = recentChronological.mapNotNull { journey ->
+        journey.averageSpeedMovingMps?.let { speed ->
+            if (units == "imperial") speed * 2.236936 else speed * 3.6
         }
     }
-    val speedGraph = remember(samples) {
-        val values = mutableListOf<Double>()
-        val breaks = mutableSetOf<Int>()
-        samples.zipWithNext().forEach { (a, b) ->
-            if (b.routeBreakBefore) return@forEach
-            val deltaMs = if (a.validationStatus == "imported" || b.validationStatus == "imported")
-                b.timestampMs - a.timestampMs else b.elapsedRealtimeMs - a.elapsedRealtimeMs
-            val elapsedSeconds = deltaMs / 1_000.0
-            if (elapsedSeconds > 0.0) {
-                val lat1 = Math.toRadians(a.latitude)
-                val lat2 = Math.toRadians(b.latitude)
-                val dLat = Math.toRadians(b.latitude - a.latitude)
-                val dLon = Math.toRadians(b.longitude - a.longitude)
-                val h = kotlin.math.sin(dLat / 2).let { it * it } +
-                    kotlin.math.cos(lat1) * kotlin.math.cos(lat2) * kotlin.math.sin(dLon / 2).let { it * it }
-                val speed = (2 * 6_371_000.0 * kotlin.math.asin(kotlin.math.sqrt(h.coerceIn(0.0, 1.0))) / elapsedSeconds) * 3.6
-                if (speed.isFinite() && speed >= 0.0) {
-                    if (a.routeBreakBefore) breaks += values.size
-                    values += speed
-                }
-            }
-        }
-        values.toList() to breaks.toSet()
-    }
-    val speedValues = speedGraph.first
-    val elevationGraph = remember(samples) {
-        val values = mutableListOf<Double>()
-        val breaks = mutableSetOf<Int>()
-        var pendingBreak = false
-        samples.forEach { sample ->
-            if (sample.routeBreakBefore) pendingBreak = true
-            val altitude = sample.altitudeM?.takeIf { it.isFinite() } ?: return@forEach
-            if (pendingBreak) breaks += values.size
-            values += altitude
-            pendingBreak = false
-        }
-        values.toList() to breaks.toSet()
-    }
-    val elevationValues = elevationGraph.first
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(tr("Statistik", "Statistics", language), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Metric(tr("Jumlah perjalanan", "Journeys", language), rows.size.toString(), Modifier.fillMaxWidth())
-        Metric(tr("Total jarak", "Total distance", language), distanceText(distance, units), Modifier.fillMaxWidth())
-        Metric(tr("Total durasi", "Total duration", language), formatDuration(duration), Modifier.fillMaxWidth())
-        Metric(tr("Waktu bergerak", "Moving time", language), formatDuration(moving), Modifier.fillMaxWidth())
-        Divider()
-        Text(tr("Sesi saat ini", "Current session", language), fontWeight = FontWeight.SemiBold)
-        Metric(tr("Jarak aktif", "Current distance", language), distanceText(ui.distanceM, units), Modifier.fillMaxWidth())
-        Metric(tr("Durasi aktif", "Current duration", language), formatDuration(ui.totalMs), Modifier.fillMaxWidth())
-        Divider()
-        Text(tr("Perjalanan terbaru", "Latest journey", language), fontWeight = FontWeight.SemiBold)
-        if (latest == null) {
-            Text(tr("Belum ada perjalanan tersimpan.", "No saved journeys yet.", language), style = MaterialTheme.typography.bodySmall)
+    Column(
+        Modifier.widthIn(max = 720.dp).fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            tr("Statistik", "Statistics", language),
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+
+        if (rows.isEmpty()) {
+            GlassPanel(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier.fillMaxWidth().padding(vertical = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Insights,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(44.dp)
+                    )
+                    Text(
+                        tr("Belum ada statistik perjalanan.", "No journey statistics yet.", language),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         } else {
-            Text(latest.name, fontWeight = FontWeight.SemiBold)
-            Metric(tr("Kecepatan rata-rata saat bergerak", "Average moving speed", language),
-                latest.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—", Modifier.fillMaxWidth())
-            Metric(tr("Kecepatan rata-rata total", "Average total speed", language),
-                latest.averageSpeedTotalMps?.let { speedText(it, units) } ?: "—", Modifier.fillMaxWidth())
-            Metric(tr("Kecepatan maksimum", "Maximum speed", language),
-                latest.maxSpeedMps?.let { speedText(it, units) } ?: "—", Modifier.fillMaxWidth())
-            GlassPanel(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(tr("Grafik kecepatan · perjalanan terbaru", "Speed graph · latest journey", language), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                    if (speedValues.size >= 2) MiniLineGraph(speedValues, speedGraph.second) else Text(tr("Data kecepatan tidak tersedia.", "Speed data unavailable.", language), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Metric(
+                    tr("Jumlah perjalanan", "Total journeys", language),
+                    rows.size.toString(),
+                    Modifier.weight(1f),
+                    highlight = true
+                )
+                Metric(
+                    tr("Total jarak", "Total distance", language),
+                    distanceParts.getOrNull(0) ?: "0.00",
+                    Modifier.weight(1f),
+                    unit = distanceParts.getOrNull(1)
+                )
             }
-            GlassPanel(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(tr("Grafik elevasi · perjalanan terbaru", "Elevation graph · latest journey", language), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                    if (elevationValues.size >= 2) MiniLineGraph(elevationValues, elevationGraph.second) else Text(tr("Data elevasi tidak tersedia.", "Elevation data unavailable.", language), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Metric(
+                    tr("Total durasi", "Total duration", language),
+                    formatDuration(duration),
+                    Modifier.weight(1f)
+                )
+                Metric(
+                    tr("Waktu bergerak", "Moving time", language),
+                    formatDuration(moving),
+                    Modifier.weight(1f)
+                )
             }
-            Metric(tr("Total tanjakan", "Elevation gain", language),
-                latest.elevationGainM?.let { elevationText(it, units) } ?: "—", Modifier.fillMaxWidth())
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Metric(
+                    tr("Rata-rata bergerak", "Moving average", language),
+                    averageParts.getOrNull(0) ?: "—",
+                    Modifier.weight(1f),
+                    unit = unitSpeed
+                )
+                Metric(
+                    tr("Kecepatan maksimum", "Maximum speed", language),
+                    maxParts.getOrNull(0) ?: "—",
+                    Modifier.weight(1f),
+                    unit = unitSpeed
+                )
+            }
             Metric(
-                tr("Estimasi kalori", "Calories estimate", language),
-                latest.caloriesEstimate?.let { "%.0f kcal".format(Locale.US, it) } ?: tr("Tidak tersedia", "Unavailable", language),
-                Modifier.fillMaxWidth()
+                tr("Estimasi kalori", "Estimated calories", language),
+                "%.0f".format(Locale.US, calories),
+                Modifier.fillMaxWidth(),
+                unit = "kcal"
             )
-            Text(tr("Perkiraan kasar berdasarkan moda dan durasi dengan profil referensi umum, bukan pengukuran personal atau medis.",
-                "A rough estimate based on mode and duration using a generic reference profile, not a personal or medical measurement.", language),
-                style = MaterialTheme.typography.bodySmall)
+            Text(
+                tr(
+                    "Estimasi kalori merupakan perkiraan umum, bukan pengukuran personal atau medis.",
+                    "Calories are a general estimate, not a personal or medical measurement.",
+                    language
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            GlassPanel(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            tr("Grafik kecepatan", "Speed graph", language),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        if (speedValues.size >= 2) {
+                            Text(
+                                "%.1f – %.1f %s".format(
+                                    Locale.US,
+                                    speedValues.minOrNull() ?: 0.0,
+                                    speedValues.maxOrNull() ?: 0.0,
+                                    unitSpeed
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    if (speedValues.size < 2) {
+                        Box(
+                            Modifier.fillMaxWidth().height(120.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                tr("Data belum cukup untuk grafik.", "Not enough data for a graph.", language),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    } else {
+                        MiniLineGraph(speedValues, emptySet())
+                    }
+                }
+            }
+
+            if (distanceByMode.isNotEmpty()) {
+                GlassPanel(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            tr("Jarak berdasarkan moda", "Distance by transport mode", language),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        distanceByMode.entries.sortedByDescending { it.value }.forEach { (mode, value) ->
+                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            transportModeIcon(mode),
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            "${modeName(mode, language)} (${countByMode[mode] ?: 0})",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                    Text(
+                                        distanceText(value, units),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                LinearProgressIndicator(
+                                    progress = (value / maxDistance).toFloat().coerceIn(0f, 1f),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
