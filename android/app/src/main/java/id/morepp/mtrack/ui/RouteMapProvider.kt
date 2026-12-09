@@ -115,6 +115,7 @@ fun RouteMapView(
                 currentLon = currentLon,
                 recenterTrigger = recenterTrigger,
                 onMapFailure = { osmFailed = true },
+                language = language,
                 modifier = Modifier.fillMaxSize()
             )
         } else {
@@ -157,7 +158,7 @@ fun RouteMapView(
         if (points.isNotEmpty() || (currentLat != null && currentLon != null)) {
             FilledTonalIconButton(
                 onClick = { recenterTrigger++ },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp).size(48.dp)
+                modifier = Modifier.align(Alignment.BottomStart).padding(10.dp).size(48.dp)
                     .testTag("map_recenter_button")
             ) {
                 Icon(
@@ -170,7 +171,7 @@ fun RouteMapView(
         Surface(
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
             shape = RoundedCornerShape(4.dp),
-            modifier = Modifier.align(Alignment.BottomStart).padding(8.dp)
+            modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp)
         ) {
             Text(
                 "© OpenStreetMap contributors",
@@ -190,15 +191,16 @@ private fun OsmMapContainer(
     currentLon: Double?,
     recenterTrigger: Int,
     onMapFailure: () -> Unit,
+    language: String,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val startLabel = mapText("Titik awal", "Start", "system")
+    val startLabel = mapText("Titik awal", "Start", language)
     val endLabel = mapText(
         if (isLiveTracking) "Lokasi terbaru" else "Titik akhir",
         if (isLiveTracking) "Latest location" else "End",
-        "system"
+        language
     )
     val mapView = remember {
         runCatching {
@@ -213,7 +215,7 @@ private fun OsmMapContainer(
     }
 
     if (mapView == null) {
-        OfflineVectorRouteMap(points, isLiveTracking, currentLat, currentLon, "id", modifier)
+        OfflineVectorRouteMap(points, isLiveTracking, currentLat, currentLon, language, modifier)
         return
     }
 
