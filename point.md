@@ -63,7 +63,8 @@ The owner installed and tried the app and reported these issues:
 
 ### Stage 0 — Establish project log
 
-- **Status:** In Progress at creation.
+- **Status:** Complete.
+- **Completion evidence:** PR #27 merged into `fix/restore-settings-parity` (merge commit `6f135b55ec1bcf28319df624bb425b70fa01a0a4`).
 - **Scope:** Add this `point.md` as the single living progress and decision log.
 - **Acceptance:** File exists in repository; records project rules, existing PR state, owner feedback, feature acceptance criteria, and the required before/after update discipline.
 - **Completion evidence:** PR merged and file visible on the integration branch.
@@ -73,7 +74,7 @@ The owner installed and tried the app and reported these issues:
 - **Status:** Implemented; CI validation pending.
 - **Branch:** `fix/tts-elapsed-duration-speech` (created from the integration branch after Stage 0 was merged).
 - **Pre-work completed:** Traced MTrack `TrackingService.speakUpdate()`: elapsed milliseconds are passed to `formatDuration()`, which returns a clock-shaped `HH:MM:SS` string; that string is inserted directly into spoken text. This explains why the TTS engine reads it like a time rather than explicit elapsed units. The separate `MainActivity.formatDuration()` is a visual display formatter and must remain unchanged.
-- **Original-source check:** The original Smart GPS Tracker repository could not be read through the currently connected GitHub repository access (repository lookup returned 404 and installed-repository search returned no match). Do not claim original implementation parity was inspected; the owner-provided spoken wording is the acceptance source for this focused correction.
+- **Original-source check:** Located the correct original repository, `Morepp461/Smart-GPS-Tracker-` (the repository name includes a trailing hyphen). Inspected `app/src/main/java/com/example/speech/JourneyTtsManager.kt` and `app/src/main/java/com/example/util/Formatters.kt` on `fix/smart-gps-final-ci`. Original TTS uses a spoken-duration formatter with hours/minutes but omits seconds; this MTrack fix follows the owner-approved requirement by explicitly speaking hours, minutes, and seconds.
 - **Acceptance criteria:**
   - Elapsed duration is treated as a duration, never a time-of-day.
   - 90 seconds is spoken as `durasi 0 jam, 1 menit, 30 detik` (Indonesian example).
@@ -100,10 +101,13 @@ The owner installed and tried the app and reported these issues:
 
 ### Stage 3 — Restore Mountain Mode
 
-- **Status:** Planned; scope research required.
-- **Branch:** Dedicated feature branch after original-source behavior is documented.
-- **Pre-work:** Inspect original Smart GPS Tracker repository, PRD, and historical implementation for Mountain Mode. Record the exact behavior and dependencies here before coding.
-- **Acceptance criteria:** To be finalized from original-source evidence before implementation. At minimum, no invented calculations or assumptions; existing journey tracking and other transport modes must remain unaffected; add tests for all defined behavior.
+- **Status:** Planned; source behavior located, implementation scope audit required.
+- **Branch:** Dedicated feature branch after Stage 1 and the required pre-implementation documentation update.
+- **Original-source references:** Original repo `Morepp461/Smart-GPS-Tracker-`, WIP draft PR #5 (`feat/audio-ducking-mountain-gpx-wearables`), `docs/PRD-v2-feature-addendum.md` sections 2–3, `app/src/main/java/com/example/mountain/MountainMetrics.kt`, `TemperatureReading.kt`, `ui/components/MountainTelemetryCard.kt`, and `ui/screens/HomeTrackingScreen.kt`.
+- **Source status warning:** Original PR #5 is explicitly WIP/draft and says Mountain Mode UI, elevation/compass/temperature implementation, tests, database migrations, CI, and physical QA are not complete. Treat the addendum as the feature requirement source and the code as partial reference, not as a finished implementation.
+- **Required behavior found:** Dedicated Hiking/Mountain activity mode separate from generic Walking; live current/min/max altitude, cumulative elevation gain/loss, vertical speed only with sufficient valid samples, existing journey distance/time/speed/GPS metrics, coordinate readout, reliable compass heading, and ambient temperature with source/freshness. Preserve raw altitude and vertical accuracy; derive filtered elevation separately; reject/down-weight poor vertical accuracy; suppress stationary oscillation; show unavailable rather than invent values. Compass must gracefully degrade and be described as informational. Temperature must never use battery/device thermal readings as ambient; supported sources and freshness must be labeled. Offline tracking must remain functional.
+- **Scope guard:** Optional GPX route progress is not part of this stage because GPX import/route following remains separately excluded from MTrack's initial-release scope. Wearable/Health Connect integrations are also not silently included by this Mountain Mode request; they require their own explicitly scoped integration stage. The addendum's temperature source hierarchy must be implemented honestly, with unsupported sources shown as unavailable until a source integration is approved and implemented.
+- **Pre-work:** Audit MTrack altitude persistence and vertical-accuracy availability, mode model/UI selectors, dashboard/detail/history models, sensor permissions, and temperature source capabilities. Record any missing provider decision before adding external weather networking.
 - **Post-work record:** Record source references, agreed behavior, data model/API/UI changes, tests, battery/GPS observations, CI, and device verification.
 
 ## Stage tracking template
@@ -144,3 +148,5 @@ Do not label MTrack ready for general use until all applicable gates are satisfi
 ## Change history
 
 - **2026-12-10:** Initial project log created. Recorded owner-reported TTS duration bug, missing Liquid Glass implementation, and newly approved Mountain Mode. Established mandatory pre-stage and post-stage documentation updates.
+
+- **2026-12-10 update:** Corrected the original repository reference after discovering its exact name includes a trailing hyphen. Recorded source findings for original TTS, Liquid Glass, and the WIP Mountain Mode addendum/PR #5.
