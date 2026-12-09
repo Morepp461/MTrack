@@ -128,11 +128,13 @@ object JourneyReportExporter {
         val usableH = max(1f, rect.height() - pad * 2)
         val path = Path()
         val stride = max(1, valid.size / 2_000)
+        var hasPathPoint = false
         valid.forEachIndexed { index, point ->
-            if (index % stride != 0 && index != valid.lastIndex) return@forEachIndexed
+            if (index % stride != 0 && index != valid.lastIndex && !point.routeBreakBefore) return@forEachIndexed
             val x = rect.left + pad + ((point.longitude - minLon) / lonSpan).toFloat() * usableW
             val y = rect.bottom - pad - ((point.latitude - minLat) / latSpan).toFloat() * usableH
-            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            if (!hasPathPoint || point.routeBreakBefore) path.moveTo(x, y) else path.lineTo(x, y)
+            hasPathPoint = true
         }
         val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFFE53935.toInt()
