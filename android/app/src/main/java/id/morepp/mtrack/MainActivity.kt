@@ -383,10 +383,37 @@ private fun HomeScreen(
 ) {
     var expanded by remember { mutableStateOf(false) }
     val points = remember { mutableStateListOf<RoutePoint>() }
+    var loadedJourneyId by remember { mutableLongStateOf(-1L) }
     LaunchedEffect(ui.journeyId, ui.totalMs / 5_000L) {
-        val route = if (ui.journeyId > 0) withContext(Dispatchers.IO) { db.routePoints(ui.journeyId) } else emptyList()
-        points.clear()
-        points.addAll(route)
+        when {
+            ui.journeyId <= 0 -> {
+                points.clear()
+                loadedJourneyId = -1L
+            }
+            loadedJourneyId != ui.journeyId -> {
+                val route = withContext(Dispatchers.IO) { db.routePoints(ui.journeyId) }
+                points.clear()
+                points.addAll(route)
+                loadedJourneyId = ui.journeyId
+            }
+            else -> {
+                val latest = withContext(Dispatchers.IO) { db.latestSample(ui.journeyId) }
+                val point = latest?.takeIf {
+                    it.validationStatus == "accepted" || it.validationStatus == "imported"
+                }?.let { RoutePoint(it.latitude, it.longitude) }
+                if (point != null && points.lastOrNull() != point) {
+                    points.add(point)
+                    if (points.size > 2_000) {
+                        val lastIndex = points.lastIndex
+                        val compact = List(2_000) { index ->
+                            points[(index * lastIndex / 1_999.0).toInt().coerceIn(0, lastIndex)]
+                        }
+                        points.clear()
+                        points.addAll(compact)
+                    }
+                }
+            }
+        }
     }
     Column(Modifier.fillMaxSize().padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
