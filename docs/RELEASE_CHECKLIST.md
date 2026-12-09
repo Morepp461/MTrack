@@ -1,5 +1,9 @@
 # MTrack Release Checklist
 
+## Private testing target
+
+This checklist is for eventual public distribution. It is **not** a blocker for the current private debug-APK testing phase. The current phase requires a green branch-head Android CI run, emulator instrumentation, a downloadable installable debug APK, and owner-led physical-device QA.
+
 ## Engineering
 
 - [ ] All PRD Initial Release requirements implemented.
@@ -32,13 +36,13 @@
 - [ ] Screenshots captured from the final tested build.
 - [ ] Privacy policy reviewed and published at a public URL.
 - [ ] Terms reviewed and published if required by the publisher's release approach.
-- [ ] Support email added and monitored.
+- [ ] Support email added and monitored (deferred until public distribution is planned).
 - [ ] Google Play Data safety form completed from the final SDK/network audit.
 - [ ] Content rating and target audience declarations completed.
 - [ ] Store description matches the actual shipped features.
-- [ ] Upload key securely stored outside the repository and configured in CI secrets.
+- [ ] Upload key securely stored outside the repository and configured in CI secrets (deferred until a signed public-release build is authorized).
 - [ ] Publisher has reviewed and approved the final release.
 
 ## Release decision
 
-A debug APK or successful CI build alone is not a release approval. Mark this checklist complete only after the final signed AAB and physical-device QA are verified.
+A debug APK or successful CI build alone is not public-release approval. This checklist remains deferred until public distribution is approved. Do not request a support email or upload keystore for private testing.
