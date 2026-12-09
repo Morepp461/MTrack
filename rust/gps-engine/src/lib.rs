@@ -162,15 +162,12 @@ impl GpsFilter {
         let sensor_speed_kmh = reliable_sensor_speed_kmh(current, mode);
 
         let Some(previous) = previous else {
-            let is_moving = sensor_speed_kmh.is_some_and(|speed| speed >= movement_threshold_kmh);
-            let speed_mps = sensor_speed_kmh.map(|speed| speed / 3.6);
-            if let Some(speed) = sensor_speed_kmh.filter(|_| is_moving) {
-                self.push_speed(speed);
-            }
+            // A first fix is only the route origin. It has no displacement
+            // evidence, so a noisy sensor speed must not start movement.
             return SampleDecision::Accepted {
                 segment_distance_m: 0.0,
-                derived_speed_mps: speed_mps,
-                is_moving_sample: is_moving,
+                derived_speed_mps: None,
+                is_moving_sample: false,
             };
         };
 
@@ -204,10 +201,8 @@ impl GpsFilter {
 
         let accuracy_floor_m = (accuracy_m * 0.45).max(mode.min_displacement_m());
         let looks_stationary = distance_m < accuracy_floor_m
-            && match sensor_speed_kmh {
-                Some(speed) => speed < movement_threshold_kmh,
-                None => implied_speed_kmh < movement_threshold_kmh * 1.5,
-            };
+            && (implied_speed_kmh < movement_threshold_kmh * 1.5
+                || sensor_speed_kmh.is_some_and(|speed| speed < movement_threshold_kmh));
         if looks_stationary {
             self.recent_speeds_kmh.clear();
             return SampleDecision::Rejected(RejectionReason::StationaryNoiseDrift);
@@ -358,7 +353,7 @@ mod tests {
     }
 
     #[test]
-    fn first_fix_uses_reliable_sensor_speed_like_the_original_validator() {
+    fn first_fix_does_not_start_moving_from_sensor_speed_alone() {
         let mut first = sample(0.0, 0.0, 1_000);
         first.reported_speed_mps = Some(0.72);
         let mut filter = GpsFilter::default();
@@ -366,9 +361,21 @@ mod tests {
             filter.evaluate(None, first, TransportMode::Bicycle),
             SampleDecision::Accepted {
                 segment_distance_m: 0.0,
-                derived_speed_mps: Some(0.72),
-                is_moving_sample: true
+                derived_speed_mps: None,
+                is_moving_sample: false
             }
+        );
+    }
+
+    #[test]
+    fn sensor_speed_alone_cannot_override_low_coordinate_derived_speed() {
+        let previous = sample(0.0, 0.0, 1_000);
+        let mut current = sample(0.0, 0.000_02, 6_000);
+        current.reported_speed_mps = Some(0.72);
+        let mut filter = GpsFilter::default();
+        assert_eq!(
+            filter.evaluate(Some(previous), current, TransportMode::Bicycle),
+            SampleDecision::Rejected(RejectionReason::StationaryNoiseDrift)
         );
     }
 
