@@ -349,6 +349,10 @@ impl JourneyEngine {
             return Err(JourneyError::InvalidState);
         }
         let previous_clock_elapsed_ms = self.last_elapsed_realtime_ms;
+        let previous_sample_elapsed_ms = self
+            .last_sample
+            .map(|previous| previous.elapsed_realtime_ms)
+            .unwrap_or(previous_clock_elapsed_ms);
         self.advance_clock(elapsed_realtime_ms)?;
 
         // A queued location callback can arrive after the user manually pauses.
@@ -386,7 +390,7 @@ impl JourneyEngine {
                             self.moving_confirmation_count.saturating_add(1);
                         if self.stationary_since_elapsed_ms.take().is_some() {
                             let delta =
-                                elapsed_realtime_ms.saturating_sub(previous_clock_elapsed_ms);
+                                elapsed_realtime_ms.saturating_sub(previous_sample_elapsed_ms);
                             self.stopped_duration_ms =
                                 self.stopped_duration_ms.saturating_sub(delta);
                             self.moving_duration_ms = self.moving_duration_ms.saturating_add(delta);
