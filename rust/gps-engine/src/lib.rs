@@ -395,8 +395,8 @@ mod tests {
     #[test]
     fn walking_displacement_above_original_scaled_accuracy_floor_counts_as_movement() {
         let previous = sample(0.0, 0.0, 1_000);
-        // Approximately 3.3 m in 5 seconds looks like 2.4 km/h, but remains
-        // inside a 5 m accuracy radius and must not be treated as walking.
+        // Approximately 3.3 m in 5 seconds exceeds the original 3 m
+        // effective floor (45% of 5 m accuracy, bounded by 3 m).
         let current = sample(0.0, 0.000_03, 6_000);
         let mut filter = GpsFilter::default();
 
@@ -413,7 +413,7 @@ mod tests {
     #[test]
     fn low_sensor_speed_stationary_drift_is_rejected() {
         let previous = sample(0.0, 0.0, 1_000);
-        let mut current = sample(0.0, 0.000_09, 16_000);
+        let mut current = sample(0.0, 0.000_018, 16_000);
         current.reported_speed_mps = Some(0.1);
         let mut filter = GpsFilter::default();
         assert_eq!(
@@ -451,11 +451,7 @@ mod tests {
         ));
         assert_eq!(
             bicycle_filter.evaluate(Some(previous), current, TransportMode::Bicycle),
-            SampleDecision::Accepted {
-                segment_distance_m: 0.0,
-                derived_speed_mps: Some(0.0),
-                is_moving_sample: false,
-            }
+            SampleDecision::Rejected(RejectionReason::StationaryNoiseDrift)
         );
     }
 
