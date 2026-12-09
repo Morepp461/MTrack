@@ -29,7 +29,7 @@ This document separates code implementation from verified behavior. A feature is
 - [x] Local SQLite persistence for journeys, samples, and transport segments.
 - [x] Each valid GPS sample and its derived journey snapshot are committed in the same SQLite transaction, preventing route samples from getting ahead of recovered distance/time totals after a crash.
 - [x] Additive database migrations through schema version 5; rejected GPS samples retain a validation status/reason and are excluded from route rendering. Accepted samples carry a persisted route-break marker, and a journey/sample index supports efficient incremental map updates.
-- [x] Interrupted-session prompt with Recover, Finish, and Discard. Recovery starts paused and excludes interruption downtime; the first accepted sample after manual resume, recovery, or transport-mode change starts a new route segment. A live service-instance check, stale 90-second heartbeat, and boot-count change detect interrupted sessions.
+- [x] Interrupted-session prompt with Recover, Finish, and Discard. Recovery resumes tracking like the original app, excludes interruption downtime, resets the GPS anchor, and starts a new route segment at the first accepted post-recovery sample. A live service-instance check, stale 90-second heartbeat, and boot-count change detect interrupted sessions.
 - [x] Live OpenStreetMap raster basemap, GPS route overlay, start/latest markers, attribution, and app-identifying User-Agent.
 - [x] History list, detail dialog with route map and metrics, rename, notes, delete confirmation, two-journey comparison, and text sharing.
 - [x] History/detail map frames the saved route bounds instead of remaining at the default map center; live route updates append only new sample rows instead of rescanning the full journey every refresh.
@@ -155,3 +155,5 @@ The source-level UI port is implemented, but visual screenshot parity and physic
 - [x] Restore original Auto Pause hysteresis: only valid non-moving or stationary-drift samples count; invalid/duplicate/poor-accuracy/jump samples reset evidence; three recent samples and the 20-second threshold are required even on timer fallback.
 - [x] Reset the GPS validator at Auto Pause, require two post-origin moving samples to resume, omit paused-interval fixes from route history, and mark route breaks at pause/resume boundaries.
 - [ ] Physical-device Auto Pause/Resume, route-break, and stopped-time validation remains open.
+
+- [x] Restore automatic tracking after the user selects Recover; the service restarts GPS updates while excluding the interrupted downtime and preserving a route break.
