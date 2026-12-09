@@ -243,7 +243,7 @@ class JourneyDatabaseInstrumentedTest {
         assertTrue(route[1].breakBefore)
         assertTrue(!route[2].breakBefore)
         assertTrue(samples[1].routeBreakBefore)
-        assertEquals(null, database.journeyById(id)!!.elevationGainM)
+        assertEquals(0.0, database.journeyById(id)!!.elevationGainM!!, 0.001)
     }
 
     @Test
