@@ -202,10 +202,17 @@ impl GpsFilter {
         let accuracy_floor_m = (accuracy_m * 0.45).max(mode.min_displacement_m());
         // Sensor speed must agree with coordinate-derived speed. This avoids
         // turning isolated Android speed spikes into movement while stationary.
-        let speed_confirms_movement = implied_speed_kmh >= movement_threshold_kmh
-            && sensor_speed_kmh.map_or(true, |speed| speed >= movement_threshold_kmh);
-        let is_moving = speed_confirms_movement
-            && (sensor_speed_kmh.is_some() || distance_m >= accuracy_floor_m);
+        let is_moving = match sensor_speed_kmh {
+            Some(sensor_speed) => {
+                sensor_speed >= movement_threshold_kmh
+                    && implied_speed_kmh >= movement_threshold_kmh
+            }
+            None => {
+                implied_speed_kmh >= movement_threshold_kmh * 1.5
+                    || (distance_m >= accuracy_floor_m
+                        && implied_speed_kmh >= movement_threshold_kmh)
+            }
+        };
         if !is_moving {
             self.recent_speeds_kmh.clear();
             return SampleDecision::Rejected(RejectionReason::StationaryNoiseDrift);
