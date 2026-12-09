@@ -159,7 +159,7 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
         suspend fun checkInterruptedJourney() {
             val active = withContext(Dispatchers.IO) { db.activeJourney() }
             val saved = TrackingState.read(context)
-            if (active != null && (TrackingState.isInterrupted(context) || saved.journeyId != active.id)) {
+            if (active != null && (!TrackingService.isServiceRunning() || TrackingState.isInterrupted(context) || saved.journeyId != active.id)) {
                 recoveryJourney = active
             }
         }
