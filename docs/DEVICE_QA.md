@@ -94,7 +94,7 @@ For each suitable mode:
 - [ ] Confirm the map displays the current route and start/latest markers when online.
 - [ ] Confirm GPS recording and stopwatch continue when internet is unavailable.
 - [ ] Confirm visible OpenStreetMap attribution is not obscured.
-- [ ] Confirm history is newest first and remains after app relaunch.
+- [ ] Confirm history is newest first by actual save order, remains after app relaunch, and does not reorder if the system clock changes.
 - [ ] Open journey details and verify route, start/end timestamps, start/end coordinates, statistics, and every transport-mode segment with its start/end time.
 - [ ] Rename a journey and edit its notes.
 - [ ] Compare two journeys and verify all comparison fields.
