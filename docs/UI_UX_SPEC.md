@@ -123,6 +123,7 @@ Reference files inspected:
 - [x] Optional custom-mode input appears only for Other / Custom.
 - [x] Optional journey title field.
 - [x] Multi-mode hint remains visible.
+- [x] Legacy liquid-glass gradient and translucent border treatment is restored on the idle configuration card, active telemetry hero, metric tiles, and live route card.
 - [x] Full-width red Start Journey action.
 
 ### Active Home state parity checklist
@@ -135,7 +136,7 @@ Reference files inspected:
 
 ### Remaining visual parity work
 - [ ] Compare all MTrack History, Journey Detail, Comparison, Statistics, and Settings screens against their exact legacy implementations.
-- [ ] Port original typography assets and verify font scaling/fallback behavior.
+- [x] Port original typography assets; physical-device font scaling/fallback screenshot verification remains pending.
 - [ ] Capture screenshots on matching viewport sizes and resolve spacing, colors, shapes, and icon differences.
 - [ ] Verify dark, light, and system themes; Indonesian and English layouts.
 - [ ] Run interaction tests for every visible action after visual porting.
