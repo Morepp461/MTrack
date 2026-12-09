@@ -521,7 +521,8 @@ class TrackingService : Service(), LocationListener {
                 return
             }
         }
-        if (!persistSnapshot(snapshot, updateDatabase = !validCoordinates)) return
+        val snapshotSavedWithLocation = validCoordinates && (!accepted || recordRouteFix)
+        if (!persistSnapshot(snapshot, updateDatabase = !snapshotSavedWithLocation)) return
         requestLocationUpdates()
         if (snapshot[0].toInt() != previousStatus) {
             updateNotification(snapshot)
