@@ -1152,23 +1152,42 @@ private fun StatisticsScreen(db: JourneyDatabase, ui: TrackingUiState, language:
             )
         }
     }
-    val speedValues = remember(samples) {
-        samples.zipWithNext().mapNotNull { (a, b) ->
+    val speedGraph = remember(samples) {
+        val values = mutableListOf<Double>()
+        val breaks = mutableSetOf<Int>()
+        samples.zipWithNext().forEach { (a, b) ->
+            if (b.routeBreakBefore) return@forEach
             val deltaMs = if (a.validationStatus == "imported" || b.validationStatus == "imported")
                 b.timestampMs - a.timestampMs else b.elapsedRealtimeMs - a.elapsedRealtimeMs
             val elapsedSeconds = deltaMs / 1_000.0
-            if (b.routeBreakBefore || elapsedSeconds <= 0.0) null else {
+            if (elapsedSeconds > 0.0) {
                 val lat1 = Math.toRadians(a.latitude)
                 val lat2 = Math.toRadians(b.latitude)
                 val dLat = Math.toRadians(b.latitude - a.latitude)
                 val dLon = Math.toRadians(b.longitude - a.longitude)
                 val h = kotlin.math.sin(dLat / 2).let { it * it } +
                     kotlin.math.cos(lat1) * kotlin.math.cos(lat2) * kotlin.math.sin(dLon / 2).let { it * it }
-                (2 * 6_371_000.0 * kotlin.math.asin(kotlin.math.sqrt(h.coerceIn(0.0, 1.0))) / elapsedSeconds) * 3.6
+                val speed = (2 * 6_371_000.0 * kotlin.math.asin(kotlin.math.sqrt(h.coerceIn(0.0, 1.0))) / elapsedSeconds) * 3.6
+                if (speed.isFinite() && speed >= 0.0) {
+                    if (a.routeBreakBefore) breaks += values.size
+                    values += speed
+                }
             }
-        }.filter { it.isFinite() && it >= 0.0 }
+        }
+        values.toList() to breaks.toSet()
     }
-    val elevationValues = remember(samples) { samples.mapNotNull { it.altitudeM?.takeIf { v -> v.isFinite() } } }
+    val speedValues = speedGraph.first
+    val elevationGraph = remember(samples) {
+        val values = mutableListOf<Double>()
+        val breaks = mutableSetOf<Int>()
+        samples.forEach { sample ->
+            val altitude = sample.altitudeM?.takeIf { it.isFinite() } ?: return@forEach
+            if (sample.routeBreakBefore) breaks += values.size
+            values += altitude
+        }
+        values.toList() to breaks.toSet()
+    }
+    val elevationValues = elevationGraph.first
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(tr("Statistik", "Statistics", language), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -1193,9 +1212,9 @@ private fun StatisticsScreen(db: JourneyDatabase, ui: TrackingUiState, language:
             Metric(tr("Kecepatan maksimum", "Maximum speed", language),
                 latest.maxSpeedMps?.let { speedText(it, units) } ?: "—", Modifier.fillMaxWidth())
             Text(tr("Grafik kecepatan · perjalanan terbaru", "Speed graph · latest journey", language), fontWeight = FontWeight.SemiBold)
-            if (speedValues.size >= 2) MiniLineGraph(speedValues) else Text(tr("Data kecepatan tidak tersedia.", "Speed data unavailable.", language), style = MaterialTheme.typography.bodySmall)
+            if (speedValues.size >= 2) MiniLineGraph(speedValues, speedGraph.second) else Text(tr("Data kecepatan tidak tersedia.", "Speed data unavailable.", language), style = MaterialTheme.typography.bodySmall)
             Text(tr("Grafik elevasi · perjalanan terbaru", "Elevation graph · latest journey", language), fontWeight = FontWeight.SemiBold)
-            if (elevationValues.size >= 2) MiniLineGraph(elevationValues) else Text(tr("Data elevasi tidak tersedia.", "Elevation data unavailable.", language), style = MaterialTheme.typography.bodySmall)
+            if (elevationValues.size >= 2) MiniLineGraph(elevationValues, elevationGraph.second) else Text(tr("Data elevasi tidak tersedia.", "Elevation data unavailable.", language), style = MaterialTheme.typography.bodySmall)
             Metric(tr("Total tanjakan", "Elevation gain", language),
                 latest.elevationGainM?.let { elevationText(it, units) } ?: "—", Modifier.fillMaxWidth())
             Metric(
@@ -1211,7 +1230,7 @@ private fun StatisticsScreen(db: JourneyDatabase, ui: TrackingUiState, language:
 }
 
 @Composable
-private fun MiniLineGraph(values: List<Double>) {
+private fun MiniLineGraph(values: List<Double>, breakBeforeIndices: Set<Int> = emptySet()) {
     Canvas(Modifier.fillMaxWidth().height(116.dp)) {
         if (values.size < 2) return@Canvas
         val minValue = values.minOrNull() ?: return@Canvas
@@ -1221,7 +1240,7 @@ private fun MiniLineGraph(values: List<Double>) {
         values.forEachIndexed { index, value ->
             val x = size.width * index / (values.size - 1).toFloat()
             val y = size.height - ((value - minValue) / range).toFloat() * (size.height - 8.dp.toPx()) - 4.dp.toPx()
-            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            if (index == 0 || index in breakBeforeIndices) path.moveTo(x, y) else path.lineTo(x, y)
         }
         drawLine(Color.Gray.copy(alpha = 0.35f), Offset(0f, size.height - 1f), Offset(size.width, size.height - 1f), 1.dp.toPx())
         drawPath(path, Red, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
