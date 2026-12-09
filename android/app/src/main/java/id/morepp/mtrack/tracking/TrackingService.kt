@@ -45,25 +45,49 @@ class TrackingService : Service(), LocationListener {
     private var audioManager: AudioManager? = null
     private var audioFocusRequest: AudioFocusRequest? = null
 
-    private val minuteTick = object : Runnable {
+    private var lastNotificationUpdateElapsedMs = 0L
+    private var lastTtsEvaluationElapsedMs = 0L
+
+    private val trackingTick = object : Runnable {
         override fun run() {
             if (tracking) {
                 val nowElapsed = SystemClock.elapsedRealtime()
+                val previousState = TrackingState.read(this@TrackingService)
                 val gpsEnabled = runCatching {
                     locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
                 }.getOrDefault(false)
-                if (!gpsEnabled) {
-                    TrackingState.setGpsStatus(this@TrackingService, GPS_UNAVAILABLE)
-                } else if (lastGpsFixElapsedMs == 0L || nowElapsed - lastGpsFixElapsedMs > GPS_WEAK_AFTER_MS) {
-                    TrackingState.setGpsStatus(this@TrackingService, GPS_WEAK)
+                val nextGpsStatus = when {
+                    !gpsEnabled -> GPS_UNAVAILABLE
+                    lastGpsFixElapsedMs == 0L || nowElapsed - lastGpsFixElapsedMs > GPS_WEAK_AFTER_MS -> GPS_WEAK
+                    else -> previousState.gpsStatus
                 }
+                if (nextGpsStatus != previousState.gpsStatus) {
+                    TrackingState.setGpsStatus(this@TrackingService, nextGpsStatus)
+                }
+
+                // Tick the Rust clock frequently so a stale speed is cleared close
+                // to its 30-second deadline, not at the next one-minute refresh.
                 val values = engine.nativeTick(nowElapsed)
                 if (values != null) {
+                    val currentSpeed = values.getOrNull(6)?.takeIf { it >= 0 }?.div(1_000.0)
+                    val speedChanged = previousState.currentSpeedMps != currentSpeed
+                    val gpsStatusChanged = nextGpsStatus != previousState.gpsStatus
                     if (!persistSnapshot(values)) return
-                    updateNotification(values)
-                    speakUpdate(values)
+
+                    if (
+                        nowElapsed - lastNotificationUpdateElapsedMs >= MINUTE_MS ||
+                        speedChanged || gpsStatusChanged
+                    ) {
+                        updateNotification(values, gpsUnavailable = nextGpsStatus == GPS_UNAVAILABLE)
+                        lastNotificationUpdateElapsedMs = nowElapsed
+                    }
+
+                    if (nowElapsed - lastTtsEvaluationElapsedMs >= MINUTE_MS) {
+                        speakUpdate(values)
+                        lastTtsEvaluationElapsedMs = nowElapsed
+                    }
                 }
-                handler.postDelayed(this, MINUTE_MS)
+                handler.postDelayed(this, TRACKING_TICK_MS)
             }
         }
     }
@@ -121,6 +145,8 @@ class TrackingService : Service(), LocationListener {
         }
         tracking = true
         lastGpsFixElapsedMs = SystemClock.elapsedRealtime()
+        lastNotificationUpdateElapsedMs = lastGpsFixElapsedMs
+        lastTtsEvaluationElapsedMs = lastGpsFixElapsedMs
         lastTtsAnnouncementElapsedMs = 0L
         TrackingState.setGpsStatus(this, GPS_ACQUIRING)
         requestLocationUpdates()
@@ -128,8 +154,8 @@ class TrackingService : Service(), LocationListener {
             if (!persistSnapshot(it)) return
             updateNotification(it)
         }
-        handler.removeCallbacks(minuteTick)
-        handler.postDelayed(minuteTick, MINUTE_MS)
+        handler.removeCallbacks(trackingTick)
+        handler.postDelayed(trackingTick, TRACKING_TICK_MS)
     }
 
     private fun recoverJourney(id: Long) {
@@ -174,14 +200,16 @@ class TrackingService : Service(), LocationListener {
         journeyId = id
         tracking = true
         lastGpsFixElapsedMs = SystemClock.elapsedRealtime()
+        lastNotificationUpdateElapsedMs = lastGpsFixElapsedMs
+        lastTtsEvaluationElapsedMs = lastGpsFixElapsedMs
         TrackingState.setGpsStatus(this, GPS_ACQUIRING)
         engine.nativeSnapshot()?.let {
             if (!persistSnapshot(it)) return
             updateNotification(it)
         }
         // Recovery deliberately resumes in a paused state. The user must tap Resume.
-        handler.removeCallbacks(minuteTick)
-        handler.postDelayed(minuteTick, MINUTE_MS)
+        handler.removeCallbacks(trackingTick)
+        handler.postDelayed(trackingTick, TRACKING_TICK_MS)
     }
 
     private fun pauseJourney() {
@@ -243,7 +271,7 @@ class TrackingService : Service(), LocationListener {
             }
         }
         tracking = false
-        handler.removeCallbacks(minuteTick)
+        handler.removeCallbacks(trackingTick)
         releaseTtsFocus()
         tts?.stop()
         engine.nativeReset()
@@ -267,7 +295,7 @@ class TrackingService : Service(), LocationListener {
 
     private fun stopForStorageFailure() {
         tracking = false
-        handler.removeCallbacks(minuteTick)
+        handler.removeCallbacks(trackingTick)
         runCatching { locationManager.removeUpdates(this) }
         TrackingState.markInterrupted(this)
         releaseTtsFocus()
@@ -577,7 +605,7 @@ class TrackingService : Service(), LocationListener {
         ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     override fun onDestroy() {
-        handler.removeCallbacks(minuteTick)
+        handler.removeCallbacks(trackingTick)
         if (tracking) {
             TrackingState.markInterrupted(this)
             tracking = false
@@ -619,5 +647,6 @@ class TrackingService : Service(), LocationListener {
         private const val CHANNEL_ID = "mtrack_tracking"
         private const val NOTIFICATION_ID = 4101
         private const val MINUTE_MS = 60_000L
+        private const val TRACKING_TICK_MS = 5_000L
     }
 }
