@@ -508,6 +508,9 @@ class TrackingService : Service(), LocationListener {
             speech.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) = Unit
                 override fun onDone(utteranceId: String?) { handler.post { releaseTtsFocus() } }
+                override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                    handler.post { releaseTtsFocus() }
+                }
                 @Deprecated("Deprecated in Java")
                 override fun onError(utteranceId: String?) { handler.post { releaseTtsFocus() } }
             })
