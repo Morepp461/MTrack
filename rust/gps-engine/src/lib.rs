@@ -220,8 +220,8 @@ impl GpsFilter {
 
         let candidate_speed_kmh = sensor_speed_kmh.unwrap_or(implied_speed_kmh);
         let bounded_speed_kmh = candidate_speed_kmh.clamp(0.0, max_speed_kmh);
-        let is_moving = bounded_speed_kmh >= movement_threshold_kmh
-            || distance_m >= accuracy_floor_m;
+        let is_moving =
+            bounded_speed_kmh >= movement_threshold_kmh || distance_m >= accuracy_floor_m;
         if !is_moving {
             self.recent_speeds_kmh.clear();
             return SampleDecision::Accepted {
