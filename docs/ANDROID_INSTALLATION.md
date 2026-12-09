@@ -12,6 +12,17 @@ This guide applies to the debug APK produced by the Android CI workflow. A debug
 
 Only install builds from the official MTrack repository and verify the workflow run is successful.
 
+## Signed release APK
+
+After the publisher configures the required GitHub Actions signing secrets and the signed release workflow succeeds:
+
+1. Open the successful **MTrack Signed Android Release** workflow run.
+2. Download the `mtrack-release-apk` artifact.
+3. Extract the ZIP and install the contained release APK.
+4. Keep the APK and signing key private; do not share the upload keystore or passwords.
+
+The release workflow intentionally fails if the publisher signing key is missing or invalid. A debug APK remains available for development testing and is not interchangeable with the signed release build.
+
 ## First launch
 
 1. Open MTrack.
