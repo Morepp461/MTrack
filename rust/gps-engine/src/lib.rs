@@ -191,7 +191,7 @@ impl GpsFilter {
             current.latitude_deg,
             current.longitude_deg,
         );
-        if distance_m < self.config.duplicate_distance_m && delta_ms < 1_500 {
+        if distance_m < self.config.duplicate_distance_m {
             return SampleDecision::Rejected(RejectionReason::DuplicatePoint);
         }
 
