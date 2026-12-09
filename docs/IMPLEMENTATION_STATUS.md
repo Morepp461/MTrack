@@ -34,6 +34,7 @@ This document separates code implementation from verified behavior. A feature is
 - [x] Separate small and large Android home-screen widgets showing actual local tracking status, duration, distance, and speed metrics.
 - [x] Statistics screen with route-derived speed/elevation graphs and elevation-gain summary for the latest journey.
 - [x] Release signing configuration that reads publisher-managed CI environment variables; no signing key is stored in the repository.
+- [x] Release workflow requires all publisher signing secrets, validates the upload keystore, and builds both signed AAB and installable release APK; it fails closed rather than uploading an unsigned artifact.
 - [x] Draft privacy policy, terms, Play Store listing, release checklist, and release AAB workflow.
 
 ## Automated validation evidence
