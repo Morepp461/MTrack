@@ -133,7 +133,18 @@ For each suitable mode:
 - [ ] Verify the OpenStreetMap tile User-Agent identifies MTrack and the cache honours provider expiry headers.
 - [ ] Verify no journey route is transmitted to the tile provider as an app-owned upload.
 - [ ] Review the selected Android TTS engine's own privacy behavior.
-- [ ] Review and publish the privacy policy with a real support contact and effective date before any public store release.
+- [ ] Review and document privacy/network behavior for private testing. Public policy hosting, support contact, and effective date are deferred until public distribution is planned.
+
+## Private test sign-off
+
+- [ ] CI and emulator checks passed for the exact debug APK commit.
+- [ ] APK installed successfully on the owner's target phone.
+- [ ] Critical tracking, background, recovery, export, and privacy checks have recorded results.
+- [ ] All blocking defects found during the private test cycle are fixed and retested.
+
+## Public release sign-off (deferred)
+
+- [ ] Public privacy policy, support contact, store declarations, publisher signing key, and signed release artifact are completed only if public distribution is later approved.
 
 ## Sign-off
 
