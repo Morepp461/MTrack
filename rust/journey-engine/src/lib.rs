@@ -333,7 +333,9 @@ impl JourneyEngine {
         });
         self.last_sample = None;
         self.current_speed_mps = None;
-        self.stationary_since_elapsed_ms = None;
+        // A mode switch starts a fresh movement observation window. Until a
+        // validated sample confirms movement, do not classify elapsed time as moving.
+        self.stationary_since_elapsed_ms = Some(elapsed_realtime_ms);
         self.moving_confirmation_count = 0;
         Ok(self.snapshot())
     }
