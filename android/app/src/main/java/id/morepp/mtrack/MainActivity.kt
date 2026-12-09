@@ -2039,7 +2039,6 @@ private fun StatisticsScreen(db: JourneyDatabase, language: String, units: Strin
     val duration = rows.sumOf { it.totalMs }
     val moving = rows.sumOf { it.movingMs }
     val averageMovingSpeed = if (moving > 0L) distance / (moving / 1_000.0) else 0.0
-    val averageTotalSpeed = if (duration > 0L) distance / (duration / 1_000.0) else 0.0
     val maxSpeed = rows.mapNotNull { it.maxSpeedMps }.maxOrNull() ?: 0.0
     val calories = rows.sumOf { it.caloriesEstimate ?: 0.0 }
     val distanceByMode = rows.groupBy { it.mode }.mapValues { (_, items) -> items.sumOf { it.distanceM } }
@@ -2048,7 +2047,6 @@ private fun StatisticsScreen(db: JourneyDatabase, language: String, units: Strin
     val unitSpeed = if (units == "imperial") "mph" else "km/h"
     val distanceParts = distanceText(distance, units).split(" ", limit = 2)
     val averageParts = speedText(averageMovingSpeed, units).split(" ", limit = 2)
-    val totalAverageParts = speedText(averageTotalSpeed, units).split(" ", limit = 2)
     val maxParts = speedText(maxSpeed, units).split(" ", limit = 2)
     val recentChronological = remember(rows) { rows.take(15).reversed() }
     val speedValues = recentChronological.mapNotNull { journey ->
@@ -2138,12 +2136,6 @@ private fun StatisticsScreen(db: JourneyDatabase, language: String, units: Strin
                     unit = unitSpeed
                 )
             }
-            Metric(
-                tr("Rata-rata total", "Total average speed", language),
-                totalAverageParts.getOrNull(0) ?: "—",
-                Modifier.fillMaxWidth(),
-                unit = totalAverageParts.getOrNull(1)
-            )
             Metric(
                 tr("Estimasi kalori", "Estimated calories", language),
                 "%.0f".format(Locale.US, calories),
