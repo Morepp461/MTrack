@@ -125,7 +125,7 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
     var mode by remember { mutableIntStateOf(ui.mode) }
     var language by remember { mutableStateOf(prefs.getString("language", "system") ?: "system") }
     var theme by remember { mutableStateOf(prefs.getString("theme", "system") ?: "system") }
-    var units by remember { mutableStateOf(prefs.getString("units", "metric") ?: "metric") }
+    val units = "metric"
     var notificationIntervalMinutes by remember { mutableIntStateOf(prefs.getInt("notification_interval_minutes", 1).coerceIn(1, 60)) }
     var tts by remember { mutableStateOf(prefs.getBoolean("tts_enabled", false)) }
     var ttsLanguage by remember { mutableStateOf(prefs.getString("tts_language", "id") ?: "id") }
@@ -242,8 +242,7 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
                     3 -> SettingsScreen(
                         language = language,
                         theme = theme,
-                        units = units,
-                        notificationIntervalMinutes = notificationIntervalMinutes,
+                         notificationIntervalMinutes = notificationIntervalMinutes,
                         tts = tts,
                         ttsLanguage = ttsLanguage,
                         ttsAnnouncePause = ttsAnnouncePause,
@@ -265,11 +264,7 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
                             theme = value
                             prefs.edit().putString("theme", value).apply()
                         },
-                        onUnits = { value ->
-                            units = value
-                            prefs.edit().putString("units", value).apply()
-                        },
-                        onNotificationIntervalChange = { value ->
+                         onNotificationIntervalChange = { value ->
                             notificationIntervalMinutes = value
                             prefs.edit().putInt("notification_interval_minutes", value).apply()
                             if (ui.status in 1..3) context.startService(
@@ -2270,7 +2265,6 @@ private fun MiniLineGraph(values: List<Double>, breakBeforeIndices: Set<Int> = e
 private fun SettingsScreen(
     language: String,
     theme: String,
-    units: String,
     notificationIntervalMinutes: Int,
     tts: Boolean,
     ttsLanguage: String,
@@ -2284,7 +2278,6 @@ private fun SettingsScreen(
     autoResume: Boolean,
     onLanguage: (String) -> Unit,
     onTheme: (String) -> Unit,
-    onUnits: (String) -> Unit,
     onNotificationIntervalChange: (Int) -> Unit,
     onDeleteAllData: () -> Unit,
     onTts: (Boolean) -> Unit,
