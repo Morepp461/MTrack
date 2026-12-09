@@ -239,6 +239,10 @@ class JourneyDatabaseInstrumentedTest {
             elapsedRealtimeMs = 4_000, routeBreakBefore = true
         )
         database.appendLocation(id, -7.954, 112.624, 1_800_000_004_000, 5f, null, null, null, elapsedRealtimeMs = 5_000)
+        database.appendLocation(
+            id, -7.955, 112.625, 1_800_000_005_000, 5f, null, null, null,
+            elapsedRealtimeMs = 6_000, validationStatus = "rejected", rejectionReason = "test"
+        )
         val delta = database.routeDelta(id, initial.lastSampleId)
         assertEquals(2, delta.points.size)
         assertTrue(delta.points.first().breakBefore)
