@@ -492,11 +492,12 @@ class TrackingService : Service(), LocationListener {
         val speedFactor = if (imperial) 2.236936 else 3.6
         val distanceUnit = if (imperial) "mi" else "km"
         val speedUnit = if (imperial) "mph" else "km/h"
+        val averageLabel = if (english) "avg" else "rata-rata"
         val speed = state.getOrNull(6)?.takeIf { it >= 0 }?.div(1_000.0)?.times(speedFactor)
         val average = state.getOrNull(7)?.takeIf { it >= 0 }?.div(1_000.0)?.times(speedFactor)
         val body = "${formatDuration(state.getOrElse(2) { 0 })} · ${"%.2f".format(Locale.US, distance)} $distanceUnit" +
             (speed?.let { " · ${"%.1f".format(Locale.US, it)} $speedUnit" } ?: "") +
-            (average?.let { " · ${if (english) "avg" else "rata-rata"} ${"%.1f".format(Locale.US, it)} $speedUnit" } ?: "") +
+            (average?.let { " · $averageLabel ${"%.1f".format(Locale.US, it)} $speedUnit" } ?: "") +
             (warningText?.let { " · $it" } ?: "")
         val openIntent = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java),
