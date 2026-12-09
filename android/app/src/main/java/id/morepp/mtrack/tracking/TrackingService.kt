@@ -474,13 +474,15 @@ class TrackingService : Service(), LocationListener {
         }
         val status = state.getOrNull(0)?.toInt() ?: 1
         val paused = status == 2 || status == 3
+        val preferences = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val english = preferences.getString("language", "id") == "en"
         val title = when {
-            warningText != null -> "MTrack · Tracking stopped"
-            gpsUnavailable -> "MTrack · GPS unavailable"
-            paused -> "MTrack · Paused"
-            else -> "MTrack · Tracking"
+            warningText != null -> if (english) "MTrack · Tracking stopped" else "MTrack · Tracking dihentikan"
+            gpsUnavailable -> if (english) "MTrack · GPS unavailable" else "MTrack · GPS tidak tersedia"
+            paused -> if (english) "MTrack · Paused" else "MTrack · Dijeda"
+            else -> if (english) "MTrack · Tracking" else "MTrack · Melacak perjalanan"
         }
-        val imperial = getSharedPreferences(PREFS, MODE_PRIVATE).getString("units", "metric") == "imperial"
+        val imperial = preferences.getString("units", "metric") == "imperial"
         val distance = state.getOrElse(1) { 0 } / if (imperial) 1_609_344.0 else 1_000_000.0
         val speedFactor = if (imperial) 2.236936 else 3.6
         val distanceUnit = if (imperial) "mi" else "km"
@@ -489,19 +491,19 @@ class TrackingService : Service(), LocationListener {
         val average = state.getOrNull(7)?.takeIf { it >= 0 }?.div(1_000.0)?.times(speedFactor)
         val body = "${formatDuration(state.getOrElse(2) { 0 })} · ${"%.2f".format(Locale.US, distance)} $distanceUnit" +
             (speed?.let { " · ${"%.1f".format(Locale.US, it)} $speedUnit" } ?: "") +
-            (average?.let { " · avg ${"%.1f".format(Locale.US, it)} $speedUnit" } ?: "") +
+            (average?.let { " · ${if (english) "avg" else "rata-rata"} ${"%.1f".format(Locale.US, it)} $speedUnit" } ?: "") +
             (warningText?.let { " · $it" } ?: "")
         val openIntent = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val pauseAction = if (paused) ACTION_RESUME else ACTION_PAUSE
-        val pauseLabel = if (paused) "Resume" else "Pause"
+        val pauseLabel = if (paused) { if (english) "Resume" else "Lanjutkan" } else { if (english) "Pause" else "Jeda" }
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setContentTitle(title)
             .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(if (warningText != null) body else "$body\n${if (paused) "Journey paused" else "Journey active"}"))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(if (warningText != null) body else "$body\n${if (paused) { if (english) "Journey paused" else "Perjalanan dijeda" } else { if (english) "Journey active" else "Perjalanan aktif" }}"))
             .setContentIntent(openIntent)
             .setOngoing(warningText == null)
             .setOnlyAlertOnce(true)
@@ -509,7 +511,7 @@ class TrackingService : Service(), LocationListener {
             .apply {
                 if (warningText == null) {
                     addAction(0, pauseLabel, servicePendingIntent(pauseAction, 1))
-                    addAction(0, "Stop", stopConfirmationPendingIntent())
+                    addAction(0, if (english) "Stop" else "Akhiri", stopConfirmationPendingIntent())
                 }
             }
             .build()
