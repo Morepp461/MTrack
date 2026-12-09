@@ -40,7 +40,7 @@ For each suitable mode:
 
 - [ ] Confirm the first valid GPS fix does not create a distance spike.
 - [ ] Confirm distance increases only from accepted GPS samples.
-- [ ] Confirm current speed is unavailable when there is insufficient or stale GPS data.
+- [ ] Confirm current speed is unavailable when there is insufficient GPS data and clears no later than 35 seconds after the last valid fix; verify the notification also removes the stale speed.
 - [ ] Confirm maximum speed ignores rejected GPS spikes.
 - [ ] Confirm GPS status transitions through acquiring, good, weak, and unavailable as conditions change.
 - [ ] Confirm a system wall-clock adjustment does not reverse route order or corrupt elapsed time.
