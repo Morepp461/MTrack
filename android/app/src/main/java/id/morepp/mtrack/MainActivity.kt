@@ -133,7 +133,7 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
     var ttsDuration by remember { mutableStateOf(prefs.getBoolean("tts_duration", true)) }
     var ttsDistance by remember { mutableStateOf(prefs.getBoolean("tts_distance", true)) }
     var ttsCurrentSpeed by remember { mutableStateOf(prefs.getBoolean("tts_current_speed", true)) }
-    var ttsAverageSpeed by remember { mutableStateOf(prefs.getBoolean("tts_average_speed", true)) }
+    var ttsAverageSpeed by remember { mutableStateOf(prefs.getBoolean("tts_average_speed", false)) }
     var gpsProfile by remember { mutableStateOf(prefs.getString("gps_profile", "balanced") ?: "balanced") }
     var autoPause by remember { mutableStateOf(prefs.getBoolean("auto_pause_enabled", true)) }
     var autoResume by remember { mutableStateOf(prefs.getBoolean("auto_resume_enabled", true)) }
