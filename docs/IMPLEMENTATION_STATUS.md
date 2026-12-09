@@ -134,3 +134,15 @@ The source-level UI port is implemented, but visual screenshot parity and physic
 - [x] Added `docs/GPS_PARITY_AUDIT.md` documenting source behavior, deliberate monotonic-time handling, and required validation.
 - [ ] Latest branch-head Android CI and Debug APK workflows must pass before this branch is eligible for merge.
 - [ ] Physical-device GPS parity and full device QA remain mandatory and have not been performed by CI.
+
+
+## Settings parity follow-up (2026-12-10)
+
+- [x] Restore the original notification interval options: 1, 5, 10, 30, and 60 minutes.
+- [x] Schedule notification refresh by elapsed journey-duration buckets, independently from the one-minute TTS cadence.
+- [x] Remove the added Imperial selector from Settings and keep the user-facing unit system metric.
+- [x] Add pure notification interval scheduling helpers and unit tests for interval normalization and bucket boundaries.
+- [ ] Current branch-head Android unit tests, lint, emulator instrumentation, and debug APK build must pass.
+- [ ] Verify live interval changes, post-recovery interval state, and same-notification updates on a physical device.
+- [ ] Finish exact Settings screenshot comparison and TTS engine status parity.
+- Details: `docs/SETTINGS_PARITY_AUDIT.md`.
