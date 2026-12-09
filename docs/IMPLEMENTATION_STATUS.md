@@ -19,22 +19,24 @@ This document separates code implementation from verified behavior. A feature is
 - [x] Balanced and High Accuracy GPS profiles with adaptive 1–7 second sampling cadence based on motion and auto-pause state; manual pause removes GPS callbacks and stationary detection retains zero minimum-distance filtering.
 - [x] GPS state labels: Acquiring, Good, Weak, Unavailable.
 - [x] Live dashboard displays current speed, moving-time average speed, total-duration average speed, and maximum speed; moving and total averages are persisted separately. Widgets and notification retain the moving-average field.
-- [x] Ongoing notification with journey status, duration, distance, current/average speed, Pause/Resume, Stop, and app-open action.
+- [x] Ongoing notification with journey status, duration, distance, current/average speed, localized Pause/Resume, Stop, and app-open action; notification channel and text refresh after language changes.
 - [x] Notification Stop opens the same explicit confirmation flow as the dashboard; cancelling does not stop the active journey.
 - [x] Location and notification permissions are requested in stages; tracking starts only after precise location is granted, while notification denial is explained without blocking a user-requested journey.
 - [x] TTS with configurable 1/2/5-minute frequency, language, spoken fields, pause announcements, test voice, and transient audio-focus ducking; automatic speech requires granted audio focus and a supported selected locale, and releases focus on completion, interruption, or error.
 - [x] Local SQLite persistence for journeys, samples, and transport segments.
 - [x] Each valid GPS sample and its derived journey snapshot are committed in the same SQLite transaction, preventing route samples from getting ahead of recovered distance/time totals after a crash.
-- [x] Additive database migrations through schema version 3; rejected GPS samples retain a validation status/reason and are excluded from route rendering.
-- [x] Interrupted-session prompt with Recover, Finish, and Discard. Recovery starts paused and excludes interruption downtime; manual resume clears the previous route anchor to avoid connecting across the pause gap. A stale 90-second service heartbeat and boot-count change are detected as interruption candidates.
+- [x] Additive database migrations through schema version 5; rejected GPS samples retain a validation status/reason and are excluded from route rendering. Accepted samples carry a persisted route-break marker, and a journey/sample index supports efficient incremental map updates.
+- [x] Interrupted-session prompt with Recover, Finish, and Discard. Recovery starts paused and excludes interruption downtime; the first accepted sample after manual resume, recovery, or transport-mode change starts a new route segment. A live service-instance check, stale 90-second heartbeat, and boot-count change detect interrupted sessions.
 - [x] Live OpenStreetMap raster basemap, GPS route overlay, start/latest markers, attribution, and app-identifying User-Agent.
 - [x] History list, detail dialog with route map and metrics, rename, notes, delete confirmation, two-journey comparison, and text sharing.
-- [x] History/detail map frames the saved route bounds instead of remaining at the default map center.
-- [x] Route points, latest-sample lookup, journey segments, elevation accumulation, and exports use database insertion order, preserving append order across wall-clock changes and elapsed-realtime resets after device reboot.
-- [x] GPX export normalizes point timestamps to remain chronological after wall-clock rollback, using monotonic elapsed-time deltas when available; calorie estimates return Unavailable when a segment duration becomes invalid due to clock rollback.
+- [x] History/detail map frames the saved route bounds instead of remaining at the default map center; live route updates append only new sample rows instead of rescanning the full journey every refresh.
+- [x] Live map, route preview, speed graph, PDF/PNG share route, GPX, and CSV preserve route-segment boundaries so no straight line is drawn across a manual pause/recovery gap.
+- [x] Settings, map markers, notification content, and notification channel labels respect the selected Indonesian/English language.
+- [x] Route points, incremental route deltas, latest-sample lookup, journey history, journey segments, elevation accumulation, and exports use database insertion order, preserving append order across wall-clock changes and elapsed-realtime resets after device reboot.
+- [x] GPX import/export preserves multiple track segments and manual-pause/recovery/mode-change route breaks; GPX export normalizes point timestamps to remain chronological after wall-clock rollback, using monotonic elapsed-time deltas when available. Calorie estimates return Unavailable when a segment duration becomes invalid due to clock rollback.
 - [x] Users can transactionally delete an individual journey or all saved journeys, GPS samples, and transport segments after confirming; delete-all is blocked while a journey is active.
 - [x] GPX export and GPX import through Android document pickers, with route preview, explicit import confirmation, parsing/persistence on an IO dispatcher, and a visible Imported GPX source label in history/details and GPX/CSV/PDF/PNG exports.
-- [x] CSV export with journey summary and GPS sample/validation columns.
+- [x] CSV export with journey summary, GPS sample/validation columns, and documented `route_break_before` markers (`docs/CSV_FORMAT.md`).
 - [x] PDF journey report and shareable PNG summary image through scoped FileProvider cache access.
 - [x] Separate small and large Android home-screen widgets showing actual local tracking status, duration, distance, and speed metrics.
 - [x] Statistics screen with route-derived speed/elevation graphs and elevation-gain summary for the latest journey.
@@ -50,7 +52,7 @@ This document separates code implementation from verified behavior. A feature is
 - [x] Android instrumentation coverage added for atomic deletion of all journey records, samples, and segments.
 - [x] Rust Android native library cross-compilation passed in the Android workflow associated with that validation.
 - [x] A previous Android workflow failed because several declared AndroidX dependency versions were not published. Dependencies were corrected to published stable versions; the resulting Android build still needs a fresh successful run.
-- [x] Instrumentation/unit coverage exists for fresh database persistence, v1-to-v3 migration, GPX import persistence, GPX parsing, PDF/share-image rendering, multi-mode segment ordering, history order after wall-clock rollback, atomic individual/all-journey deletion, separate live average speeds, explicit interruption, stale-heartbeat recovery, and chronological GPX timestamps. These tests still need a successful current emulator run.
+- [x] Instrumentation/unit coverage exists for fresh database persistence, v1-to-v5 migration, GPX import persistence, GPX parsing, PDF/share-image rendering, multi-mode segment ordering, history order after wall-clock rollback, atomic individual/all-journey deletion, separate live average speeds, explicit interruption, stale-heartbeat recovery, and chronological GPX timestamps, GPX multi-track-segment import/export, route-break persistence and distance/elevation isolation, and incremental route-delta sample ordering. These tests still need a successful current emulator run.
 - [x] The first branch-head Android CI attempt passed Rust checks, Android unit tests, and lint, but emulator instrumentation could not start because the hosted Linux runner had no KVM and the emulator rejected software acceleration without explicit TCG opt-in. The CI workflow now enables `ANDROID_I_WANT_MY_TCG=yes` and allows a longer emulator boot window; this correction still requires a new green run.
 - [x] A subsequent CI run showed AGP 9.6.0 was not resolvable from the configured repositories. The build toolchain is reset to published AGP 9.4.0, its Gradle 9.6.0 requirement, and Compose compiler 2.2.10 matching AGP 9.4's built-in Kotlin Gradle Plugin default; a fresh green CI run is still required.
 - [ ] Current branch-head Android CI must pass Rust checks, Android unit tests/lint, emulator instrumentation tests, debug APK build, and artifact upload.
@@ -78,10 +80,9 @@ This document separates code implementation from verified behavior. A feature is
 - [ ] Add/verify additional end-to-end tests for notification controls, tracking lifecycle, recovery, and export/share flows.
 - [ ] Execute the physical-device test matrix in `docs/DEVICE_QA.md`; the checklist is prepared but no physical-device result is claimed.
 - [ ] Complete privacy/network review for third-party map tiles and the selected Android TTS engine.
-- [ ] Review and publish the privacy policy at a public URL; add a monitored support email and effective date.
-- [ ] Prepare final store icon/feature graphic/screenshots and complete Play Console declarations.
-- [ ] Configure the publisher's upload key as GitHub Actions secrets and build a signed release AAB.
-- [ ] Install and test the signed release build before store submission.
+- Public privacy-policy hosting, effective date, and support contact are deferred until public distribution is planned.
+- Store icon/feature graphic/screenshots and Play Console declarations are deferred until public distribution is planned.
+- Publisher keystore, signed release APK/AAB, and release install/upgrade testing are deferred until private device testing is accepted and public distribution is approved.
 - [ ] Review approved extensions such as Mountain Mode and smartwatch interoperability separately from the original PRD Initial Release gate.
 
 ## Important platform limitations
@@ -95,6 +96,6 @@ This document separates code implementation from verified behavior. A feature is
 
 - Physical-device execution checklist: `docs/DEVICE_QA.md`.
 
-## Release gate
+## Current private-test completion gate
 
-MTrack is not complete or publish-ready until every PRD Initial Release acceptance criterion is implemented, the current branch-head CI passes, physical-device QA passes, a signed release artifact installs successfully, and publisher/store requirements are complete.
+MTrack is ready for private owner testing when every PRD Initial Release behavior that can be verified in code is implemented, current branch-head CI and emulator instrumentation pass, and an installable debug APK is uploaded. The owner's actual phone tests are still required to verify GPS accuracy, background/screen-off behavior, recovery, TTS, widgets, battery, and Infinix/XOS behavior. A signed release artifact, support email, public privacy-policy hosting, store assets, and publishing are intentionally not required for this phase.
