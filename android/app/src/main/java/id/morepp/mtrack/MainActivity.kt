@@ -134,7 +134,7 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
     var ui by remember { mutableStateOf(TrackingState.read(context)) }
     var tab by remember { mutableIntStateOf(0) }
     var mode by remember { mutableIntStateOf(ui.mode) }
-    var language by remember { mutableStateOf(prefs.getString("language", "id") ?: "id") }
+    var language by remember { mutableStateOf(prefs.getString("language", "system") ?: "system") }
     var theme by remember { mutableStateOf(prefs.getString("theme", "system") ?: "system") }
     var units by remember { mutableStateOf(prefs.getString("units", "metric") ?: "metric") }
     var keepScreenOn by remember { mutableStateOf(prefs.getBoolean("keep_screen_on", false)) }
@@ -2425,7 +2425,10 @@ private fun SettingsScreen(
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(tr("Tampilan & Bahasa", "Appearance & Language", language), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                 Text(tr("Bahasa aplikasi", "App language", language), fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(onClick = { onLanguage("system") }) {
+                        Text(if (language == "system") "✓ " + tr("Sistem", "System", language) else tr("Sistem", "System", language))
+                    }
                     OutlinedButton(onClick = { onLanguage("id") }) { Text(if (language == "id") "✓ Indonesia" else "Indonesia") }
                     OutlinedButton(onClick = { onLanguage("en") }) { Text(if (language == "en") "✓ English" else "English") }
                 }
@@ -2669,4 +2672,4 @@ private fun formatDuration(ms: Long): String {
     val seconds = ms.coerceAtLeast(0) / 1_000
     return "%02d:%02d:%02d".format(seconds / 3_600, (seconds % 3_600) / 60, seconds % 60)
 }
-private fun tr(id: String, en: String, language: String) = if (language == "en") en else id
+private fun tr(id: String, en: String, language: String) = if (language == "en" || (language == "system" && Locale.getDefault().language.startsWith("en"))) en else id
