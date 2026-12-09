@@ -70,9 +70,10 @@ The owner installed and tried the app and reported these issues:
 
 ### Stage 1 — Correct TTS elapsed-duration formatting
 
-- **Status:** Planned.
-- **Branch:** Create a dedicated fix branch from the current integration branch after Stage 0 is integrated.
-- **Pre-work:** Trace original Smart GPS Tracker duration announcement implementation; trace every MTrack TTS duration call site and existing localization helpers.
+- **Status:** In Progress.
+- **Branch:** `fix/tts-elapsed-duration-speech` (created from the integration branch after Stage 0 was merged).
+- **Pre-work completed:** Traced MTrack `TrackingService.speakUpdate()`: elapsed milliseconds are passed to `formatDuration()`, which returns a clock-shaped `HH:MM:SS` string; that string is inserted directly into spoken text. This explains why the TTS engine reads it like a time rather than explicit elapsed units. The separate `MainActivity.formatDuration()` is a visual display formatter and must remain unchanged.
+- **Original-source check:** The original Smart GPS Tracker repository could not be read through the currently connected GitHub repository access (repository lookup returned 404 and installed-repository search returned no match). Do not claim original implementation parity was inspected; the owner-provided spoken wording is the acceptance source for this focused correction.
 - **Acceptance criteria:**
   - Elapsed duration is treated as a duration, never a time-of-day.
   - 90 seconds is spoken as `durasi 0 jam, 1 menit, 30 detik` (Indonesian example).
@@ -80,6 +81,7 @@ The owner installed and tried the app and reported these issues:
   - Indonesian and English output are natural and grammatically sensible.
   - All duration announcement paths share the correct formatter.
   - Regression tests cover zero, seconds, minutes, hour rollover, and multi-hour values.
+- **Implementation plan:** Add a pure, deterministic spoken-duration formatter with Indonesian and English output; use it only in the TTS announcement path; preserve numeric/clock-style UI duration formatting. Test zero, seconds, minutes, hour rollover, and multi-hour durations.
 - **Post-work record:** Add changed files, test names/results, CI run links/status, and owner device retest status.
 
 ### Stage 2 — Implement Liquid Glass UI treatment
