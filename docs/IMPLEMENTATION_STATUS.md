@@ -146,3 +146,5 @@ The source-level UI port is implemented, but visual screenshot parity and physic
 - [ ] Verify live interval changes, post-recovery interval state, and same-notification updates on a physical device.
 - [ ] Finish exact Settings screenshot comparison and TTS engine status parity.
 - Details: `docs/SETTINGS_PARITY_AUDIT.md`.
+
+- [x] Restore original GPS speed-window behavior: a rejected stationary-drift fix does not clear the four-sample smoothing history; an accepted non-moving fix does.
