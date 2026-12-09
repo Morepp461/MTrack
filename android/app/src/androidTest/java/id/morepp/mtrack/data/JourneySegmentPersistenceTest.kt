@@ -34,6 +34,39 @@ class JourneySegmentPersistenceTest {
     }
 
     @Test
+    fun customTransportLabelIsRetainedAcrossPauseAndResumeSegments() {
+        context.deleteDatabase("mtrack.db")
+        val database = JourneyDatabase(context)
+        try {
+            val journeyId = database.createJourney(mode = 7, customModeName = "Scooter")
+            database.switchSegment(
+                journeyId,
+                "PAUSED_MANUAL",
+                mode = 7,
+                customModeName = "Scooter"
+            )
+            database.switchSegment(
+                journeyId,
+                "ACTIVE",
+                mode = 7,
+                customModeName = "Scooter"
+            )
+
+            assertEquals(
+                listOf("Scooter", "Scooter", "Scooter"),
+                database.journeySegments(journeyId).map { it.customModeName }
+            )
+            assertEquals(
+                listOf("ACTIVE", "PAUSED_MANUAL", "ACTIVE"),
+                database.journeySegments(journeyId).map { it.segmentType }
+            )
+        } finally {
+            database.close()
+            context.deleteDatabase("mtrack.db")
+        }
+    }
+
+    @Test
     fun versionSixDatabaseMigrationPreservesExistingSegmentsAsActive() {
         context.deleteDatabase("mtrack.db")
         val legacy = SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath("mtrack.db").absolutePath, null)
