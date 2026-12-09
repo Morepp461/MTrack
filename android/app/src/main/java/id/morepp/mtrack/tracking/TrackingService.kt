@@ -508,6 +508,9 @@ class TrackingService : Service(), LocationListener {
             speech.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) = Unit
                 override fun onDone(utteranceId: String?) { handler.post { releaseTtsFocus() } }
+                override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                    handler.post { releaseTtsFocus() }
+                }
                 @Deprecated("Deprecated in Java")
                 override fun onError(utteranceId: String?) { handler.post { releaseTtsFocus() } }
             })
@@ -547,9 +550,13 @@ class TrackingService : Service(), LocationListener {
             parts += if (english) "Average speed $average $speedUnitEn" else "Kecepatan rata-rata $average $speedUnitId"
         }
         if (parts.isEmpty()) return
-        tts?.language = preferredLocale()
-        requestTtsFocus()
-        tts?.speak(parts.joinToString(". "), TextToSpeech.QUEUE_FLUSH, null, "mtrack-minute-update")
+        val speech = tts ?: return
+        if (speech.setLanguage(preferredLocale()) < TextToSpeech.LANG_AVAILABLE) return
+        if (!requestTtsFocus()) return
+        if (speech.speak(parts.joinToString(". "), TextToSpeech.QUEUE_FLUSH, null, "mtrack-minute-update") == TextToSpeech.ERROR) {
+            releaseTtsFocus()
+            return
+        }
         lastTtsAnnouncementElapsedMs = nowElapsed
     }
 
@@ -563,9 +570,12 @@ class TrackingService : Service(), LocationListener {
             english -> "Journey resumed"
             else -> "Perjalanan dilanjutkan"
         }
-        tts?.language = preferredLocale()
-        requestTtsFocus()
-        tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "mtrack-state-update")
+        val speech = tts ?: return
+        if (speech.setLanguage(preferredLocale()) < TextToSpeech.LANG_AVAILABLE) return
+        if (!requestTtsFocus()) return
+        if (speech.speak(message, TextToSpeech.QUEUE_FLUSH, null, "mtrack-state-update") == TextToSpeech.ERROR) {
+            releaseTtsFocus()
+        }
     }
 
     private fun preferredLocale(): Locale {
@@ -577,9 +587,9 @@ class TrackingService : Service(), LocationListener {
         }
     }
 
-    private fun requestTtsFocus() {
-        val manager = audioManager ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+    private fun requestTtsFocus(): Boolean {
+        val manager = audioManager ?: return false
+        val result = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
                 .setAudioAttributes(
                     AudioAttributes.Builder()
@@ -589,12 +599,14 @@ class TrackingService : Service(), LocationListener {
                 )
                 .setOnAudioFocusChangeListener { }
                 .build()
-            audioFocusRequest = request
-            manager.requestAudioFocus(request)
+            val focusResult = manager.requestAudioFocus(request)
+            audioFocusRequest = if (focusResult == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) request else null
+            focusResult
         } else {
             @Suppress("DEPRECATION")
             manager.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
         }
+        return result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
     }
 
     private fun releaseTtsFocus() {
