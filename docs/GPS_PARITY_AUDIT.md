@@ -40,7 +40,7 @@ The original `DomainModels.kt` and Rust `TransportMode` definitions match:
 
 The original `AutoPauseController.kt` treats only accepted samples and `STATIONARY_NOISE_DRIFT` rejections as stationary evidence. Duplicate, poor-accuracy, invalid-coordinate, timestamp, and implausible-jump rejections reset the stationary/moving hysteresis. Auto Pause requires three stationary samples over 20 seconds; timer-tick fallback still requires three samples and a latest stationary sample no older than 20 seconds. Auto Resume requires two moving samples after the GPS validator is reset at auto-pause.
 
-MTrack's Rust journey engine and Android service now mirror these rules: invalid/duplicate fixes do not create stationary evidence; auto-pause resets the GPS anchor and speed smoothing; accepted route samples during the auto-paused interval are not persisted as route points; route breaks are marked at pause/resume boundaries; and auto-paused duration remains stopped time.
+MTrack's Rust journey engine and Android service now mirror these rules: invalid/duplicate fixes do not create stationary evidence; auto-pause resets the GPS anchor and speed smoothing; accepted route samples during the auto-paused interval are not persisted as route points; route breaks are marked at pause/resume boundaries; and auto-paused duration remains stopped time. Interrupted-session recovery resumes tracking after the user selects Recover, excludes downtime, and starts from a fresh GPS origin.
 
 ## MTrack parity changes
 
