@@ -148,3 +148,5 @@ The source-level UI port is implemented, but visual screenshot parity and physic
 - Details: `docs/SETTINGS_PARITY_AUDIT.md`.
 
 - [x] Restore original GPS speed-window behavior: a rejected stationary-drift fix does not clear the four-sample smoothing history; an accepted non-moving fix does.
+
+- [x] Restore original GPS status thresholds: GOOD at ≤25 m accuracy and WEAK after more than 25 seconds without a fix; add boundary tests.
