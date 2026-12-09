@@ -21,6 +21,7 @@ This document separates code implementation from verified behavior. A feature is
 - [x] Live dashboard displays current speed, moving-time average speed, total-duration average speed, and maximum speed; moving and total averages are persisted separately. Widgets and notification retain the moving-average field.
 - [x] Ongoing notification with journey status, duration, distance, current/average speed, Pause/Resume, Stop, and app-open action.
 - [x] Notification Stop opens the same explicit confirmation flow as the dashboard; cancelling does not stop the active journey.
+- [x] Location and notification permissions are requested in stages; tracking starts only after precise location is granted, while notification denial is explained without blocking a user-requested journey.
 - [x] TTS with configurable 1/2/5-minute frequency, language, spoken fields, pause announcements, test voice, and transient audio-focus ducking; automatic speech requires granted audio focus and a supported selected locale, and releases focus on completion, interruption, or error.
 - [x] Local SQLite persistence for journeys, samples, and transport segments.
 - [x] Each valid GPS sample and its derived journey snapshot are committed in the same SQLite transaction, preventing route samples from getting ahead of recovered distance/time totals after a crash.
