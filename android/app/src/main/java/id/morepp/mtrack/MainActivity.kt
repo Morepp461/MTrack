@@ -494,7 +494,7 @@ private fun HomeScreen(
                     Text(points.size.toString() + " GPS", style = MaterialTheme.typography.labelSmall)
                 }
                 Spacer(Modifier.height(8.dp))
-                LiveMap(points, ui.status == 1, Modifier.fillMaxWidth().height(160.dp))
+                LiveMap(points, ui.status == 1, language, Modifier.fillMaxWidth().height(160.dp))
                 Text(tr("Peta memerlukan internet. Perekaman GPS tetap berjalan offline.",
                     "The map needs internet. GPS recording continues offline.", language),
                     style = MaterialTheme.typography.labelSmall)
@@ -540,7 +540,7 @@ private fun Metric(title: String, value: String, modifier: Modifier = Modifier) 
 }
 
 @Composable
-private fun LiveMap(points: List<RoutePoint>, followLatest: Boolean, modifier: Modifier = Modifier) {
+private fun LiveMap(points: List<RoutePoint>, followLatest: Boolean, language: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val mapView = remember {
@@ -587,12 +587,12 @@ private fun LiveMap(points: List<RoutePoint>, followLatest: Boolean, modifier: M
                     }
                     val start = Marker(map).apply {
                         position = geoPoints.first()
-                        title = "Start"
+                        title = tr("Titik awal", "Start", language)
                         setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                     }
                     val latest = Marker(map).apply {
                         position = geoPoints.last()
-                        title = "Latest location"
+                        title = tr("Lokasi terbaru", "Latest location", language)
                         setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                     }
                     map.overlays.add(start)
@@ -981,7 +981,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) 
                     Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    LiveMap(detailRoutePoints, false, Modifier.fillMaxWidth().height(190.dp))
+                    LiveMap(detailRoutePoints, false, language, Modifier.fillMaxWidth().height(190.dp))
                     Text(tr("Mulai", "Started", language) + ": " +
                         DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(row.startedAt)))
                     row.endedAt?.let {
