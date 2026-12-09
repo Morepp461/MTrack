@@ -2663,7 +2663,7 @@ private fun statusLabel(status: Int, language: String) = when (status) {
     else -> tr("SIAP", "READY", language)
 }
 private fun statusColor(status: Int) = when (status) {
-    1 -> Color(0xFF43A047)
+    1 -> Color(0xFF22C55E)
     2, 3 -> Color(0xFFF59E0B)
     4 -> Color(0xFF78909C)
     else -> Red
