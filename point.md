@@ -70,7 +70,7 @@ The owner installed and tried the app and reported these issues:
 
 ### Stage 1 — Correct TTS elapsed-duration formatting
 
-- **Status:** In Progress.
+- **Status:** Implemented; CI validation pending.
 - **Branch:** `fix/tts-elapsed-duration-speech` (created from the integration branch after Stage 0 was merged).
 - **Pre-work completed:** Traced MTrack `TrackingService.speakUpdate()`: elapsed milliseconds are passed to `formatDuration()`, which returns a clock-shaped `HH:MM:SS` string; that string is inserted directly into spoken text. This explains why the TTS engine reads it like a time rather than explicit elapsed units. The separate `MainActivity.formatDuration()` is a visual display formatter and must remain unchanged.
 - **Original-source check:** The original Smart GPS Tracker repository could not be read through the currently connected GitHub repository access (repository lookup returned 404 and installed-repository search returned no match). Do not claim original implementation parity was inspected; the owner-provided spoken wording is the acceptance source for this focused correction.
