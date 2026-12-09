@@ -50,6 +50,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.CompareArrows
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -1456,32 +1457,126 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
         if (comparison.size == 2 && showComparison) {
             val first = comparison[0]
             val second = comparison[1]
-            AlertDialog(
+            val modeA = first.customModeName?.takeIf { first.mode == 7 && it.isNotBlank() } ?: modeName(first.mode, language)
+            val modeB = second.customModeName?.takeIf { second.mode == 7 && it.isNotBlank() } ?: modeName(second.mode, language)
+            Dialog(
                 onDismissRequest = { showComparison = false; selected.clear() },
-                title = { Text(tr("Perbandingan perjalanan", "Journey comparison", language)) },
-                text = {
-                    Column(
-                        Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(first.name + "  vs  " + second.name, fontWeight = FontWeight.SemiBold)
-                        Text(tr("Jarak", "Distance", language) + ": " + distanceText(first.distanceM, units) + "  /  " + distanceText(second.distanceM, units))
-                        Text(tr("Durasi total", "Total duration", language) + ": " + formatDuration(first.totalMs) + "  /  " + formatDuration(second.totalMs))
-                        Text(tr("Waktu bergerak", "Moving time", language) + ": " + formatDuration(first.movingMs) + "  /  " + formatDuration(second.movingMs))
-                        Text(tr("Waktu berhenti", "Stopped time", language) + ": " + formatDuration(first.stoppedMs) + "  /  " + formatDuration(second.stoppedMs))
-                        Text(tr("Waktu jeda", "Paused time", language) + ": " + formatDuration(first.pausedMs) + "  /  " + formatDuration(second.pausedMs))
-                        Text(tr("Rata-rata bergerak", "Moving average", language) + ": " + (first.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—") + "  /  " + (second.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—"))
-                        Text(tr("Rata-rata total", "Total average", language) + ": " + (first.averageSpeedTotalMps?.let { speedText(it, units) } ?: "—") + "  /  " + (second.averageSpeedTotalMps?.let { speedText(it, units) } ?: "—"))
-                        Text(tr("Kecepatan maksimum", "Maximum speed", language) + ": " + (first.maxSpeedMps?.let { speedText(it, units) } ?: "—") + "  /  " + (second.maxSpeedMps?.let { speedText(it, units) } ?: "—"))
-                        Text(tr("Moda", "Transport mode", language) + ": " + (first.customModeName?.takeIf { first.mode == 7 && it.isNotBlank() } ?: modeName(first.mode, language)) + "  /  " + (second.customModeName?.takeIf { second.mode == 7 && it.isNotBlank() } ?: modeName(second.mode, language)))
-                        Text(tr("Tanggal", "Date", language) + ": " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(first.startedAt)) + "  /  " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(second.startedAt)))
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    Scaffold(
+                        topBar = {
+                            TopAppBar(
+                                title = { Text(tr("Perbandingan perjalanan", "Journey comparison", language)) },
+                                navigationIcon = {
+                                    IconButton(onClick = { showComparison = false; selected.clear() }) {
+                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Kembali", "Back", language))
+                                    }
+                                }
+                            )
+                        },
+                        containerColor = MaterialTheme.colorScheme.background
+                    ) { innerPadding ->
+                        Column(
+                            Modifier.fillMaxSize().padding(innerPadding)
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                GlassPanel(modifier = Modifier.weight(1f), accentBorder = true) {
+                                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                                        Text(first.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        Text(modeA, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                                        Text(
+                                            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(first.startedAt)),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                GlassPanel(modifier = Modifier.weight(1f), accentBorder = true) {
+                                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                                        Text(second.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        Text(modeB, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                                        Text(
+                                            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(second.startedAt)),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                            GlassPanel(modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                                    CompareRow(
+                                        tr("Jarak", "Distance", language),
+                                        distanceText(first.distanceM, units),
+                                        distanceText(second.distanceM, units),
+                                        first.distanceM > second.distanceM,
+                                        second.distanceM > first.distanceM
+                                    )
+                                    Divider(Modifier.padding(vertical = 8.dp))
+                                    CompareRow(
+                                        tr("Durasi total", "Total duration", language),
+                                        formatDuration(first.totalMs),
+                                        formatDuration(second.totalMs),
+                                        first.totalMs > second.totalMs,
+                                        second.totalMs > first.totalMs
+                                    )
+                                    Divider(Modifier.padding(vertical = 8.dp))
+                                    CompareRow(
+                                        tr("Waktu bergerak", "Moving time", language),
+                                        formatDuration(first.movingMs),
+                                        formatDuration(second.movingMs),
+                                        first.movingMs > second.movingMs,
+                                        second.movingMs > first.movingMs
+                                    )
+                                    Divider(Modifier.padding(vertical = 8.dp))
+                                    CompareRow(
+                                        tr("Rata-rata bergerak", "Moving average", language),
+                                        first.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—",
+                                        second.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—",
+                                        (first.averageSpeedMovingMps ?: 0.0) > (second.averageSpeedMovingMps ?: 0.0),
+                                        (second.averageSpeedMovingMps ?: 0.0) > (first.averageSpeedMovingMps ?: 0.0)
+                                    )
+                                    Divider(Modifier.padding(vertical = 8.dp))
+                                    CompareRow(
+                                        tr("Kecepatan maksimum", "Maximum speed", language),
+                                        first.maxSpeedMps?.let { speedText(it, units) } ?: "—",
+                                        second.maxSpeedMps?.let { speedText(it, units) } ?: "—",
+                                        (first.maxSpeedMps ?: 0.0) > (second.maxSpeedMps ?: 0.0),
+                                        (second.maxSpeedMps ?: 0.0) > (first.maxSpeedMps ?: 0.0)
+                                    )
+                                    Divider(Modifier.padding(vertical = 8.dp))
+                                    CompareRow(
+                                        tr("Moda transportasi", "Transport mode", language),
+                                        modeA,
+                                        modeB,
+                                        false,
+                                        false
+                                    )
+                                    Divider(Modifier.padding(vertical = 8.dp))
+                                    CompareRow(
+                                        tr("Waktu mulai", "Start time", language),
+                                        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(first.startedAt)),
+                                        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(second.startedAt)),
+                                        false,
+                                        false
+                                    )
+                                }
+                            }
+                        }
                     }
-                },
-                confirmButton = { TextButton(onClick = { showComparison = false; selected.clear() }) { Text(tr("Tutup", "Close", language)) } }
-            )
+                }
+            }
         }
-    }
-
     pendingGpx?.let { imported ->
         val sourcePoints = imported.points
         val previewPoints = remember(imported) {
