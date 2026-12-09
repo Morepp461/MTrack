@@ -299,6 +299,7 @@ class TrackingService : Service(), LocationListener {
     }
 
     private fun updateTrackingSettings() {
+        createNotificationChannel()
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         engine.nativeConfigure(
             prefs.getBoolean("auto_pause_enabled", true),
