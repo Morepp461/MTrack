@@ -78,7 +78,7 @@ object TrackingState {
         if (!sameBoot(context)) return true
         val heartbeat = prefs.getLong("heartbeat_elapsed_ms", -1)
         val now = SystemClock.elapsedRealtime()
-        return heartbeat < 0 || now < heartbeat || now - heartbeat > INTERRUPTED_AFTER_MS
+        return heartbeat <= 0 || now < heartbeat || now - heartbeat > INTERRUPTED_AFTER_MS
     }
 
     fun sameBoot(context: Context): Boolean {
