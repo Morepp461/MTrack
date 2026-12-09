@@ -844,6 +844,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
     var searchQuery by remember { mutableStateOf("") }
     var modeFilter by remember { mutableStateOf<Int?>(null) }
     var importingGpx by remember { mutableStateOf(false) }
+    var showComparison by remember { mutableStateOf(false) }
 
     val gpxExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gpx+xml")) { uri ->
         val journey = exportTarget
@@ -948,6 +949,10 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
                 FilterChip(selected = modeFilter == index, onClick = { modeFilter = if (modeFilter == index) null else index }, label = { Text(name) })
             }
         }
+        OutlinedButton(
+            enabled = comparison.size == 2,
+            onClick = { showComparison = true }
+        ) { Text(tr("Bandingkan terpilih (" + comparison.size + "/2)", "Compare selected (" + comparison.size + "/2)", language)) }
         OutlinedButton(onClick = {
             scope.launch {
                 val hasActiveJourney = withContext(Dispatchers.IO) { db.activeJourney() != null }
@@ -963,8 +968,12 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
         Spacer(Modifier.height(10.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.weight(1f)) {
             items(filteredRows, key = { it.id }) { row ->
-                Card {
-                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(
                                 checked = row.id in selected,
@@ -1061,30 +1070,32 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
                 }
             }
         }
-        if (comparison.size == 2) {
+        if (comparison.size == 2 && showComparison) {
             val first = comparison[0]
             val second = comparison[1]
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(tr("Perbandingan perjalanan", "Journey comparison", language), fontWeight = FontWeight.Bold)
-                    Text(first.name + " vs " + second.name, style = MaterialTheme.typography.bodySmall)
-                    Text(tr("Jarak", "Distance", language) + ": " + distanceText(first.distanceM, units) + " / " + distanceText(second.distanceM, units))
-                    Text(tr("Durasi", "Duration", language) + ": " + formatDuration(first.totalMs) + " / " + formatDuration(second.totalMs))
-                    Text(tr("Waktu bergerak", "Moving time", language) + ": " + formatDuration(first.movingMs) + " / " + formatDuration(second.movingMs))
-                    Text(tr("Rata-rata", "Average speed", language) + ": " +
-                        (first.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—") + " / " +
-                        (second.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—"))
-                    Text(tr("Maksimum", "Maximum speed", language) + ": " +
-                        (first.maxSpeedMps?.let { speedText(it, units) } ?: "—") + " / " +
-                        (second.maxSpeedMps?.let { speedText(it, units) } ?: "—"))
-                    Text(tr("Moda", "Mode", language) + ": " + modeName(first.mode, language) + " / " + modeName(second.mode, language))
-                    Text(
-                        tr("Tanggal", "Date", language) + ": " +
-                            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(first.startedAt)) + " / " +
-                            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(second.startedAt))
-                    )
-                }
-            }
+            AlertDialog(
+                onDismissRequest = { showComparison = false },
+                title = { Text(tr("Perbandingan perjalanan", "Journey comparison", language)) },
+                text = {
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(first.name + "  vs  " + second.name, fontWeight = FontWeight.SemiBold)
+                        Text(tr("Jarak", "Distance", language) + ": " + distanceText(first.distanceM, units) + "  /  " + distanceText(second.distanceM, units))
+                        Text(tr("Durasi total", "Total duration", language) + ": " + formatDuration(first.totalMs) + "  /  " + formatDuration(second.totalMs))
+                        Text(tr("Waktu bergerak", "Moving time", language) + ": " + formatDuration(first.movingMs) + "  /  " + formatDuration(second.movingMs))
+                        Text(tr("Waktu berhenti", "Stopped time", language) + ": " + formatDuration(first.stoppedMs) + "  /  " + formatDuration(second.stoppedMs))
+                        Text(tr("Waktu jeda", "Paused time", language) + ": " + formatDuration(first.pausedMs) + "  /  " + formatDuration(second.pausedMs))
+                        Text(tr("Rata-rata bergerak", "Moving average", language) + ": " + (first.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—") + "  /  " + (second.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—"))
+                        Text(tr("Rata-rata total", "Total average", language) + ": " + (first.averageSpeedTotalMps?.let { speedText(it, units) } ?: "—") + "  /  " + (second.averageSpeedTotalMps?.let { speedText(it, units) } ?: "—"))
+                        Text(tr("Kecepatan maksimum", "Maximum speed", language) + ": " + (first.maxSpeedMps?.let { speedText(it, units) } ?: "—") + "  /  " + (second.maxSpeedMps?.let { speedText(it, units) } ?: "—"))
+                        Text(tr("Moda", "Transport mode", language) + ": " + (first.customModeName?.takeIf { first.mode == 7 && it.isNotBlank() } ?: modeName(first.mode, language)) + "  /  " + (second.customModeName?.takeIf { second.mode == 7 && it.isNotBlank() } ?: modeName(second.mode, language)))
+                        Text(tr("Tanggal", "Date", language) + ": " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(first.startedAt)) + "  /  " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(second.startedAt)))
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showComparison = false }) { Text(tr("Tutup", "Close", language)) } }
+            )
         }
     }
 
