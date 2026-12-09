@@ -98,7 +98,6 @@ class TrackingService : Service(), LocationListener {
 
     override fun onCreate() {
         super.onCreate()
-        activeService = this
         workerThread = HandlerThread("MTrackTrackingService").apply { start() }
         handler = Handler(workerThread.looper)
         locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
@@ -106,6 +105,7 @@ class TrackingService : Service(), LocationListener {
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         createNotificationChannel()
         initializeTts()
+        activeService = this
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
