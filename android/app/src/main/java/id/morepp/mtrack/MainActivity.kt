@@ -422,9 +422,22 @@ private fun HomeScreen(
             Metric(tr("Kecepatan", "Speed", language), ui.currentSpeedMps?.let { speedText(it, units) } ?: "—", Modifier.weight(1f))
         }
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Metric(tr("Rata-rata", "Average", language), ui.averageSpeedMps?.let { speedText(it, units) } ?: "—", Modifier.weight(1f))
-            Metric(tr("Maksimum", "Maximum", language), ui.maxSpeedMps?.let { speedText(it, units) } ?: "—", Modifier.weight(1f))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Metric(
+                tr("Rata-rata bergerak", "Moving average", language),
+                ui.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—",
+                Modifier.weight(1f)
+            )
+            Metric(
+                tr("Rata-rata total", "Total average", language),
+                ui.averageSpeedTotalMps?.let { speedText(it, units) } ?: "—",
+                Modifier.weight(1f)
+            )
+            Metric(
+                tr("Maksimum", "Maximum", language),
+                ui.maxSpeedMps?.let { speedText(it, units) } ?: "—",
+                Modifier.weight(1f)
+            )
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
