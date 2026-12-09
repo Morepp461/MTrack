@@ -1180,10 +1180,13 @@ private fun StatisticsScreen(db: JourneyDatabase, ui: TrackingUiState, language:
     val elevationGraph = remember(samples) {
         val values = mutableListOf<Double>()
         val breaks = mutableSetOf<Int>()
+        var pendingBreak = false
         samples.forEach { sample ->
+            if (sample.routeBreakBefore) pendingBreak = true
             val altitude = sample.altitudeM?.takeIf { it.isFinite() } ?: return@forEach
-            if (sample.routeBreakBefore) breaks += values.size
+            if (pendingBreak) breaks += values.size
             values += altitude
+            pendingBreak = false
         }
         values.toList() to breaks.toSet()
     }
