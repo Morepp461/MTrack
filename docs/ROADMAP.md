@@ -12,8 +12,8 @@ A checkbox is complete only when backed by code and evidence. Source implementat
 - [x] Android Gradle project and Jetpack Compose application shell.
 - [x] Rust Android cross-compilation in CI.
 - [x] Correct AndroidX dependency declarations to published stable versions.
-- [ ] Confirm all current branch-head CI jobs green.
-- [ ] Confirm a debug APK artifact from the current branch head.
+- [x] PR #20 and PR #21 branch-head Rust CI, Android unit tests/lint, and emulator instrumentation workflows passed; exact run IDs are recorded in `docs/IMPLEMENTATION_STATUS.md`.
+- [x] Installable debug APK artifact built and uploaded from PR #21 head `9d0681d1aca84128574439880c6f104f9b26c030`.
 
 ## Phase 2 — Journey and GPS engine
 - [x] GPS coordinate/range validation, accuracy checks, duplicate rejection, mode-aware plausibility filtering, and distance calculation.
@@ -22,7 +22,7 @@ A checkbox is complete only when backed by code and evidence. Source implementat
 - [x] Separate moving, stopped, and paused time.
 - [x] Auto-pause and auto-resume confirmation logic.
 - [x] Stationary duplicate fixes drive Auto Pause; queued callbacks after Manual Pause cannot add route distance.
-- [x] Stale current speed is cleared after 30 seconds without a valid GPS fix.
+- [x] Stale current speed is cleared after 12 seconds without a valid GPS fix.
 - [x] Avoid route-distance bridging across manual pauses and interrupted recovery.
 - [x] Persist route-break markers and keep route rendering, distance/elevation, GPX, CSV, and share outputs separated across manual pause/resume, recovery, mode changes, and GPX track segments.
 - [x] Persist accepted and rejected GPS sample validation state.
@@ -70,7 +70,7 @@ A checkbox is complete only when backed by code and evidence. Source implementat
 - [ ] Verify all settings persist and take effect during an active session, including metric/imperial updates.
 
 ## Phase 6 — Hardening and private device-test readiness
-- [ ] Current branch-head Android CI, emulator instrumentation tests, debug APK build, and artifact upload all pass. Rust formatting, tests, and Clippy passed on the latest Rust validation commit; verify the exact run and commit before marking this complete.
+- [x] Current PR #20/#21 branch-head Rust formatting/tests/Clippy, Android unit tests/lint, emulator instrumentation tests, debug APK build, and artifact uploads passed. Exact commit SHAs and run IDs are recorded in `docs/IMPLEMENTATION_STATUS.md`.
 - [ ] Install the CI-verified debug APK on the owner's Android phone and complete `docs/DEVICE_QA.md`.
 - [ ] Fix blocking defects found during physical-device tests and rerun affected CI/device checks.
 - [ ] Battery, thermal, long-duration, and Infinix/XOS tests pass.
@@ -96,10 +96,11 @@ MTrack is ready for private owner testing when every PRD Initial Release behavio
 - [x] Restore the idle Home mode selector as the original 4×2 icon grid with red selection state.
 - [x] Restore the optional journey-title input and pass it through the Android service into SQLite.
 - [x] Rebuild the bottom navigation dock and active Home information hierarchy toward the legacy layout.
-- [ ] Port and visually verify History, Journey Detail, Comparison, Statistics, and Settings against the legacy source.
-- [ ] Restore and verify original typography assets.
+- [x] Port History, Journey Detail, Comparison, Statistics, and Settings source flows against the legacy source; see `docs/UI_UX_SPEC.md`.
+- [x] Restore original typography assets.
+- [ ] Complete screenshot-based visual regression and responsive checks on matching phone dimensions.
 - [ ] Run screenshot-based visual regression on representative phone dimensions and all supported themes/languages.
 - [ ] Pass full CI and emulator tests on the exact final commit.
 - [ ] Complete physical-device tracking, background, recovery, TTS, widget, battery, and export QA.
 
-Phase 4 is not complete until every item above has evidence. A build alone is not UI/UX acceptance.
+Source-level screen restoration is complete; Phase 4 visual parity is not complete until screenshot comparisons and physical-device interaction checks have evidence. A build alone is not UI/UX acceptance.
