@@ -1,0 +1,1517 @@
+package id.morepp.mtrack
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.os.PowerManager
+import android.net.Uri
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.provider.Settings as AndroidSettings
+import android.speech.tts.TextToSpeech
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import id.morepp.mtrack.data.JourneyDatabase
+import id.morepp.mtrack.data.ImportedRoutePoint
+import id.morepp.mtrack.data.RoutePoint
+import id.morepp.mtrack.data.downsampleRoutePoints
+import id.morepp.mtrack.export.JourneyExport
+import id.morepp.mtrack.export.GpxImporter
+import id.morepp.mtrack.export.JourneyReportExporter
+import id.morepp.mtrack.widget.MTrackWidgetProvider
+import id.morepp.mtrack.widget.MTrackSmallWidgetProvider
+import id.morepp.mtrack.tracking.TrackingService
+import id.morepp.mtrack.tracking.TrackingState
+import id.morepp.mtrack.tracking.TrackingUiState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import java.io.File
+import java.text.DateFormat
+import java.util.Date
+import java.util.Locale
+import org.osmdroid.config.Configuration
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.BoundingBox
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Polyline
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val confirmStopFromNotification = intent.getBooleanExtra(EXTRA_CONFIRM_STOP, false)
+        intent.removeExtra(EXTRA_CONFIRM_STOP)
+        setContent { MTrackApp(initialConfirmStop = confirmStopFromNotification) }
+    }
+
+    companion object {
+        const val EXTRA_CONFIRM_STOP = "id.morepp.mtrack.extra.CONFIRM_STOP"
+    }
+}
+
+private val Red = Color(0xFFE53935)
+private val Dark = darkColorScheme(primary = Red, background = Color(0xFF101010), surface = Color(0xFF1B1B1B), surfaceVariant = Color(0xFF292929))
+private val Light = lightColorScheme(primary = Color(0xFFC62828), background = Color(0xFFF4F4F4), surface = Color.White)
+
+@Composable
+private fun MTrackApp(initialConfirmStop: Boolean = false) {
+    val context = LocalContext.current
+    val currentView = LocalView.current
+    val prefs = remember { context.getSharedPreferences("mtrack_tracking", 0) }
+    var ui by remember { mutableStateOf(TrackingState.read(context)) }
+    var tab by remember { mutableIntStateOf(0) }
+    var mode by remember { mutableIntStateOf(ui.mode) }
+    var language by remember { mutableStateOf(prefs.getString("language", "id") ?: "id") }
+    var theme by remember { mutableStateOf(prefs.getString("theme", "system") ?: "system") }
+    var units by remember { mutableStateOf(prefs.getString("units", "metric") ?: "metric") }
+    var keepScreenOn by remember { mutableStateOf(prefs.getBoolean("keep_screen_on", false)) }
+    var tts by remember { mutableStateOf(prefs.getBoolean("tts_enabled", false)) }
+    var ttsIntervalMinutes by remember { mutableIntStateOf(prefs.getInt("tts_interval_minutes", 1)) }
+    var ttsLanguage by remember { mutableStateOf(prefs.getString("tts_language", "app") ?: "app") }
+    var ttsAnnouncePause by remember { mutableStateOf(prefs.getBoolean("tts_announce_pause", false)) }
+    var ttsDuration by remember { mutableStateOf(prefs.getBoolean("tts_duration", true)) }
+    var ttsDistance by remember { mutableStateOf(prefs.getBoolean("tts_distance", true)) }
+    var ttsCurrentSpeed by remember { mutableStateOf(prefs.getBoolean("tts_current_speed", true)) }
+    var ttsAverageSpeed by remember { mutableStateOf(prefs.getBoolean("tts_average_speed", true)) }
+    var gpsProfile by remember { mutableStateOf(prefs.getString("gps_profile", "balanced") ?: "balanced") }
+    var autoPause by remember { mutableStateOf(prefs.getBoolean("auto_pause_enabled", true)) }
+    var autoResume by remember { mutableStateOf(prefs.getBoolean("auto_resume_enabled", true)) }
+    var confirmStop by remember { mutableStateOf(initialConfirmStop) }
+    var recoveryJourney by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
+    val db = remember { JourneyDatabase.get(context) }
+    val scope = rememberCoroutineScope()
+
+    val start = {
+        ContextCompat.startForegroundService(
+            context,
+            Intent(context, TrackingService::class.java).setAction(TrackingService.ACTION_START)
+                .putExtra(TrackingService.EXTRA_MODE, mode)
+        )
+    }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) {
+            Toast.makeText(context, tr("Izin notifikasi ditolak. Kontrol tracking mungkin tidak muncul di panel notifikasi.", "Notification permission was denied. Tracking controls may not appear in the notification shade.", language), Toast.LENGTH_LONG).show()
+        }
+        start()
+    }
+    val locationPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        val preciseGranted = result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (preciseGranted) {
+            val notificationGranted = Build.VERSION.SDK_INT < 33 ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            if (Build.VERSION.SDK_INT >= 33 && !notificationGranted) {
+                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                start()
+            }
+        } else {
+            Toast.makeText(context, tr("Izin lokasi presisi diperlukan untuk merekam rute GPS.", "Precise location permission is required to record GPS routes.", language), Toast.LENGTH_LONG).show()
+        }
+    }
+    LaunchedEffect(keepScreenOn) {
+        currentView.keepScreenOn = keepScreenOn
+    }
+    LaunchedEffect(Unit) {
+        suspend fun checkInterruptedJourney() {
+            val active = withContext(Dispatchers.IO) { db.activeJourney() }
+            val saved = TrackingState.read(context)
+            if (active != null && (!TrackingService.isServiceRunning() || TrackingState.isInterrupted(context) || saved.journeyId != active.id)) {
+                recoveryJourney = active
+            }
+        }
+        checkInterruptedJourney()
+        var recoveryCheckCounter = 0
+        while (true) {
+            ui = TrackingState.read(context)
+            if (recoveryJourney == null && recoveryCheckCounter++ % 5 == 0) checkInterruptedJourney()
+            delay(1_000)
+        }
+    }
+    val dark = when (theme) {
+        "dark" -> true
+        "light" -> false
+        else -> androidx.compose.foundation.isSystemInDarkTheme()
+    }
+
+    MaterialTheme(colorScheme = if (dark) Dark else Light) {
+        Scaffold(
+            bottomBar = {
+                NavigationBar {
+                    NavigationBarItem(tab == 0, { tab = 0 }, icon = { Text("⌂") }, label = { Text(tr("Beranda", "Home", language)) })
+                    NavigationBarItem(tab == 1, { tab = 1 }, icon = { Icon(Icons.Default.History, null) }, label = { Text(tr("Riwayat", "History", language)) })
+                    NavigationBarItem(tab == 2, { tab = 2 }, icon = { Icon(Icons.Default.Insights, null) }, label = { Text(tr("Statistik", "Stats", language)) })
+                    NavigationBarItem(tab == 3, { tab = 3 }, icon = { Icon(Icons.Default.Settings, null) }, label = { Text(tr("Pengaturan", "Settings", language)) })
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.background
+        ) { padding ->
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                when (tab) {
+                    1 -> HistoryScreen(db, language, units, ui.journeyId)
+                    2 -> StatisticsScreen(db, ui, language, units)
+                    3 -> SettingsScreen(
+                        language = language,
+                        theme = theme,
+                        units = units,
+                        keepScreenOn = keepScreenOn,
+                        tts = tts,
+                        ttsIntervalMinutes = ttsIntervalMinutes,
+                        ttsLanguage = ttsLanguage,
+                        ttsAnnouncePause = ttsAnnouncePause,
+                        ttsDuration = ttsDuration,
+                        ttsDistance = ttsDistance,
+                        ttsCurrentSpeed = ttsCurrentSpeed,
+                        ttsAverageSpeed = ttsAverageSpeed,
+                        gpsProfile = gpsProfile,
+                        autoPause = autoPause,
+                        autoResume = autoResume,
+                        onLanguage = { value ->
+                            language = value
+                            prefs.edit().putString("language", value).apply()
+                            if (ui.status in 1..3) context.startService(
+                                Intent(context, TrackingService::class.java).setAction(TrackingService.ACTION_UPDATE_SETTINGS)
+                            )
+                        },
+                        onTheme = { value ->
+                            theme = value
+                            prefs.edit().putString("theme", value).apply()
+                        },
+                        onUnits = { value ->
+                            units = value
+                            prefs.edit().putString("units", value).apply()
+                            MTrackWidgetProvider.updateAll(context)
+                            MTrackSmallWidgetProvider.updateAll(context)
+                            if (ui.status in 1..3) context.startService(
+                                Intent(context, TrackingService::class.java).setAction(TrackingService.ACTION_UPDATE_SETTINGS)
+                            )
+                        },
+                        onKeepScreenOn = { value ->
+                            keepScreenOn = value
+                            prefs.edit().putBoolean("keep_screen_on", value).apply()
+                        },
+                        onTts = { value ->
+                            tts = value
+                            prefs.edit().putBoolean("tts_enabled", value).apply()
+                        },
+                        onTtsIntervalMinutes = { value ->
+                            ttsIntervalMinutes = value
+                            prefs.edit().putInt("tts_interval_minutes", value).apply()
+                        },
+                        onTtsLanguage = { value ->
+                            ttsLanguage = value
+                            prefs.edit().putString("tts_language", value).apply()
+                        },
+                        onTtsAnnouncePause = { value ->
+                            ttsAnnouncePause = value
+                            prefs.edit().putBoolean("tts_announce_pause", value).apply()
+                        },
+                        onTtsDuration = { value ->
+                            ttsDuration = value
+                            prefs.edit().putBoolean("tts_duration", value).apply()
+                        },
+                        onTtsDistance = { value ->
+                            ttsDistance = value
+                            prefs.edit().putBoolean("tts_distance", value).apply()
+                        },
+                        onTtsCurrentSpeed = { value ->
+                            ttsCurrentSpeed = value
+                            prefs.edit().putBoolean("tts_current_speed", value).apply()
+                        },
+                        onTtsAverageSpeed = { value ->
+                            ttsAverageSpeed = value
+                            prefs.edit().putBoolean("tts_average_speed", value).apply()
+                        },
+                        onGpsProfile = { value ->
+                            gpsProfile = value
+                            prefs.edit().putString("gps_profile", value).apply()
+                            if (ui.status in 1..3) context.startService(
+                                Intent(context, TrackingService::class.java).setAction(TrackingService.ACTION_UPDATE_SETTINGS)
+                            )
+                        },
+                        onAutoPause = { value ->
+                            autoPause = value
+                            prefs.edit().putBoolean("auto_pause_enabled", value).apply()
+                            if (ui.status in 1..3) context.startService(
+                                Intent(context, TrackingService::class.java).setAction(TrackingService.ACTION_UPDATE_SETTINGS)
+                            )
+                        },
+                        onAutoResume = { value ->
+                            autoResume = value
+                            prefs.edit().putBoolean("auto_resume_enabled", value).apply()
+                            if (ui.status in 1..3) context.startService(
+                                Intent(context, TrackingService::class.java).setAction(TrackingService.ACTION_UPDATE_SETTINGS)
+                            )
+                        }
+                    )
+                    else -> HomeScreen(
+                        ui, mode, language, db, units,
+                        onMode = { next ->
+                            mode = next
+                            if (ui.status in 1..3) {
+                                context.startService(Intent(context, TrackingService::class.java)
+                                    .setAction(TrackingService.ACTION_CHANGE_MODE)
+                                    .putExtra(TrackingService.EXTRA_MODE, next))
+                            }
+                        },
+                        onStart = {
+                            val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                            val notificationGranted = Build.VERSION.SDK_INT < 33 ||
+                                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                            when {
+                                !fine -> locationPermissions.launch(
+                                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+                                )
+                                Build.VERSION.SDK_INT >= 33 && !notificationGranted ->
+                                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                else -> start()
+                            }
+                        },
+                        onPause = { context.startService(Intent(context, TrackingService::class.java).setAction(TrackingService.ACTION_PAUSE)) },
+                        onResume = { context.startService(Intent(context, TrackingService::class.java).setAction(TrackingService.ACTION_RESUME)) },
+                        onStop = { confirmStop = true }
+                    )
+                }
+            }
+        }
+        recoveryJourney?.let { journey ->
+            AlertDialog(
+                onDismissRequest = { },
+                title = { Text(tr("Perjalanan terputus", "Interrupted journey", language)) },
+                text = {
+                    Text(
+                        tr(
+                            "MTrack menemukan perjalanan yang terhenti saat aplikasi atau perangkat tidak berjalan. Waktu selama terputus tidak akan dihitung. Kamu bisa memulihkan perjalanan dalam keadaan jeda, menyelesaikannya, atau menghapusnya.",
+                            "MTrack found a journey interrupted while the app or device was not running. Time during the interruption will not be counted. You can recover it paused, finish it, or discard it.",
+                            language
+                        )
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        ContextCompat.startForegroundService(
+                            context,
+                            Intent(context, TrackingService::class.java)
+                                .setAction(TrackingService.ACTION_RECOVER)
+                                .putExtra(TrackingService.EXTRA_JOURNEY_ID, journey.id)
+                        )
+                        recoveryJourney = null
+                    }) { Text(tr("Pulihkan", "Recover", language)) }
+                },
+                dismissButton = {
+                    Row {
+                        TextButton(onClick = {
+                            scope.launch {
+                                withContext(Dispatchers.IO) { db.finishJourney(journey.id, null) }
+                                TrackingState.clearActive(context)
+                                recoveryJourney = null
+                                ui = TrackingState.read(context)
+                            }
+                        }) { Text(tr("Selesaikan", "Finish", language)) }
+                        TextButton(onClick = {
+                            scope.launch {
+                                withContext(Dispatchers.IO) { db.deleteJourney(journey.id) }
+                                TrackingState.clearActive(context)
+                                recoveryJourney = null
+                                ui = TrackingState.read(context)
+                            }
+                        }) { Text(tr("Hapus", "Discard", language)) }
+                    }
+                }
+            )
+        }
+        if (confirmStop) AlertDialog(
+            onDismissRequest = { confirmStop = false },
+            title = { Text(tr("Akhiri perjalanan?", "Finish journey?", language)) },
+            text = { Text(tr("Perjalanan akan disimpan ke riwayat.", "This journey will be saved to history.", language)) },
+            confirmButton = {
+                Button(onClick = {
+                    context.startService(Intent(context, TrackingService::class.java).setAction(TrackingService.ACTION_STOP))
+                    confirmStop = false
+                }) { Text(tr("Akhiri", "Finish", language)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmStop = false }) { Text(tr("Batal", "Cancel", language)) } }
+        )
+    }
+}
+
+@Composable
+private fun HomeScreen(
+    ui: TrackingUiState, mode: Int, language: String, db: JourneyDatabase, units: String,
+    onMode: (Int) -> Unit, onStart: () -> Unit, onPause: () -> Unit,
+    onResume: () -> Unit, onStop: () -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val points = remember { mutableStateListOf<RoutePoint>() }
+    var loadedJourneyId by remember { mutableLongStateOf(-1L) }
+    var lastLoadedSampleId by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(ui.journeyId, ui.totalMs / 5_000L) {
+        when {
+            ui.journeyId <= 0 -> {
+                points.clear()
+                loadedJourneyId = -1L
+                lastLoadedSampleId = 0L
+            }
+            loadedJourneyId != ui.journeyId -> {
+                val routeDelta = withContext(Dispatchers.IO) { db.routeDelta(ui.journeyId, 0L) }
+                points.clear()
+                points.addAll(downsampleRoutePoints(routeDelta.points, 2_000))
+                loadedJourneyId = ui.journeyId
+                lastLoadedSampleId = routeDelta.lastSampleId
+            }
+            else -> {
+                val routeDelta = withContext(Dispatchers.IO) {
+                    db.routeDelta(ui.journeyId, lastLoadedSampleId)
+                }
+                if (routeDelta.points.isNotEmpty()) {
+                    points.addAll(routeDelta.points)
+                    if (points.size > 2_000) {
+                        val compact = downsampleRoutePoints(points, 2_000)
+                        points.clear()
+                        points.addAll(compact)
+                    }
+                }
+                lastLoadedSampleId = routeDelta.lastSampleId
+            }
+        }
+    }
+    Column(Modifier.fillMaxSize().padding(18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(11.dp).background(Red, CircleShape))
+            Spacer(Modifier.width(9.dp))
+            Text("MTrack", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+            Spacer(Modifier.weight(1f))
+            Surface(color = statusColor(ui.status).copy(alpha = 0.15f), shape = CircleShape) {
+                Text(statusLabel(ui.status, language), color = statusColor(ui.status), modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
+            }
+        }
+        Text(
+            tr("GPS: " + gpsStatusLabel(if (ui.status == 0) -1 else ui.gpsStatus, language), "GPS: " + gpsStatusLabel(if (ui.status == 0) -1 else ui.gpsStatus, language), language),
+            style = MaterialTheme.typography.labelMedium,
+            color = when (ui.gpsStatus) { 1 -> Color(0xFF43A047); 2 -> Color(0xFFFFA000); 3 -> Red; else -> MaterialTheme.colorScheme.onSurfaceVariant }
+        )
+        val powerManager = LocalContext.current.getSystemService(PowerManager::class.java)
+        if (powerManager.isPowerSaveMode) {
+            Text(
+                tr("Battery Saver aktif. Pembatasan sistem dapat memengaruhi tracking di latar belakang.",
+                    "Battery Saver is active. System restrictions may affect background tracking.", language),
+                style = MaterialTheme.typography.bodySmall,
+                color = Color(0xFFFFA000)
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Card {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                Text(tr("Moda perjalanan", "Transport mode", language))
+                Box {
+                    OutlinedButton(onClick = { expanded = true }) { Text(modeName(mode, language) + "  ▾") }
+                    DropdownMenu(expanded, { expanded = false }) {
+                        modeNames(language).forEachIndexed { index, name ->
+                            DropdownMenuItem(text = { Text(name) }, onClick = { onMode(index); expanded = false })
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(formatDuration(ui.totalMs), style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
+                Text(tr("TOTAL DURASI", "TOTAL DURATION", language), style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Metric(tr("Jarak", "Distance", language), distanceText(ui.distanceM, units), Modifier.weight(1f))
+            Metric(tr("Kecepatan", "Speed", language), ui.currentSpeedMps?.let { speedText(it, units) } ?: "—", Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Metric(
+                tr("Rata-rata bergerak", "Moving average", language),
+                ui.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—",
+                Modifier.weight(1f)
+            )
+            Metric(
+                tr("Rata-rata total", "Total average", language),
+                ui.averageSpeedTotalMps?.let { speedText(it, units) } ?: "—",
+                Modifier.weight(1f)
+            )
+            Metric(
+                tr("Maksimum", "Maximum", language),
+                ui.maxSpeedMps?.let { speedText(it, units) } ?: "—",
+                Modifier.weight(1f)
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Metric(tr("Bergerak", "Moving", language), formatDuration(ui.movingMs), Modifier.weight(1f))
+            Metric(tr("Berhenti", "Stopped", language), formatDuration(ui.stoppedMs), Modifier.weight(1f))
+            Metric(tr("Jeda", "Paused", language), formatDuration(ui.pausedMs), Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(10.dp))
+        Card {
+            Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Rute perjalanan", "Journey route", language), fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.weight(1f))
+                    Text(points.size.toString() + " GPS", style = MaterialTheme.typography.labelSmall)
+                }
+                Spacer(Modifier.height(8.dp))
+                LiveMap(points, ui.status == 1, language, Modifier.fillMaxWidth().height(160.dp))
+                Text(tr("Peta memerlukan internet. Perekaman GPS tetap berjalan offline.",
+                    "The map needs internet. GPS recording continues offline.", language),
+                    style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        when (ui.status) {
+            0, 4 -> Button(onClick = onStart, modifier = Modifier.fillMaxWidth().height(54.dp)) {
+                Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text(tr("Mulai perjalanan", "Start journey", language))
+            }
+            1 -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = onPause, modifier = Modifier.weight(1f).height(54.dp)) {
+                    Icon(Icons.Default.Pause, null); Spacer(Modifier.width(6.dp)); Text(tr("Jeda", "Pause", language))
+                }
+                OutlinedButton(onClick = onStop, modifier = Modifier.weight(1f).height(54.dp)) {
+                    Icon(Icons.Default.Stop, null); Spacer(Modifier.width(6.dp)); Text(tr("Selesai", "Stop", language))
+                }
+            }
+            else -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = onResume, modifier = Modifier.weight(1f).height(54.dp)) {
+                    Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text(tr("Lanjutkan", "Resume", language))
+                }
+                OutlinedButton(onClick = onStop, modifier = Modifier.weight(1f).height(54.dp)) {
+                    Icon(Icons.Default.Stop, null); Spacer(Modifier.width(6.dp)); Text(tr("Selesai", "Stop", language))
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(tr("Lokasi hanya direkam setelah kamu memulai perjalanan.", "Location is recorded only after you explicitly start a journey.", language),
+            style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun Metric(title: String, value: String, modifier: Modifier = Modifier) {
+    Card(modifier) {
+        Column(Modifier.fillMaxWidth().padding(13.dp)) {
+            Text(title, style = MaterialTheme.typography.labelMedium)
+            Spacer(Modifier.height(5.dp))
+            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun LiveMap(points: List<RoutePoint>, followLatest: Boolean, language: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val mapView = remember {
+        Configuration.getInstance().userAgentValue = "MTrack/0.1.0 (+https://github.com/Morepp461/MTrack)"
+        MapView(context).apply {
+            setTileSource(TileSourceFactory.MAPNIK)
+            setMultiTouchControls(true)
+            controller.setZoom(15.0)
+        }
+    }
+    val routeKey = points.hashCode()
+    var framedRouteKey by remember(mapView) { mutableIntStateOf(Int.MIN_VALUE) }
+
+    DisposableEffect(mapView, lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            mapView.onPause()
+            mapView.onDetach()
+        }
+    }
+
+    Box(modifier) {
+        AndroidView(
+            factory = { mapView },
+            update = { map ->
+                map.overlays.clear()
+                if (points.isNotEmpty()) {
+                    val geoPoints = points.map { GeoPoint(it.latitude, it.longitude) }
+                    val routeSegments = mutableListOf<MutableList<GeoPoint>>()
+                    points.forEachIndexed { index, point ->
+                        if (index == 0 || point.breakBefore) routeSegments.add(mutableListOf())
+                        routeSegments.last().add(geoPoints[index])
+                    }
+                    routeSegments.filter { it.size >= 2 }.forEach { segment ->
+                        val route = Polyline().apply {
+                            setPoints(segment)
+                            outlinePaint.color = android.graphics.Color.rgb(229, 57, 53)
+                            outlinePaint.strokeWidth = 7f
+                        }
+                        map.overlays.add(route)
+                    }
+                    val start = Marker(map).apply {
+                        position = geoPoints.first()
+                        title = tr("Titik awal", "Start", language)
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                    }
+                    val latest = Marker(map).apply {
+                        position = geoPoints.last()
+                        title = tr("Lokasi terbaru", "Latest location", language)
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                    }
+                    map.overlays.add(start)
+                    if (geoPoints.size > 1) map.overlays.add(latest)
+                    if (followLatest) {
+                        map.controller.setCenter(geoPoints.last())
+                    } else if (framedRouteKey != routeKey) {
+                        // Frame a saved route once, then preserve the user's map pan/zoom.
+                        map.zoomToBoundingBox(BoundingBox.fromGeoPoints(geoPoints), false, 48)
+                        framedRouteKey = routeKey
+                    }
+                }
+                map.invalidate()
+            }
+        )
+        Surface(
+            modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp),
+            color = Color.White.copy(alpha = 0.92f),
+            shape = RoundedCornerShape(4.dp)
+        ) {
+            Text(
+                "© OpenStreetMap contributors",
+                color = Color.DarkGray,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun RoutePreview(points: List<RoutePoint>, modifier: Modifier = Modifier) {
+    Canvas(modifier.background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))) {
+        for (i in 1..4) {
+            val x = size.width * i / 5
+            val y = size.height * i / 5
+            drawLine(Color.Gray.copy(alpha = 0.2f), Offset(x, 0f), Offset(x, size.height), 1f)
+            drawLine(Color.Gray.copy(alpha = 0.2f), Offset(0f, y), Offset(size.width, y), 1f)
+        }
+        if (points.size < 2) return@Canvas
+        val minLat = points.minOf { it.latitude }; val maxLat = points.maxOf { it.latitude }
+        val minLon = points.minOf { it.longitude }; val maxLon = points.maxOf { it.longitude }
+        val latRange = (maxLat - minLat).coerceAtLeast(0.00001)
+        val lonRange = (maxLon - minLon).coerceAtLeast(0.00001)
+        val margin = 16f
+        val path = Path()
+        points.forEachIndexed { index, point ->
+            val x = margin + ((point.longitude - minLon) / lonRange).toFloat() * (size.width - margin * 2)
+            val y = size.height - margin - ((point.latitude - minLat) / latRange).toFloat() * (size.height - margin * 2)
+            if (index == 0 || point.breakBefore) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        drawPath(path, Red, style = Stroke(5f, cap = StrokeCap.Round))
+        fun pos(p: RoutePoint) = Offset(
+            margin + ((p.longitude - minLon) / lonRange).toFloat() * (size.width - margin * 2),
+            size.height - margin - ((p.latitude - minLat) / latRange).toFloat() * (size.height - margin * 2)
+        )
+        drawCircle(Color(0xFF43A047), 7f, pos(points.first()))
+        drawCircle(Red, 7f, pos(points.last()))
+    }
+}
+
+@Composable
+private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, refreshKey: Long) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val rows = remember { mutableStateListOf<id.morepp.mtrack.data.JourneyRecord>() }
+    val selected = remember { mutableStateListOf<Long>() }
+    var editing by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
+    var editName by remember { mutableStateOf("") }
+    var editNote by remember { mutableStateOf("") }
+    var editNoteMode by remember { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
+    var confirmDeleteAll by remember { mutableStateOf(false) }
+    var exportTarget by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
+    var detailTarget by remember { mutableStateOf<id.morepp.mtrack.data.JourneyRecord?>(null) }
+    var pendingGpx by remember { mutableStateOf<id.morepp.mtrack.export.ImportedGpx?>(null) }
+    var importingGpx by remember { mutableStateOf(false) }
+
+    val gpxExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gpx+xml")) { uri ->
+        val journey = exportTarget
+        if (uri != null && journey != null) scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val content = JourneyExport.toGpx(journey, db.exportSamples(journey.id))
+                    context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(content) }
+                        ?: error("Unable to open destination")
+                }
+                Toast.makeText(context, tr("GPX berhasil diekspor", "GPX exported", language), Toast.LENGTH_SHORT).show()
+            } catch (error: Exception) {
+                Toast.makeText(context, tr("Ekspor gagal", "Export failed", language) + ": " + error.localizedMessage, Toast.LENGTH_LONG).show()
+            }
+        }
+        exportTarget = null
+    }
+    val csvExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        val journey = exportTarget
+        if (uri != null && journey != null) scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val content = JourneyExport.toCsv(journey, db.exportSamples(journey.id))
+                    context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(content) }
+                        ?: error("Unable to open destination")
+                }
+                Toast.makeText(context, tr("CSV berhasil diekspor", "CSV exported", language), Toast.LENGTH_SHORT).show()
+            } catch (error: Exception) {
+                Toast.makeText(context, tr("Ekspor gagal", "Export failed", language) + ": " + error.localizedMessage, Toast.LENGTH_LONG).show()
+            }
+        }
+        exportTarget = null
+    }
+
+    val pdfExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        val journey = exportTarget
+        if (uri != null && journey != null) scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { output ->
+                        JourneyReportExporter.writePdf(output, journey, db.exportSamples(journey.id), units)
+                    } ?: error("Unable to open destination")
+                }
+                Toast.makeText(context, tr("PDF berhasil diekspor", "PDF exported", language), Toast.LENGTH_SHORT).show()
+            } catch (error: Exception) {
+                Toast.makeText(context, tr("Ekspor gagal", "Export failed", language) + ": " + error.localizedMessage, Toast.LENGTH_LONG).show()
+            }
+        }
+        exportTarget = null
+    }
+    val gpxImporter = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val imported = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { GpxImporter.parse(it) }
+                            ?: error("Unable to read GPX file")
+                    }
+                    pendingGpx = imported
+                } catch (error: Exception) {
+                    Toast.makeText(context, tr("Impor GPX gagal", "GPX import failed", language) + ": " + error.localizedMessage, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    fun reload() {
+        scope.launch {
+            val loaded = withContext(Dispatchers.IO) { db.recentJourneys() }
+            rows.clear()
+            val completed = loaded.filter { it.endedAt != null || it.status == 4 }
+            rows.addAll(completed)
+            selected.retainAll(completed.map { it.id }.toSet())
+        }
+    }
+
+    LaunchedEffect(refreshKey) { reload() }
+    val comparison = rows.filter { it.id in selected }.take(2)
+
+    Column(Modifier.fillMaxSize().padding(18.dp)) {
+        Text(tr("Riwayat perjalanan", "Journey history", language), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text(tr("Pilih dua perjalanan untuk membandingkan statistik.", "Select two journeys to compare their statistics.", language), style = MaterialTheme.typography.bodySmall)
+        OutlinedButton(onClick = { gpxImporter.launch(arrayOf("application/gpx+xml", "application/xml", "text/xml")) }) {
+            Text(tr("Impor GPX", "Import GPX", language))
+        }
+        OutlinedButton(onClick = {
+            scope.launch {
+                val hasActiveJourney = withContext(Dispatchers.IO) { db.activeJourney() != null }
+                if (hasActiveJourney) {
+                    Toast.makeText(context, tr("Selesaikan atau buang perjalanan aktif terlebih dahulu.", "Finish or discard the active journey first.", language), Toast.LENGTH_LONG).show()
+                } else {
+                    confirmDeleteAll = true
+                }
+            }
+        }) {
+            Text(tr("Hapus semua perjalanan", "Delete all journeys", language))
+        }
+        Spacer(Modifier.height(10.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.weight(1f)) {
+            items(rows, key = { it.id }) { row ->
+                Card {
+                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = row.id in selected,
+                                onCheckedChange = { checked ->
+                                    if (checked) {
+                                        if (selected.size < 2) selected.add(row.id)
+                                    } else selected.remove(row.id)
+                                }
+                            )
+                            Column(Modifier.weight(1f)) {
+                                TextButton(onClick = { detailTarget = row }, contentPadding = PaddingValues(0.dp)) {
+                                    Text(row.name, fontWeight = FontWeight.SemiBold)
+                                }
+                                Text(
+                                    modeName(row.mode, language) + " · " +
+                                        (if (row.isImported) tr("GPX impor", "Imported GPX", language) else tr("Rekaman GPS", "GPS recorded", language)) + " · " +
+                                        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(row.startedAt)),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
+                        Text(
+                            distanceText(row.distanceM, units) + " · " + formatDuration(row.totalMs),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (row.note.isNotBlank()) Text(row.note, style = MaterialTheme.typography.bodySmall)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            TextButton(onClick = {
+                                editing = row
+                                editName = row.name
+                                editNote = row.note
+                                editNoteMode = false
+                            }) { Text(tr("Ubah nama", "Rename", language)) }
+                            TextButton(onClick = {
+                                editing = row
+                                editName = row.name
+                                editNote = row.note
+                                editNoteMode = true
+                            }) { Text(tr("Catatan", "Notes", language)) }
+                            TextButton(onClick = { pendingDelete = row }) { Text(tr("Hapus", "Delete", language)) }
+                            TextButton(onClick = {
+                                exportTarget = row
+                                gpxExporter.launch("mtrack-" + row.id + ".gpx")
+                            }) { Text("GPX") }
+                            TextButton(onClick = {
+                                exportTarget = row
+                                csvExporter.launch("mtrack-" + row.id + ".csv")
+                            }) { Text("CSV") }
+                            TextButton(onClick = {
+                                exportTarget = row
+                                pdfExporter.launch("mtrack-" + row.id + ".pdf")
+                            }) { Text("PDF") }
+                            TextButton(onClick = {
+                                scope.launch {
+                                try {
+                                    val uri = withContext(Dispatchers.IO) {
+                                        val bitmap = JourneyReportExporter.createShareImage(row, db.exportSamples(row.id), units)
+                                        val directory = File(context.cacheDir, "mtrack-share").apply { mkdirs() }
+                                        val file = File(directory, "journey-${row.id}.png")
+                                        try {
+                                            file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                                        } finally {
+                                            bitmap.recycle()
+                                        }
+                                        FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+                                    }
+                                    val share = Intent(Intent.ACTION_SEND).apply {
+                                        type = "image/png"
+                                        putExtra(Intent.EXTRA_STREAM, uri)
+                                        clipData = android.content.ClipData.newUri(context.contentResolver, "MTrack journey", uri)
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    context.startActivity(Intent.createChooser(share, tr("Bagikan gambar perjalanan", "Share journey image", language)))
+                                } catch (error: Exception) {
+                                    Toast.makeText(context, tr("Gambar gagal dibuat", "Image generation failed", language) + ": " + error.localizedMessage, Toast.LENGTH_LONG).show()
+                                }
+                            }
+                            }) { Text(tr("Gambar", "Image", language)) }
+                            TextButton(onClick = {
+                                val summary = row.name + "\n" +
+                                    distanceText(row.distanceM, units) + " · " + formatDuration(row.totalMs) + "\n" +
+                                    tr("Waktu bergerak", "Moving time", language) + ": " + formatDuration(row.movingMs) + "\n" +
+                                    tr("Moda", "Mode", language) + ": " + modeName(row.mode, language) +
+                                    if (row.note.isNotBlank()) "\n" + row.note else ""
+                                val share = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, summary)
+                                }
+                                context.startActivity(Intent.createChooser(share, tr("Bagikan perjalanan", "Share journey", language)))
+                            }) { Text(tr("Bagikan", "Share", language)) }
+                        }
+                    }
+                }
+            }
+        }
+        if (comparison.size == 2) {
+            val first = comparison[0]
+            val second = comparison[1]
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(tr("Perbandingan perjalanan", "Journey comparison", language), fontWeight = FontWeight.Bold)
+                    Text(first.name + " vs " + second.name, style = MaterialTheme.typography.bodySmall)
+                    Text(tr("Jarak", "Distance", language) + ": " + distanceText(first.distanceM, units) + " / " + distanceText(second.distanceM, units))
+                    Text(tr("Durasi", "Duration", language) + ": " + formatDuration(first.totalMs) + " / " + formatDuration(second.totalMs))
+                    Text(tr("Waktu bergerak", "Moving time", language) + ": " + formatDuration(first.movingMs) + " / " + formatDuration(second.movingMs))
+                    Text(tr("Rata-rata", "Average speed", language) + ": " +
+                        (first.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—") + " / " +
+                        (second.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—"))
+                    Text(tr("Maksimum", "Maximum speed", language) + ": " +
+                        (first.maxSpeedMps?.let { speedText(it, units) } ?: "—") + " / " +
+                        (second.maxSpeedMps?.let { speedText(it, units) } ?: "—"))
+                    Text(tr("Moda", "Mode", language) + ": " + modeName(first.mode, language) + " / " + modeName(second.mode, language))
+                    Text(
+                        tr("Tanggal", "Date", language) + ": " +
+                            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(first.startedAt)) + " / " +
+                            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(second.startedAt))
+                    )
+                }
+            }
+        }
+    }
+
+    pendingGpx?.let { imported ->
+        val sourcePoints = imported.points
+        val previewPoints = remember(imported) {
+            downsampleRoutePoints(
+                sourcePoints.map { RoutePoint(it.latitude, it.longitude, it.breakBefore) },
+                300
+            )
+        }
+        AlertDialog(
+            onDismissRequest = { if (!importingGpx) pendingGpx = null },
+            title = { Text(tr("Pratinjau GPX", "GPX preview", language)) },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(imported.name, fontWeight = FontWeight.SemiBold)
+                    RoutePreview(previewPoints, Modifier.fillMaxWidth().height(170.dp))
+                    Text(tr("${sourcePoints.size} titik rute", "${sourcePoints.size} route points", language))
+                    Text(tr("Mulai", "Start", language) + ": " +
+                        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(sourcePoints.first().timestampMs)))
+                    Text(tr("Selesai", "End", language) + ": " +
+                        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(sourcePoints.last().timestampMs)))
+                    Text(tr(
+                        "Rute ini akan disimpan sebagai perjalanan impor. Data tidak akan dianggap sebagai rekaman GPS langsung.",
+                        "This route will be saved as an imported journey, not as a live GPS recording.",
+                        language
+                    ))
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !importingGpx,
+                    onClick = {
+                        importingGpx = true
+                        scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    val points = sourcePoints.map {
+                                        ImportedRoutePoint(it.latitude, it.longitude, it.timestampMs, it.elapsedRealtimeMs, it.altitudeM, it.breakBefore)
+                                    }
+                                    db.importJourney(imported.name, points)
+                                }
+                                pendingGpx = null
+                                reload()
+                                Toast.makeText(context, tr("GPX berhasil diimpor", "GPX imported", language), Toast.LENGTH_SHORT).show()
+                            } catch (error: Exception) {
+                                Toast.makeText(context, tr("Impor GPX gagal", "GPX import failed", language) + ": " + error.localizedMessage, Toast.LENGTH_LONG).show()
+                            } finally {
+                                importingGpx = false
+                            }
+                        }
+                    }
+                ) {
+                    Text(if (importingGpx) tr("Mengimpor...", "Importing...", language) else tr("Impor perjalanan", "Import journey", language))
+                }
+            },
+            dismissButton = {
+                TextButton(enabled = !importingGpx, onClick = { pendingGpx = null }) { Text(tr("Batal", "Cancel", language)) }
+            }
+        )
+    }
+
+    detailTarget?.let { row ->
+        var detailRoutePoints by remember(row.id) { mutableStateOf<List<RoutePoint>>(emptyList()) }
+        var detailSegments by remember(row.id) { mutableStateOf<List<id.morepp.mtrack.data.JourneySegmentRecord>>(emptyList()) }
+        LaunchedEffect(row.id) {
+            val detail = withContext(Dispatchers.IO) {
+                db.routePoints(row.id) to db.journeySegments(row.id)
+            }
+            detailRoutePoints = detail.first
+            detailSegments = detail.second
+        }
+        AlertDialog(
+            onDismissRequest = { detailTarget = null },
+            title = { Text(row.name) },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    LiveMap(detailRoutePoints, false, language, Modifier.fillMaxWidth().height(190.dp))
+                    Text(tr("Mulai", "Started", language) + ": " +
+                        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(row.startedAt)))
+                    row.endedAt?.let {
+                        Text(tr("Selesai", "Finished", language) + ": " +
+                            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)))
+                    }
+                    Text(modeName(row.mode, language))
+                    Text(tr("Segmen perjalanan", "Journey segments", language), fontWeight = FontWeight.SemiBold)
+                    detailSegments.forEachIndexed { index, segment ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("${index + 1}. ${modeName(segment.mode, language)}", fontWeight = FontWeight.Medium)
+                            Text(
+                                tr("Mulai", "Start", language) + ": " +
+                                    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(segment.startedAt)),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            segment.endedAt?.let { endedAt ->
+                                Text(
+                                    tr("Selesai", "End", language) + ": " +
+                                        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(endedAt)),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
+                    }
+                    Text(if (row.isImported) tr("Sumber: file GPX impor", "Source: imported GPX file", language) else tr("Sumber: rekaman GPS MTrack", "Source: MTrack GPS recording", language))
+                    Text(tr("Jarak", "Distance", language) + ": " + distanceText(row.distanceM, units))
+                    Text(tr("Durasi total", "Total duration", language) + ": " + formatDuration(row.totalMs))
+                    Text(tr("Waktu bergerak", "Moving time", language) + ": " + formatDuration(row.movingMs))
+                    Text(tr("Waktu berhenti", "Stopped time", language) + ": " + formatDuration(row.stoppedMs))
+                    Text(tr("Waktu jeda", "Paused time", language) + ": " + formatDuration(row.pausedMs))
+                    Text(tr("Rata-rata saat bergerak", "Moving average", language) + ": " +
+                        (row.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—"))
+                    Text(tr("Rata-rata total", "Total average", language) + ": " +
+                        (row.averageSpeedTotalMps?.let { speedText(it, units) } ?: "—"))
+                    Text(tr("Kecepatan maksimum", "Maximum speed", language) + ": " +
+                        (row.maxSpeedMps?.let { speedText(it, units) } ?: "—"))
+                    Text(tr("Total tanjakan", "Elevation gain", language) + ": " +
+                        (row.elevationGainM?.let { elevationText(it, units) } ?: "—"))
+                    Text(tr("Estimasi kalori", "Calories estimate", language) + ": " +
+                        (row.caloriesEstimate?.let { "%.0f kcal".format(Locale.US, it) } ?: tr("Tidak tersedia", "Unavailable", language)))
+                    Text(tr("Titik awal", "Start point", language) + ": " +
+                        if (row.startLatitude != null && row.startLongitude != null)
+                            "%.5f, %.5f".format(Locale.US, row.startLatitude, row.startLongitude) else "—")
+                    Text(tr("Titik akhir", "End point", language) + ": " +
+                        if (row.endLatitude != null && row.endLongitude != null)
+                            "%.5f, %.5f".format(Locale.US, row.endLatitude, row.endLongitude) else "—")
+                    if (row.note.isNotBlank()) Text(tr("Catatan", "Notes", language) + ": " + row.note)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { detailTarget = null }) { Text(tr("Tutup", "Close", language)) }
+            }
+        )
+    }
+
+    editing?.let { row ->
+        AlertDialog(
+            onDismissRequest = { editing = null },
+            title = { Text(if (editNoteMode) tr("Catatan perjalanan", "Journey notes", language) else tr("Ubah nama perjalanan", "Rename journey", language)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!editNoteMode) {
+                        OutlinedTextField(value = editName, onValueChange = { editName = it.take(80) }, label = { Text(tr("Nama", "Name", language)) }, singleLine = true)
+                    }
+                    OutlinedTextField(value = editNote, onValueChange = { editNote = it.take(2_000) }, label = { Text(tr("Catatan", "Notes", language)) }, minLines = 3)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            if (editNoteMode) db.updateNote(row.id, editNote) else db.renameJourney(row.id, editName)
+                        }
+                        editing = null
+                        reload()
+                    }
+                }) { Text(tr("Simpan", "Save", language)) }
+            },
+            dismissButton = { TextButton(onClick = { editing = null }) { Text(tr("Batal", "Cancel", language)) } }
+        )
+    }
+
+    if (confirmDeleteAll) {
+        AlertDialog(
+            onDismissRequest = { confirmDeleteAll = false },
+            title = { Text(tr("Hapus semua perjalanan?", "Delete all journeys?", language)) },
+            text = {
+                Text(tr(
+                    "Semua riwayat, rute GPS, dan segmen perjalanan di perangkat akan dihapus. Pengaturan aplikasi tidak akan berubah.",
+                    "All journey history, GPS routes, and journey segments on this device will be deleted. App settings will remain unchanged.",
+                    language
+                ))
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        val hasActiveJourney = withContext(Dispatchers.IO) { db.activeJourney() != null }
+                        if (hasActiveJourney) {
+                            Toast.makeText(context, tr("Selesaikan atau buang perjalanan aktif terlebih dahulu.", "Finish or discard the active journey first.", language), Toast.LENGTH_LONG).show()
+                        } else {
+                            withContext(Dispatchers.IO) { db.deleteAllJourneys() }
+                            rows.clear()
+                            selected.clear()
+                            detailTarget = null
+                            pendingDelete = null
+                            Toast.makeText(context, tr("Semua perjalanan dihapus.", "All journeys deleted.", language), Toast.LENGTH_SHORT).show()
+                        }
+                        confirmDeleteAll = false
+                    }
+                }) { Text(tr("Hapus semua", "Delete all", language)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteAll = false }) { Text(tr("Batal", "Cancel", language)) }
+            }
+        )
+    }
+
+    pendingDelete?.let { row ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text(tr("Hapus perjalanan?", "Delete journey?", language)) },
+            text = { Text(tr("Data rute dan statistik perjalanan ini akan dihapus dari perangkat.", "This journey's route and statistics will be deleted from this device.", language)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        withContext(Dispatchers.IO) { db.deleteJourney(row.id) }
+                        pendingDelete = null
+                        reload()
+                    }
+                }) { Text(tr("Hapus", "Delete", language)) }
+            },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text(tr("Batal", "Cancel", language)) } }
+        )
+    }
+}
+
+@Composable
+private fun StatisticsScreen(db: JourneyDatabase, ui: TrackingUiState, language: String, units: String) {
+    val rows = remember { mutableStateListOf<id.morepp.mtrack.data.JourneyRecord>() }
+    LaunchedEffect(db) {
+        while (true) {
+            val latestRows = withContext(Dispatchers.IO) { db.recentJourneys(500) }
+            rows.clear()
+            rows.addAll(latestRows)
+            delay(30_000)
+        }
+    }
+    val distance = rows.sumOf { it.distanceM }
+    val duration = rows.sumOf { it.totalMs }
+    val moving = rows.sumOf { it.movingMs }
+    val latest = rows.firstOrNull()
+    var samples by remember { mutableStateOf<List<id.morepp.mtrack.data.JourneySample>>(emptyList()) }
+    LaunchedEffect(latest?.id, latest?.totalMs, latest?.endedAt) {
+        val latestId = latest?.id
+        samples = if (latestId == null) emptyList() else withContext(Dispatchers.IO) {
+            downsampleSamples(
+                db.exportSamples(latestId).filter { sample ->
+                    sample.validationStatus == "accepted" || sample.validationStatus == "imported"
+                },
+                2_000
+            )
+        }
+    }
+    val speedGraph = remember(samples) {
+        val values = mutableListOf<Double>()
+        val breaks = mutableSetOf<Int>()
+        samples.zipWithNext().forEach { (a, b) ->
+            if (b.routeBreakBefore) return@forEach
+            val deltaMs = if (a.validationStatus == "imported" || b.validationStatus == "imported")
+                b.timestampMs - a.timestampMs else b.elapsedRealtimeMs - a.elapsedRealtimeMs
+            val elapsedSeconds = deltaMs / 1_000.0
+            if (elapsedSeconds > 0.0) {
+                val lat1 = Math.toRadians(a.latitude)
+                val lat2 = Math.toRadians(b.latitude)
+                val dLat = Math.toRadians(b.latitude - a.latitude)
+                val dLon = Math.toRadians(b.longitude - a.longitude)
+                val h = kotlin.math.sin(dLat / 2).let { it * it } +
+                    kotlin.math.cos(lat1) * kotlin.math.cos(lat2) * kotlin.math.sin(dLon / 2).let { it * it }
+                val speed = (2 * 6_371_000.0 * kotlin.math.asin(kotlin.math.sqrt(h.coerceIn(0.0, 1.0))) / elapsedSeconds) * 3.6
+                if (speed.isFinite() && speed >= 0.0) {
+                    if (a.routeBreakBefore) breaks += values.size
+                    values += speed
+                }
+            }
+        }
+        values.toList() to breaks.toSet()
+    }
+    val speedValues = speedGraph.first
+    val elevationGraph = remember(samples) {
+        val values = mutableListOf<Double>()
+        val breaks = mutableSetOf<Int>()
+        var pendingBreak = false
+        samples.forEach { sample ->
+            if (sample.routeBreakBefore) pendingBreak = true
+            val altitude = sample.altitudeM?.takeIf { it.isFinite() } ?: return@forEach
+            if (pendingBreak) breaks += values.size
+            values += altitude
+            pendingBreak = false
+        }
+        values.toList() to breaks.toSet()
+    }
+    val elevationValues = elevationGraph.first
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(tr("Statistik", "Statistics", language), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Metric(tr("Jumlah perjalanan", "Journeys", language), rows.size.toString(), Modifier.fillMaxWidth())
+        Metric(tr("Total jarak", "Total distance", language), distanceText(distance, units), Modifier.fillMaxWidth())
+        Metric(tr("Total durasi", "Total duration", language), formatDuration(duration), Modifier.fillMaxWidth())
+        Metric(tr("Waktu bergerak", "Moving time", language), formatDuration(moving), Modifier.fillMaxWidth())
+        Divider()
+        Text(tr("Sesi saat ini", "Current session", language), fontWeight = FontWeight.SemiBold)
+        Metric(tr("Jarak aktif", "Current distance", language), distanceText(ui.distanceM, units), Modifier.fillMaxWidth())
+        Metric(tr("Durasi aktif", "Current duration", language), formatDuration(ui.totalMs), Modifier.fillMaxWidth())
+        Divider()
+        Text(tr("Perjalanan terbaru", "Latest journey", language), fontWeight = FontWeight.SemiBold)
+        if (latest == null) {
+            Text(tr("Belum ada perjalanan tersimpan.", "No saved journeys yet.", language), style = MaterialTheme.typography.bodySmall)
+        } else {
+            Text(latest.name, fontWeight = FontWeight.SemiBold)
+            Metric(tr("Kecepatan rata-rata saat bergerak", "Average moving speed", language),
+                latest.averageSpeedMovingMps?.let { speedText(it, units) } ?: "—", Modifier.fillMaxWidth())
+            Metric(tr("Kecepatan rata-rata total", "Average total speed", language),
+                latest.averageSpeedTotalMps?.let { speedText(it, units) } ?: "—", Modifier.fillMaxWidth())
+            Metric(tr("Kecepatan maksimum", "Maximum speed", language),
+                latest.maxSpeedMps?.let { speedText(it, units) } ?: "—", Modifier.fillMaxWidth())
+            Text(tr("Grafik kecepatan · perjalanan terbaru", "Speed graph · latest journey", language), fontWeight = FontWeight.SemiBold)
+            if (speedValues.size >= 2) MiniLineGraph(speedValues, speedGraph.second) else Text(tr("Data kecepatan tidak tersedia.", "Speed data unavailable.", language), style = MaterialTheme.typography.bodySmall)
+            Text(tr("Grafik elevasi · perjalanan terbaru", "Elevation graph · latest journey", language), fontWeight = FontWeight.SemiBold)
+            if (elevationValues.size >= 2) MiniLineGraph(elevationValues, elevationGraph.second) else Text(tr("Data elevasi tidak tersedia.", "Elevation data unavailable.", language), style = MaterialTheme.typography.bodySmall)
+            Metric(tr("Total tanjakan", "Elevation gain", language),
+                latest.elevationGainM?.let { elevationText(it, units) } ?: "—", Modifier.fillMaxWidth())
+            Metric(
+                tr("Estimasi kalori", "Calories estimate", language),
+                latest.caloriesEstimate?.let { "%.0f kcal".format(Locale.US, it) } ?: tr("Tidak tersedia", "Unavailable", language),
+                Modifier.fillMaxWidth()
+            )
+            Text(tr("Perkiraan kasar berdasarkan moda dan durasi dengan profil referensi umum, bukan pengukuran personal atau medis.",
+                "A rough estimate based on mode and duration using a generic reference profile, not a personal or medical measurement.", language),
+                style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun MiniLineGraph(values: List<Double>, breakBeforeIndices: Set<Int> = emptySet()) {
+    Canvas(Modifier.fillMaxWidth().height(116.dp)) {
+        if (values.size < 2) return@Canvas
+        val minValue = values.minOrNull() ?: return@Canvas
+        val maxValue = values.maxOrNull() ?: return@Canvas
+        val range = (maxValue - minValue).takeIf { it > 0.000001 } ?: 1.0
+        val path = Path()
+        values.forEachIndexed { index, value ->
+            val x = size.width * index / (values.size - 1).toFloat()
+            val y = size.height - ((value - minValue) / range).toFloat() * (size.height - 8.dp.toPx()) - 4.dp.toPx()
+            if (index == 0 || index in breakBeforeIndices) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        drawLine(Color.Gray.copy(alpha = 0.35f), Offset(0f, size.height - 1f), Offset(size.width, size.height - 1f), 1.dp.toPx())
+        drawPath(path, Red, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
+    }
+}
+
+@Composable
+private fun SettingsScreen(
+    language: String,
+    theme: String,
+    units: String,
+    keepScreenOn: Boolean,
+    tts: Boolean,
+    ttsIntervalMinutes: Int,
+    ttsLanguage: String,
+    ttsAnnouncePause: Boolean,
+    ttsDuration: Boolean,
+    ttsDistance: Boolean,
+    ttsCurrentSpeed: Boolean,
+    ttsAverageSpeed: Boolean,
+    gpsProfile: String,
+    autoPause: Boolean,
+    autoResume: Boolean,
+    onLanguage: (String) -> Unit,
+    onTheme: (String) -> Unit,
+    onUnits: (String) -> Unit,
+    onKeepScreenOn: (Boolean) -> Unit,
+    onTts: (Boolean) -> Unit,
+    onTtsIntervalMinutes: (Int) -> Unit,
+    onTtsLanguage: (String) -> Unit,
+    onTtsAnnouncePause: (Boolean) -> Unit,
+    onTtsDuration: (Boolean) -> Unit,
+    onTtsDistance: (Boolean) -> Unit,
+    onTtsCurrentSpeed: (Boolean) -> Unit,
+    onTtsAverageSpeed: (Boolean) -> Unit,
+    onGpsProfile: (String) -> Unit,
+    onAutoPause: (Boolean) -> Unit,
+    onAutoResume: (Boolean) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    var gpsExpanded by remember { mutableStateOf(false) }
+    val settingsContext = LocalContext.current
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(tr("Pengaturan", "Settings", language), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Card {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(tr("Bahasa aplikasi", "App language", language), fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { onLanguage("id") }) { Text(if (language == "id") "✓ Indonesia" else "Indonesia") }
+                    OutlinedButton(onClick = { onLanguage("en") }) { Text(if (language == "en") "✓ English" else "English") }
+                }
+                Divider()
+                Text(tr("Tema", "Theme", language), fontWeight = FontWeight.SemiBold)
+                Box {
+                    OutlinedButton(onClick = { expanded = true }) {
+                        Text(when (theme) { "dark" -> tr("Gelap", "Dark", language); "light" -> tr("Terang", "Light", language); else -> tr("Ikuti sistem", "System", language) })
+                    }
+                    DropdownMenu(expanded, { expanded = false }) {
+                        listOf("system", "dark", "light").forEach { value ->
+                            val label = when (value) {
+                                "system" -> tr("Ikuti sistem", "System", language)
+                                "dark" -> tr("Gelap", "Dark", language)
+                                else -> tr("Terang", "Light", language)
+                            }
+                            DropdownMenuItem(text = { Text(label) }, onClick = { onTheme(value); expanded = false })
+                        }
+                    }
+                }
+                Divider()
+                Text(tr("Satuan", "Units", language), fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { onUnits("metric") }) { Text(if (units == "metric") "✓ Metric" else "Metric") }
+                    OutlinedButton(onClick = { onUnits("imperial") }) { Text(if (units == "imperial") "✓ Imperial" else "Imperial") }
+                }
+                SettingSwitch(tr("Layar tetap menyala saat aplikasi terbuka", "Keep screen on while app is open", language), keepScreenOn, onKeepScreenOn)
+                Text(tr("Dapat meningkatkan konsumsi baterai.", "May increase battery consumption.", language), style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = {
+                    val intent = Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${settingsContext.packageName}"))
+                    settingsContext.startActivity(intent)
+                }) { Text(tr("Bantuan pengaturan baterai aplikasi", "Open app battery settings", language)) }
+                Divider()
+                Text(tr("Akurasi GPS", "GPS accuracy", language), fontWeight = FontWeight.SemiBold)
+                Box {
+                    OutlinedButton(onClick = { gpsExpanded = true }) {
+                        Text(if (gpsProfile == "high_accuracy") tr("Akurasi tinggi", "High accuracy", language) else tr("Seimbang", "Balanced", language))
+                    }
+                    DropdownMenu(gpsExpanded, { gpsExpanded = false }) {
+                        DropdownMenuItem(text = { Text(tr("Seimbang", "Balanced", language)) }, onClick = { onGpsProfile("balanced"); gpsExpanded = false })
+                        DropdownMenuItem(text = { Text(tr("Akurasi tinggi", "High accuracy", language)) }, onClick = { onGpsProfile("high_accuracy"); gpsExpanded = false })
+                    }
+                }
+                Text(tr("Akurasi tinggi dapat menggunakan lebih banyak baterai.", "High accuracy may use more battery.", language), style = MaterialTheme.typography.bodySmall)
+                Divider()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("Jeda otomatis", "Auto Pause", language), fontWeight = FontWeight.SemiBold)
+                        Text(tr("Jeda otomatis ketika berhenti.", "Pause automatically when stationary.", language), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(checked = autoPause, onCheckedChange = onAutoPause)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("Lanjut otomatis", "Auto Resume", language), fontWeight = FontWeight.SemiBold)
+                        Text(tr("Lanjutkan setelah pergerakan terdeteksi konsisten.", "Resume after consistent movement is detected.", language), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(checked = autoResume, onCheckedChange = onAutoResume)
+                }
+                Divider()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("Teks ke Suara", "Text-to-Speech", language), fontWeight = FontWeight.SemiBold)
+                        Text(tr("Pengumuman suara setiap menit", "Voice updates every minute", language), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(checked = tts, onCheckedChange = onTts)
+                }
+                Text(tr("Frekuensi pengumuman", "Announcement frequency", language), fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(1, 2, 5).forEach { minutes ->
+                        OutlinedButton(onClick = { onTtsIntervalMinutes(minutes) }) {
+                            Text(if (ttsIntervalMinutes == minutes) "✓ ${minutes}m" else "${minutes}m")
+                        }
+                    }
+                }
+                Text(tr("Bahasa suara", "Voice language", language), fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(onClick = { onTtsLanguage("app") }) { Text(if (ttsLanguage == "app") "✓ App" else "App") }
+                    OutlinedButton(onClick = { onTtsLanguage("id") }) { Text(if (ttsLanguage == "id") "✓ ID" else "ID") }
+                    OutlinedButton(onClick = { onTtsLanguage("en") }) { Text(if (ttsLanguage == "en") "✓ EN" else "EN") }
+                }
+                val ttsContext = LocalContext.current
+                TextButton(onClick = {
+                    val audioManager = ttsContext.getSystemService(AudioManager::class.java)
+                    val focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                        .setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                .build()
+                        )
+                        .setOnAudioFocusChangeListener { }
+                        .build()
+                    var testEngine: TextToSpeech? = null
+                    testEngine = TextToSpeech(ttsContext) { status ->
+                        val engine = testEngine
+                        if (status == TextToSpeech.SUCCESS && engine != null) {
+                            val locale = when (ttsLanguage) {
+                                "en" -> Locale.US
+                                "id" -> Locale("id", "ID")
+                                else -> if (language == "en") Locale.US else Locale("id", "ID")
+                            }
+                            val availability = engine.setLanguage(locale)
+                            if (availability >= TextToSpeech.LANG_AVAILABLE &&
+                                audioManager.requestAudioFocus(focusRequest) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+                            ) {
+                                engine.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                                    override fun onStart(utteranceId: String?) = Unit
+                                    override fun onDone(utteranceId: String?) {
+                                        audioManager.abandonAudioFocusRequest(focusRequest)
+                                        engine.shutdown()
+                                    }
+                                    @Deprecated("Deprecated in Java")
+                                    override fun onError(utteranceId: String?) {
+                                        audioManager.abandonAudioFocusRequest(focusRequest)
+                                        engine.shutdown()
+                                    }
+                                })
+                                engine.speak(
+                                    if (locale.language == "en") "MTrack voice test. Your journey data stays on this device."
+                                    else "Tes suara MTrack. Data perjalanan tersimpan di perangkat ini.",
+                                    TextToSpeech.QUEUE_FLUSH, null, "mtrack-test-voice"
+                                )
+                            } else {
+                                audioManager.abandonAudioFocusRequest(focusRequest)
+                                Toast.makeText(ttsContext, tr("Bahasa suara atau fokus audio tidak tersedia.", "Voice language or audio focus is unavailable.", language), Toast.LENGTH_LONG).show()
+                                engine.shutdown()
+                            }
+                        } else {
+                            engine?.shutdown()
+                            Toast.makeText(ttsContext, tr("Text-to-Speech tidak tersedia.", "Text-to-Speech is unavailable.", language), Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }) { Text(tr("Uji suara", "Test voice", language)) }
+                Text(tr("Informasi yang dibacakan", "Spoken information", language), fontWeight = FontWeight.SemiBold)
+                SettingSwitch(tr("Durasi", "Duration", language), ttsDuration, onTtsDuration)
+                SettingSwitch(tr("Jarak", "Distance", language), ttsDistance, onTtsDistance)
+                SettingSwitch(tr("Kecepatan saat ini", "Current speed", language), ttsCurrentSpeed, onTtsCurrentSpeed)
+                SettingSwitch(tr("Kecepatan rata-rata", "Average speed", language), ttsAverageSpeed, onTtsAverageSpeed)
+                SettingSwitch(tr("Umumkan jeda dan lanjutkan", "Announce pause and resume", language), ttsAnnouncePause, onTtsAnnouncePause)
+            }
+        }
+        Text(tr("MTrack menyimpan perjalanan di perangkat. Tidak perlu akun dan tidak mengunggah riwayat lokasi.",
+            "MTrack stores journeys on this device. No account and no location-history uploads.", language))
+        Text("MTrack 0.1.0 · Morepp", style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun SettingSwitch(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+private fun modeNames(language: String) = if (language == "en")
+    listOf("Walking", "Running", "Bicycle", "Motorcycle", "Car", "Bus", "Train", "Other")
+else listOf("Jalan kaki", "Lari", "Sepeda", "Sepeda motor", "Mobil", "Bus", "Kereta", "Lainnya")
+
+private fun modeName(mode: Int, language: String) = modeNames(language).getOrElse(mode) { modeNames(language).last() }
+private fun downsampleSamples(
+    samples: List<id.morepp.mtrack.data.JourneySample>,
+    maximum: Int
+): List<id.morepp.mtrack.data.JourneySample> {
+    val safeMaximum = maximum.coerceAtLeast(2)
+    if (samples.size <= safeMaximum) return samples
+    val lastIndex = samples.lastIndex
+    val required = samples.indices.filter { it == 0 || it == lastIndex || samples[it].routeBreakBefore }
+    val keptRequired = if (required.size <= safeMaximum) {
+        required
+    } else {
+        List(safeMaximum) { index ->
+            required[(index * required.lastIndex / (safeMaximum - 1.0)).toInt().coerceIn(0, required.lastIndex)]
+        }.distinct()
+    }
+    val remaining = (safeMaximum - keptRequired.size).coerceAtLeast(0)
+    val candidates = samples.indices.filterNot { it in keptRequired }
+    val extras = if (remaining == 0 || candidates.isEmpty()) emptyList() else {
+        List(remaining) { index ->
+            candidates[(index * candidates.lastIndex / (remaining - 1.0).coerceAtLeast(1.0)).toInt().coerceIn(0, candidates.lastIndex)]
+        }
+    }
+    return (keptRequired + extras).distinct().sorted().take(safeMaximum).map(samples::get)
+}
+
+private fun distanceText(meters: Double, units: String): String =
+    if (units == "imperial") "%.2f mi".format(Locale.US, meters / 1_609.344)
+    else "%.2f km".format(Locale.US, meters / 1_000.0)
+
+private fun speedText(metersPerSecond: Double, units: String): String =
+    if (units == "imperial") "%.1f mph".format(Locale.US, metersPerSecond * 2.236936)
+    else "%.1f km/h".format(Locale.US, metersPerSecond * 3.6)
+
+private fun elevationText(meters: Double, units: String): String =
+    if (units == "imperial") "%.0f ft".format(Locale.US, meters * 3.28084)
+    else "%.0f m".format(Locale.US, meters)
+
+private fun gpsStatusLabel(status: Int, language: String) = when (status) {
+    -1 -> tr("Tidak aktif", "Not active", language)
+    1 -> tr("Baik", "Good", language)
+    2 -> tr("Lemah", "Weak", language)
+    3 -> tr("Tidak tersedia", "Unavailable", language)
+    else -> tr("Mencari sinyal", "Acquiring", language)
+}
+private fun statusLabel(status: Int, language: String) = when (status) {
+    1 -> tr("MEREKAM", "TRACKING", language)
+    2 -> tr("DIJEDA", "PAUSED", language)
+    3 -> tr("JEDA OTOMATIS", "AUTO PAUSED", language)
+    4 -> tr("SELESAI", "FINISHED", language)
+    else -> tr("SIAP", "READY", language)
+}
+private fun statusColor(status: Int) = when (status) {
+    1 -> Color(0xFF43A047)
+    2, 3 -> Color(0xFFFFA000)
+    4 -> Color(0xFF78909C)
+    else -> Red
+}
+private fun formatDuration(ms: Long): String {
+    val seconds = ms.coerceAtLeast(0) / 1_000
+    return "%02d:%02d:%02d".format(seconds / 3_600, (seconds % 3_600) / 60, seconds % 60)
+}
+private fun tr(id: String, en: String, language: String) = if (language == "en") en else id

@@ -1,0 +1,17 @@
+[package]
+name = "mtrack-ffi"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+jni = "0.21.1"
+mtrack-journey-engine = { path = "../journey-engine" }
+mtrack-gps-engine = { path = "../gps-engine" }
+
+[lints]
+workspace = true

@@ -39,6 +39,7 @@ pub struct LocationSample {
     pub latitude_deg: f64,
     pub longitude_deg: f64,
     pub timestamp_epoch_ms: i64,
+    pub elapsed_realtime_ms: u64,
     pub horizontal_accuracy_m: Option<f64>,
     pub reported_speed_mps: Option<f64>,
 }
@@ -51,6 +52,7 @@ pub enum RejectionReason {
     AccuracyTooLow,
     DuplicatePoint,
     ImplausibleMovement,
+    JourneyPaused,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -122,13 +124,13 @@ impl GpsFilter {
         };
 
         if !is_valid_coordinate(previous.latitude_deg, previous.longitude_deg)
-            || current.timestamp_epoch_ms <= previous.timestamp_epoch_ms
+            || current.elapsed_realtime_ms <= previous.elapsed_realtime_ms
         {
             return SampleDecision::Rejected(RejectionReason::InvalidTimestamp);
         }
 
-        let delta_ms = current.timestamp_epoch_ms - previous.timestamp_epoch_ms;
-        if delta_ms < self.config.minimum_time_delta_ms {
+        let delta_ms = current.elapsed_realtime_ms - previous.elapsed_realtime_ms;
+        if delta_ms < self.config.minimum_time_delta_ms as u64 {
             return SampleDecision::Rejected(RejectionReason::InvalidTimestamp);
         }
 
@@ -198,6 +200,7 @@ mod tests {
             latitude_deg: lat,
             longitude_deg: lon,
             timestamp_epoch_ms: timestamp_ms,
+            elapsed_realtime_ms: timestamp_ms as u64,
             horizontal_accuracy_m: Some(5.0),
             reported_speed_mps: None,
         }
@@ -270,9 +273,20 @@ mod tests {
     }
 
     #[test]
-    fn rejects_out_of_order_timestamp() {
-        let previous = sample(-7.0, 112.0, 2_000);
-        let current = sample(-7.000_1, 112.0, 1_000);
+    fn accepts_wall_clock_adjustment_when_monotonic_time_advances() {
+        let previous = sample(0.0, 0.0, 2_000);
+        let mut current = sample(0.0, 0.000_01, 1_000);
+        current.elapsed_realtime_ms = 3_000;
+        let decision =
+            GpsFilter::default().evaluate(Some(previous), current, TransportMode::Walking);
+        assert!(matches!(decision, SampleDecision::Accepted { .. }));
+    }
+
+    #[test]
+    fn rejects_out_of_order_monotonic_timestamp() {
+        let previous = sample(-7.0, 112.0, 1_000);
+        let mut current = sample(-7.000_1, 112.0, 3_000);
+        current.elapsed_realtime_ms = 500;
         let decision = GpsFilter::default().evaluate(Some(previous), current, TransportMode::Car);
         assert_eq!(
             decision,
