@@ -18,6 +18,7 @@ This document separates code implementation from verified behavior. A feature is
 - [x] Tracking commands, GPS callbacks, Rust engine operations, and SQLite writes are serialized on a dedicated service HandlerThread rather than the Android main thread.
 - [x] Balanced and High Accuracy GPS profiles with adaptive 1–7 second sampling cadence based on motion and auto-pause state; manual pause removes GPS callbacks and stationary detection retains zero minimum-distance filtering.
 - [x] GPS state labels: Acquiring, Good, Weak, Unavailable.
+- [x] Live dashboard displays current speed, moving-time average speed, total-duration average speed, and maximum speed; moving and total averages are persisted separately. Widgets and notification retain the moving-average field.
 - [x] Ongoing notification with journey status, duration, distance, current/average speed, Pause/Resume, Stop, and app-open action.
 - [x] Notification Stop opens the same explicit confirmation flow as the dashboard; cancelling does not stop the active journey.
 - [x] TTS with configurable 1/2/5-minute frequency, language, spoken fields, pause announcements, test voice, and transient audio-focus ducking; automatic speech requires granted audio focus and a supported selected locale, and releases focus on completion, interruption, or error.
