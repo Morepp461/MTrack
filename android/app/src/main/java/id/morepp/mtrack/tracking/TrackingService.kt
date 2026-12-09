@@ -164,7 +164,7 @@ class TrackingService : Service(), LocationListener {
         routeBreakBeforeNextSample = false
         tracking = true
         lastGpsFixElapsedMs = 0L
-         lastTtsEvaluationElapsedMs = lastGpsFixElapsedMs
+        lastTtsEvaluationElapsedMs = SystemClock.elapsedRealtime()
         lastTtsAnnouncementElapsedMs = 0L
         TrackingState.setGpsStatus(this, GPS_ACQUIRING)
         engine.nativeSnapshot()?.let {
@@ -218,8 +218,8 @@ class TrackingService : Service(), LocationListener {
         journeyId = id
         routeBreakBeforeNextSample = true
         tracking = true
-        lastGpsFixElapsedMs = SystemClock.elapsedRealtime()
-        lastTtsEvaluationElapsedMs = lastGpsFixElapsedMs
+        lastGpsFixElapsedMs = 0L
+        lastTtsEvaluationElapsedMs = SystemClock.elapsedRealtime()
         TrackingState.setGpsStatus(this, GPS_ACQUIRING)
         engine.nativeSnapshot()?.let {
             if (!persistSnapshot(it)) return
