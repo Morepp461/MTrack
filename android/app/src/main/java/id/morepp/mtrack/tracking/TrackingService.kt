@@ -114,19 +114,19 @@ class TrackingService : Service(), LocationListener {
         // Serialize commands with GPS callbacks and keep SQLite/Rust work off the main thread.
         handler.post {
             when (command.action) {
-                ACTION_START -> startJourney(command.getIntExtra(EXTRA_MODE, RustJourneyEngine.MODE_WALKING), command.getStringExtra(EXTRA_TITLE).orEmpty())
+                ACTION_START -> startJourney(command.getIntExtra(EXTRA_MODE, RustJourneyEngine.MODE_WALKING), command.getStringExtra(EXTRA_TITLE).orEmpty(), command.getStringExtra(EXTRA_CUSTOM_MODE).orEmpty())
                 ACTION_RECOVER -> recoverJourney(command.getLongExtra(EXTRA_JOURNEY_ID, -1L))
                 ACTION_UPDATE_SETTINGS -> updateTrackingSettings()
                 ACTION_PAUSE -> pauseJourney()
                 ACTION_RESUME -> resumeJourney()
                 ACTION_STOP -> stopJourney()
-                ACTION_CHANGE_MODE -> changeMode(command.getIntExtra(EXTRA_MODE, mode))
+                ACTION_CHANGE_MODE -> changeMode(command.getIntExtra(EXTRA_MODE, mode), command.getStringExtra(EXTRA_CUSTOM_MODE).orEmpty())
             }
         }
         return START_NOT_STICKY
     }
 
-    private fun startJourney(selectedMode: Int, journeyTitle: String) {
+    private fun startJourney(selectedMode: Int, journeyTitle: String, customModeName: String) {
         if (!hasLocationPermission()) {
             stopSelf()
             return
@@ -145,7 +145,7 @@ class TrackingService : Service(), LocationListener {
 
         updateTrackingSettings()
         journeyId = try {
-            database.createJourney(mode, journeyTitle)
+            database.createJourney(mode, journeyTitle, customModeName)
         } catch (error: Exception) {
             Log.e(TAG, "Unable to create journey", error)
             val message = if (preferredLocale().language == "en") "Storage unavailable. Free space and try again." else "Penyimpanan tidak tersedia. Kosongkan ruang lalu coba lagi."
@@ -255,14 +255,14 @@ class TrackingService : Service(), LocationListener {
         }
     }
 
-    private fun changeMode(nextMode: Int) {
+    private fun changeMode(nextMode: Int, customModeName: String) {
         if (!tracking) return
         val normalized = nextMode.coerceIn(0, 7)
         if (normalized == mode) return
         if (engine.nativeChangeMode(normalized, System.currentTimeMillis(), SystemClock.elapsedRealtime())) {
             mode = normalized
             try {
-                database.changeMode(journeyId, mode)
+                database.changeMode(journeyId, mode, customModeName)
                 routeBreakBeforeNextSample = true
             } catch (error: Exception) {
                 Log.e(TAG, "Unable to persist transport mode change", error)
@@ -746,6 +746,7 @@ class TrackingService : Service(), LocationListener {
         const val ACTION_CHANGE_MODE = "id.morepp.mtrack.action.CHANGE_MODE"
         const val EXTRA_MODE = "mode"
         const val EXTRA_TITLE = "journey_title"
+        const val EXTRA_CUSTOM_MODE = "custom_mode_name"
         const val EXTRA_JOURNEY_ID = "journey_id"
         private const val PREFS = "mtrack_tracking"
         private const val CHANNEL_ID = "mtrack_tracking"
