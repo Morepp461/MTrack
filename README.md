@@ -13,12 +13,12 @@ MTrack is an offline-first Android GPS journey tracker built from the Smart GPS 
 ## Current source capabilities
 
 - Eight transport modes and multi-mode journey segments.
-- GPS foreground service, balanced/high-accuracy profiles, GPS signal status, and notification controls.
+- GPS foreground service on a dedicated worker thread, adaptive Balanced/High Accuracy sampling, GPS signal status, and notification controls.
 - Manual and automatic pause/resume with separate moving, stopped, and paused time.
-- Minute-based TTS with language/field/pause settings and audio-focus ducking request.
+- Configurable 1/2/5-minute TTS with language/field/pause settings; playback requires supported device voice and granted transient audio focus.
 - Local journey history, route detail, rename, notes, delete, comparison, and sharing.
 - OpenStreetMap live basemap, GPX import/export, CSV export, PDF report, shareable PNG image.
-- Speed/elevation graphs, mode-weighted rough calorie estimates, separate small/large home-screen widgets, Battery Saver warning, and battery settings help.
+- Live moving-time and total-duration average speed, speed/elevation graphs, mode-weighted rough calorie estimates, separate small/large home-screen widgets, Battery Saver warning, and battery settings help.
 - Interrupted-session recovery prompt that restores a session paused.
 
 ## Repository layout
@@ -32,7 +32,7 @@ MTrack is an offline-first Android GPS journey tracker built from the Smart GPS 
 ## Build requirements
 
 - JDK 17
-- Android SDK Platform 36
+- Android SDK Platform 37 and Build Tools 37.0.0 (targetSdk 36)
 - Android NDK 28.2.13676358
 - Gradle 9.6.0
 - Rust stable
@@ -57,7 +57,7 @@ The debug APK is written to `android/app/build/outputs/apk/debug/`. GitHub Actio
 
 ## Release status
 
-The current branch contains substantial implementation, but it is **not yet declared ready to publish**. Current branch-head Android CI, emulator instrumentation, physical-device GPS/background/recovery tests, signed release build, privacy review, and store declarations remain release gates. A CI debug APK is not a substitute for a signed and physically tested release build.
+The current branch contains substantial implementation, but it is **not yet declared ready to publish**. Current branch-head Android CI, emulator instrumentation, physical-device GPS/background/recovery tests, publisher-signed release build, public privacy-policy contact details, privacy review, and store declarations remain release gates. A CI debug APK is not a substitute for a signed and physically tested release build.
 
 See [Implementation Status](docs/IMPLEMENTATION_STATUS.md), [Roadmap](docs/ROADMAP.md), and [Release Checklist](docs/RELEASE_CHECKLIST.md).
 
