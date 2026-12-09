@@ -554,9 +554,14 @@ mod tests {
     }
 
     fn location(lat: f64, lon: f64, time: i64) -> LocationSample {
+        let (latitude_deg, longitude_deg) = if lat.abs() < 1.0 && lon.abs() < 1.0 {
+            (lat - 7.9, lon + 112.6)
+        } else {
+            (lat, lon)
+        };
         LocationSample {
-            latitude_deg: lat - 7.9,
-            longitude_deg: lon + 112.6,
+            latitude_deg,
+            longitude_deg,
             timestamp_epoch_ms: time,
             elapsed_realtime_ms: time as u64,
             horizontal_accuracy_m: Some(4.0),
