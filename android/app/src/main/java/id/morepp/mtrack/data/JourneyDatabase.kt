@@ -188,7 +188,7 @@ class JourneyDatabase internal constructor(context: Context) :
                 verticalAccuracyM != null && verticalAccuracyM <= 15f
             ) {
                 db.rawQuery(
-                    "SELECT altitude_m,vertical_accuracy_m FROM location_samples WHERE journey_id=? AND validation_status='accepted' AND altitude_m IS NOT NULL ORDER BY elapsed_realtime_ms DESC,id DESC LIMIT 1",
+                    "SELECT altitude_m,vertical_accuracy_m FROM location_samples WHERE journey_id=? AND validation_status='accepted' AND altitude_m IS NOT NULL ORDER BY id DESC LIMIT 1",
                     arrayOf(journeyId.toString())
                 ).use { cursor ->
                     if (cursor.moveToFirst() && !cursor.isNull(1) && cursor.getFloat(1) <= 15f) cursor.getDouble(0) else null
@@ -388,7 +388,7 @@ class JourneyDatabase internal constructor(context: Context) :
     fun routePoints(journeyId: Long, limit: Int = 2_000): List<RoutePoint> {
         val all = mutableListOf<RoutePoint>()
         readableDatabase.rawQuery(
-            "SELECT latitude,longitude FROM location_samples WHERE journey_id=? AND validation_status IN ('accepted','imported') ORDER BY elapsed_realtime_ms ASC,id ASC",
+            "SELECT latitude,longitude FROM location_samples WHERE journey_id=? AND validation_status IN ('accepted','imported') ORDER BY id ASC",
             arrayOf(journeyId.toString())
         ).use { cursor ->
             while (cursor.moveToNext()) all += RoutePoint(cursor.getDouble(0), cursor.getDouble(1))
@@ -407,7 +407,7 @@ class JourneyDatabase internal constructor(context: Context) :
         readableDatabase.rawQuery(
             """SELECT latitude,longitude,timestamp_ms,elapsed_realtime_ms,accuracy_m,
                 vertical_accuracy_m,altitude_m,speed_mps,bearing_deg,validation_status,rejection_reason
-               FROM location_samples WHERE journey_id=? ORDER BY elapsed_realtime_ms ASC""".trimIndent(),
+               FROM location_samples WHERE journey_id=? ORDER BY id ASC""".trimIndent(),
             arrayOf(journeyId.toString())
         ).use { cursor ->
             while (cursor.moveToNext()) samples += JourneySample(
