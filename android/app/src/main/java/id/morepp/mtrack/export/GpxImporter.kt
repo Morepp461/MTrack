@@ -51,6 +51,7 @@ object GpxImporter {
         var currentTag: String? = null
         var inTrackSegment = false
         var firstPointInTrackSegment = false
+        var hasSeenTrackPoint = false
         var event = parser.eventType
         while (event != XmlPullParser.END_DOCUMENT) {
             when (event) {
@@ -74,9 +75,12 @@ object GpxImporter {
                                 ?: error("Invalid GPX longitude")
                             require(lat.isFinite() && lat in -90.0..90.0) { "Latitude is out of range" }
                             require(lon.isFinite() && lon in -180.0..180.0) { "Longitude is out of range" }
-                            val breakBefore = currentTag == "trkpt" && inTrackSegment && firstPointInTrackSegment
+                            val breakBefore = currentTag == "trkpt" && inTrackSegment && firstPointInTrackSegment && hasSeenTrackPoint
                             currentPoint = RawPoint(lat, lon, breakBefore = breakBefore)
-                            if (currentTag == "trkpt" && inTrackSegment) firstPointInTrackSegment = false
+                            if (currentTag == "trkpt" && inTrackSegment) {
+                                firstPointInTrackSegment = false
+                                hasSeenTrackPoint = true
+                            }
                         }
                     }
                 }
