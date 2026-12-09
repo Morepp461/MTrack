@@ -124,6 +124,7 @@ Reference files inspected:
 - [x] Optional journey title field.
 - [x] Multi-mode hint remains visible.
 - [x] Legacy liquid-glass gradient and translucent border treatment is restored on the idle configuration card, active telemetry hero, metric tiles, and live route card.
+- [x] The same legacy glass treatment now covers the bottom navigation, journey-history cards, and settings panel; dashboard and settings text colors follow the selected Light/Dark theme.
 - [x] Full-width red Start Journey action.
 
 ### Active Home state parity checklist
