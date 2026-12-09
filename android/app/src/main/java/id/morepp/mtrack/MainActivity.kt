@@ -1931,8 +1931,8 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
                                 DetailRow(tr("Moda", "Transport mode", language), row.customModeName?.takeIf { row.mode == 7 && it.isNotBlank() } ?: modeName(row.mode, language))
                                 DetailRow(tr("Sumber", "Source", language), sourceLabel)
                                 Text(
-                                    tr("Sampel diterima: ", "Accepted samples: ") + validSamples.size +
-                                        " · " + tr("ditolak: ", "rejected: ") + (detailSamples.size - validSamples.size).coerceAtLeast(0),
+                                    tr("Sampel diterima: ", "Accepted samples: ", language) + validSamples.size +
+                                        " · " + tr("ditolak: ", "rejected: ", language) + (detailSamples.size - validSamples.size).coerceAtLeast(0),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(top = 4.dp)
