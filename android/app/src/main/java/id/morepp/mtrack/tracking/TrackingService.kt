@@ -40,6 +40,7 @@ class TrackingService : Service(), LocationListener {
     private var journeyId = -1L
     private var mode = RustJourneyEngine.MODE_WALKING
     private var tracking = false
+    private var notificationsEnabled = true
     private var routeBreakBeforeNextSample = false
     private var lastGpsFixElapsedMs = 0L
     private var lastTtsAnnouncementElapsedMs = SystemClock.elapsedRealtime()
@@ -80,7 +81,7 @@ class TrackingService : Service(), LocationListener {
                     requestLocationUpdates()
 
                     if (
-                        nowElapsed - lastNotificationUpdateElapsedMs >= MINUTE_MS ||
+                        (notificationsEnabled && nowElapsed - lastNotificationUpdateElapsedMs >= MINUTE_MS) ||
                         speedChanged || gpsStatusChanged
                     ) {
                         updateNotification(values, gpsUnavailable = nextGpsStatus == GPS_UNAVAILABLE)
@@ -306,6 +307,7 @@ class TrackingService : Service(), LocationListener {
     private fun updateTrackingSettings() {
         createNotificationChannel()
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        notificationsEnabled = prefs.getBoolean("notifications_enabled", true)
         engine.nativeConfigure(
             prefs.getBoolean("auto_pause_enabled", true),
             prefs.getBoolean("auto_resume_enabled", true),
