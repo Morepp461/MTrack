@@ -816,7 +816,7 @@ mod tests {
     }
 
     #[test]
-    fn first_gps_fix_does_not_start_moving_from_sensor_speed_alone() {
+    fn first_gps_fix_initializes_moving_state_from_reliable_sensor_speed() {
         let mut engine =
             JourneyEngine::start(config(), TransportMode::Bicycle, 10_000, 100).unwrap();
         let mut first = location(0.0, 0.0, 11_000);
@@ -826,34 +826,41 @@ mod tests {
         assert!(matches!(
             update.decision,
             SampleDecision::Accepted {
-                is_moving_sample: false,
+                segment_distance_m: 0.0,
+                is_moving_sample: true,
                 ..
             }
         ));
         assert_eq!(update.snapshot.moving_duration_ms, 0);
-        assert_eq!(update.snapshot.current_speed_mps, None);
+        assert_eq!(update.snapshot.current_speed_mps, Some(0.72));
     }
 
     #[test]
-    fn stationary_drift_with_sensor_speed_spike_does_not_change_journey_metrics() {
+    fn reliable_sensor_speed_matches_original_validator_when_displacement_exceeds_floor() {
         let mut engine =
             JourneyEngine::start(config(), TransportMode::Bicycle, 10_000, 100).unwrap();
         engine
             .ingest_location(location(0.0, 0.0, 11_000), 1_000)
             .unwrap();
 
-        let mut drift = location(0.0, 0.000_09, 26_000);
-        drift.reported_speed_mps = Some(0.72);
-        let update = engine.ingest_location(drift, 16_000).unwrap();
+        let mut movement = location(0.0, 0.000_09, 26_000);
+        movement.reported_speed_mps = Some(0.72);
+        let update = engine.ingest_location(movement, 16_000).unwrap();
 
-        assert_eq!(
+        assert!(matches!(
             update.decision,
-            SampleDecision::Rejected(mtrack_gps_engine::RejectionReason::StationaryNoiseDrift)
-        );
-        assert_eq!(update.snapshot.total_distance_m, 0.0);
-        assert_eq!(update.snapshot.moving_duration_ms, 0);
-        assert_eq!(update.snapshot.max_speed_mps, None);
-        assert_eq!(update.snapshot.current_speed_mps, Some(0.0));
+            SampleDecision::Accepted {
+                is_moving_sample: true,
+                segment_distance_m,
+                ..
+            } if segment_distance_m > 9.0
+        ));
+        assert!(update.snapshot.total_distance_m > 9.0);
+        assert_eq!(update.snapshot.max_speed_mps, Some(0.72));
+        assert_eq!(update.snapshot.current_speed_mps, Some(0.72));
+
+        let after_one_second = engine.tick(17_000).unwrap();
+        assert_eq!(after_one_second.moving_duration_ms, 1_000);
     }
 
     #[test]
