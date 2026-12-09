@@ -53,6 +53,7 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.CompareArrows
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
@@ -238,7 +239,7 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
                                     when (index) {
                                         0 -> Icon(Icons.Default.MyLocation, contentDescription = label, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(25.dp))
                                         1 -> Icon(Icons.Default.History, contentDescription = label, tint = if (tab == index) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(25.dp))
-                                        2 -> Icon(Icons.Default.Insights, contentDescription = label, tint = if (tab == index) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(25.dp))
+                                        2 -> Icon(Icons.Default.BarChart, contentDescription = label, tint = if (tab == index) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(25.dp))
                                         else -> Icon(Icons.Default.Settings, contentDescription = label, tint = if (tab == index) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(25.dp))
                                     }
                                 }
