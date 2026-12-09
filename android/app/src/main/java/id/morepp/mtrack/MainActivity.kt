@@ -389,38 +389,34 @@ private fun HomeScreen(
     var expanded by remember { mutableStateOf(false) }
     val points = remember { mutableStateListOf<RoutePoint>() }
     var loadedJourneyId by remember { mutableLongStateOf(-1L) }
+    var lastLoadedSampleId by remember { mutableLongStateOf(0L) }
     LaunchedEffect(ui.journeyId, ui.totalMs / 5_000L) {
         when {
             ui.journeyId <= 0 -> {
                 points.clear()
                 loadedJourneyId = -1L
+                lastLoadedSampleId = 0L
             }
             loadedJourneyId != ui.journeyId -> {
-                val route = withContext(Dispatchers.IO) { db.routePoints(ui.journeyId) }
+                val routeDelta = withContext(Dispatchers.IO) { db.routeDelta(ui.journeyId, 0L) }
                 points.clear()
-                points.addAll(route)
+                points.addAll(downsampleRoutePoints(routeDelta.points, 2_000))
                 loadedJourneyId = ui.journeyId
+                lastLoadedSampleId = routeDelta.lastSampleId
             }
             else -> {
-                val latest = withContext(Dispatchers.IO) { db.latestSample(ui.journeyId) }
-                val point = latest?.takeIf {
-                    it.validationStatus == "accepted" || it.validationStatus == "imported"
-                }?.let { RoutePoint(it.latitude, it.longitude, it.routeBreakBefore) }
-                val lastPoint = points.lastOrNull()
-                val isNewPoint = point != null && (
-                    point.breakBefore ||
-                        lastPoint == null ||
-                        lastPoint.latitude != point.latitude ||
-                        lastPoint.longitude != point.longitude
-                    )
-                if (point != null && isNewPoint) {
-                    points.add(point)
+                val routeDelta = withContext(Dispatchers.IO) {
+                    db.routeDelta(ui.journeyId, lastLoadedSampleId)
+                }
+                if (routeDelta.points.isNotEmpty()) {
+                    points.addAll(routeDelta.points)
                     if (points.size > 2_000) {
                         val compact = downsampleRoutePoints(points, 2_000)
                         points.clear()
                         points.addAll(compact)
                     }
                 }
+                lastLoadedSampleId = routeDelta.lastSampleId
             }
         }
     }
