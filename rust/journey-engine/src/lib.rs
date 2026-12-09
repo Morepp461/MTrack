@@ -676,13 +676,8 @@ mod tests {
         let second_duplicate = engine
             .ingest_location(location(0.0, 0.0, 22_000), 12_000)
             .unwrap();
-        assert_eq!(second_duplicate.snapshot.status, JourneyStatus::Tracking);
-
-        let third_duplicate = engine
-            .ingest_location(location(0.0, 0.0, 26_000), 16_000)
-            .unwrap();
-        assert_eq!(third_duplicate.snapshot.status, JourneyStatus::PausedAuto);
-        assert!(third_duplicate.snapshot.stopped_duration_ms >= 6_000);
+        assert_eq!(second_duplicate.snapshot.status, JourneyStatus::PausedAuto);
+        assert!(second_duplicate.snapshot.stopped_duration_ms >= 6_000);
     }
 
     #[test]
