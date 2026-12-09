@@ -393,11 +393,12 @@ mod tests {
     }
 
     #[test]
-    fn walking_displacement_above_original_scaled_accuracy_floor_counts_as_movement() {
+    fn walking_displacement_above_scaled_but_below_full_accuracy_floor_counts_as_movement() {
         let previous = sample(0.0, 0.0, 1_000);
-        // Approximately 3.3 m in 5 seconds exceeds the original 3 m
-        // effective floor (45% of 5 m accuracy, bounded by 3 m).
-        let current = sample(0.0, 0.000_03, 6_000);
+        // Approximately 4 m in 15 seconds is slower than the walking
+        // threshold but exceeds the original 3 m effective floor. A full
+        // 5 m accuracy floor would incorrectly reject this sample.
+        let current = sample(0.0, 0.000_036, 16_000);
         let mut filter = GpsFilter::default();
 
         assert!(matches!(
@@ -406,7 +407,7 @@ mod tests {
                 is_moving_sample: true,
                 segment_distance_m,
                 ..
-            } if segment_distance_m > 3.0
+            } if segment_distance_m > 3.0 && segment_distance_m < 5.0
         ));
     }
 
