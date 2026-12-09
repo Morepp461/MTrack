@@ -46,6 +46,7 @@ class TrackingService : Service(), LocationListener {
     private lateinit var handler: Handler
     private var journeyId = -1L
     private var mode = RustJourneyEngine.MODE_WALKING
+    private var activeCustomModeName: String? = null
     private var tracking = false
     private var usingFusedProvider = false
     private var fusedCallback: LocationCallback? = null
@@ -88,7 +89,7 @@ class TrackingService : Service(), LocationListener {
                         routeBreakBeforeNextSample = true
                         try {
                             database.switchSegment(
-                                journeyId, "PAUSED_AUTO", mode, customModeName, System.currentTimeMillis()
+                                journeyId, "PAUSED_AUTO", mode, activeCustomModeName, System.currentTimeMillis()
                             )
                         } catch (error: Exception) {
                             Log.e(TAG, "Unable to persist auto-pause segment", error)
@@ -159,6 +160,7 @@ class TrackingService : Service(), LocationListener {
         if (tracking) return
 
         mode = selectedMode.coerceIn(0, 7)
+        activeCustomModeName = customModeName.trim().takeIf { mode == RustJourneyEngine.MODE_OTHER && it.isNotEmpty() }
         startAsForeground(buildNotification(null))
         val result = engine.nativeStart(mode, System.currentTimeMillis(), SystemClock.elapsedRealtime())
         if (result != 0) {
@@ -210,6 +212,7 @@ class TrackingService : Service(), LocationListener {
 
         startAsForeground(buildNotification(null))
         mode = journey.mode.coerceIn(0, 7)
+        activeCustomModeName = journey.customModeName?.takeIf { mode == RustJourneyEngine.MODE_OTHER }
         val restored = engine.nativeRestore(
             mode = mode,
             startEpochMs = journey.startedAt,
@@ -241,7 +244,7 @@ class TrackingService : Service(), LocationListener {
         lastTtsEvaluationElapsedMs = SystemClock.elapsedRealtime()
         TrackingState.setGpsStatus(this, GPS_ACQUIRING)
         try {
-            database.switchSegment(journeyId, "ACTIVE", mode, customModeName, System.currentTimeMillis())
+            database.switchSegment(journeyId, "ACTIVE", mode, activeCustomModeName, System.currentTimeMillis())
         } catch (error: Exception) {
             Log.e(TAG, "Unable to persist recovery segment", error)
             stopForStorageFailure()
@@ -264,7 +267,7 @@ class TrackingService : Service(), LocationListener {
         if (snapshot?.getOrNull(0) == 2L) {
             routeBreakBeforeNextSample = true
             try {
-                database.switchSegment(journeyId, "PAUSED_MANUAL", mode, customModeName, pauseEpochMs)
+                database.switchSegment(journeyId, "PAUSED_MANUAL", mode, activeCustomModeName, pauseEpochMs)
             } catch (error: Exception) {
                 Log.e(TAG, "Unable to persist manual-pause segment", error)
                 stopForStorageFailure()
@@ -290,7 +293,7 @@ class TrackingService : Service(), LocationListener {
         if (!engine.nativeResume(resumeEpochMs, SystemClock.elapsedRealtime())) return
         routeBreakBeforeNextSample = true
         try {
-            database.switchSegment(journeyId, "ACTIVE", mode, customModeName, resumeEpochMs)
+            database.switchSegment(journeyId, "ACTIVE", mode, activeCustomModeName, resumeEpochMs)
         } catch (error: Exception) {
             Log.e(TAG, "Unable to persist resume segment", error)
             stopForStorageFailure()
@@ -540,7 +543,7 @@ class TrackingService : Service(), LocationListener {
             routeBreakBeforeNextSample = true
             val segmentType = if (nextStatus == 3) "PAUSED_AUTO" else "ACTIVE"
             try {
-                database.switchSegment(journeyId, segmentType, mode, customModeName, location.time)
+                database.switchSegment(journeyId, segmentType, mode, activeCustomModeName, location.time)
             } catch (error: Exception) {
                 Log.e(TAG, "Unable to persist automatic pause/resume segment", error)
                 stopForStorageFailure()
@@ -586,7 +589,7 @@ class TrackingService : Service(), LocationListener {
         routeBreakBeforeNextSample = true
         if (tracking && journeyId > 0L) {
             try {
-                database.switchSegment(journeyId, "ACTIVE", mode, customModeName, System.currentTimeMillis())
+                database.switchSegment(journeyId, "ACTIVE", mode, activeCustomModeName, System.currentTimeMillis())
             } catch (error: Exception) {
                 Log.e(TAG, "Unable to persist provider-change segment", error)
                 stopForStorageFailure()
