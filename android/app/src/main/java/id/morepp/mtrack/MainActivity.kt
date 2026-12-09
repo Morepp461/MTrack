@@ -203,11 +203,9 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
     MaterialTheme(colorScheme = if (dark) MTrackDarkColorScheme else MTrackLightColorScheme, typography = MTrackTypography, shapes = MTrackShapes) {
         Scaffold(
             bottomBar = {
-                Surface(
+                GlassPanel(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
-                    shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 20.dp, bottomEnd = 20.dp),
-                    color = Color(0xFF15161D),
-                    border = BorderStroke(1.dp, Color(0xFF555761))
+                    cornerShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp),
@@ -491,7 +489,7 @@ private fun HomeScreen(
                 Text("MTrack", style = MaterialTheme.typography.headlineMedium.copy(fontSize = 36.sp, fontWeight = FontWeight.Normal), color = Color(0xFFF4F2F8))
                 Text(tr("Siap Merekam", "Ready to record", language), style = MaterialTheme.typography.bodyLarge, color = Color(0xFF9A9BA6))
             }
-            GlassPanel(modifier = Modifier.fillMaxWidth(), accentBorder = true) {
+            GlassPanel(modifier = Modifier.fillMaxWidth(), accentBorder = true, cornerShape = RoundedCornerShape(30.dp)) {
                 Column(Modifier.padding(22.dp)) {
                     Text(tr("Pilih Moda Transportasi", "Choose Transport Mode", language), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal), color = Color(0xFFF0EFF5))
                     Spacer(Modifier.height(14.dp))
@@ -692,10 +690,11 @@ private fun HomeScreen(
 private fun GlassPanel(
     modifier: Modifier = Modifier,
     accentBorder: Boolean = false,
+    cornerShape: RoundedCornerShape = RoundedCornerShape(22.dp),
     content: @Composable () -> Unit
 ) {
     val dark = MaterialTheme.colorScheme.background == MTrackDarkColorScheme.background
-    val shape = RoundedCornerShape(22.dp)
+    val shape = cornerShape
     val glassBrush = Brush.verticalGradient(
         colors = if (dark) {
             listOf(
@@ -999,11 +998,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.weight(1f)) {
             items(filteredRows, key = { it.id }) { row ->
                 val rowModeLabel = row.customModeName?.takeIf { row.mode == 7 && it.isNotBlank() } ?: modeName(row.mode, language)
-                Card(
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                ) {
+                GlassPanel(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.fillMaxWidth().padding(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(
@@ -1524,7 +1519,7 @@ private fun SettingsScreen(
     val settingsContext = LocalContext.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(tr("Pengaturan", "Settings", language), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Card {
+        GlassPanel(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(tr("Bahasa aplikasi", "App language", language), fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
