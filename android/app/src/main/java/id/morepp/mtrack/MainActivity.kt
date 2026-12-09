@@ -648,7 +648,7 @@ private fun HomeScreen(
                 modeName(mode, language)
             }
             val gpsColor = when (ui.gpsStatus) {
-                1 -> Color(0xFF43A047)
+                1 -> Color(0xFF22C55E)
                 2 -> Color(0xFFFFA000)
                 3 -> Red
                 else -> Color(0xFFFFA000)
@@ -722,7 +722,7 @@ private fun HomeScreen(
 
             if (ui.gpsStatus == 2) {
                 Surface(
-                    color = Color(0xFFFFA000).copy(alpha = 0.14f),
+                    color = Color(0xFFF59E0B).copy(alpha = 0.14f),
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Row(
@@ -730,7 +730,7 @@ private fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFFFA000), modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFF59E0B), modifier = Modifier.size(18.dp))
                         Text(
                             tr("Sinyal GPS lemah. Akurasi jarak dan kecepatan dapat berkurang.", "GPS signal is weak. Distance and speed accuracy may be reduced.", language),
                             style = MaterialTheme.typography.bodySmall,
@@ -2371,7 +2371,7 @@ private fun statusLabel(status: Int, language: String) = when (status) {
 }
 private fun statusColor(status: Int) = when (status) {
     1 -> Color(0xFF43A047)
-    2, 3 -> Color(0xFFFFA000)
+    2, 3 -> Color(0xFFF59E0B)
     4 -> Color(0xFF78909C)
     else -> Red
 }
