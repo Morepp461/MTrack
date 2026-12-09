@@ -506,11 +506,17 @@ private fun HomeScreen(
     ) {
         if (idle) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    "MTrack",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary, CircleShape)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "MTrack",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                }
                 Text(
                     tr("Siap Merekam", "Ready to record", language),
                     style = MaterialTheme.typography.bodyMedium,
