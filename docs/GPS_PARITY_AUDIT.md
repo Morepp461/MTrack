@@ -19,7 +19,7 @@ Compared with `app/src/main/java/com/example/location/LocationValidator.kt`, the
 5. Calculates the stationary-noise floor as `max(horizontalAccuracy × 0.45, mode.minDisplacementMeters)`.
 6. Treats a sample as stationary drift only when displacement is below that floor and either reliable sensor speed is below the mode movement threshold, or (when sensor speed is unavailable) implied speed is below 1.5 times that threshold.
 7. Otherwise selects reliable sensor speed when available, falls back to implied speed, clamps it to the mode ceiling, and classifies movement when speed reaches the mode threshold OR displacement reaches the accuracy floor.
-8. Keeps a four-sample moving-speed smoothing window. A valid non-moving sample contributes zero distance and zero speed and resets the speed window.
+8. Keeps a four-sample moving-speed smoothing window. A rejected stationary-drift sample leaves that window intact. An accepted non-moving sample contributes zero distance and zero speed and resets the speed window.
 
 ## MTrack parity changes
 
@@ -36,6 +36,7 @@ The MTrack Rust filter's mode thresholds and speed ceilings must continue to be 
 - Low sensor speed plus small displacement is rejected as stationary drift.
 - Sensor-speed behavior below the full reported accuracy radius follows the original validator.
 - Mode-specific movement thresholds remain distinct; a sample can be valid but non-moving only where the original rule allows it.
+- Rejected stationary-drift samples preserve the original four-sample speed smoothing history; an accepted non-moving sample resets it.
 - Existing tests continue to cover duplicate points, implausible jumps, coordinate validity, train-speed handling, sensor-speed smoothing, and monotonic timestamp behavior.
 
 ## Required validation before merge
