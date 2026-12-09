@@ -48,6 +48,7 @@ class JourneyImportExportInstrumentedTest {
 
         val imported = GpxImporter.parse(ByteArrayInputStream(xml.toByteArray()))
         assertEquals(3, imported.points.size)
+        assertTrue(!imported.points[0].breakBefore)
         assertTrue(imported.points[1].breakBefore)
         assertTrue(!imported.points[2].breakBefore)
     }
