@@ -76,10 +76,10 @@ This document separates code implementation from verified behavior. A feature is
 - [ ] Add/verify additional end-to-end tests for notification controls, tracking lifecycle, recovery, and export/share flows.
 - [ ] Execute the physical-device test matrix in `docs/DEVICE_QA.md`; the checklist is prepared but no physical-device result is claimed.
 - [ ] Complete privacy/network review for third-party map tiles and the selected Android TTS engine.
-- [ ] Review and publish the privacy policy at a public URL; add a monitored support email and effective date.
-- [ ] Prepare final store icon/feature graphic/screenshots and complete Play Console declarations.
-- [ ] Configure the publisher's upload key as GitHub Actions secrets and build a signed release AAB.
-- [ ] Install and test the signed release build before store submission.
+- [ ] Review privacy/network behavior for private testing. Public privacy-policy hosting, effective date, and support contact are deferred until public distribution is planned.
+- [ ] Prepare store icon/feature graphic/screenshots and Play Console declarations only if public distribution is later approved.
+- [ ] Configure a publisher upload key and build a signed release AAB only after private device testing is accepted and public distribution is approved.
+- [ ] Test signed release install/upgrade only when a public-release build is authorized.
 - [ ] Review approved extensions such as Mountain Mode and smartwatch interoperability separately from the original PRD Initial Release gate.
 
 ## Important platform limitations
@@ -95,4 +95,4 @@ This document separates code implementation from verified behavior. A feature is
 
 ## Release gate
 
-MTrack is not complete or publish-ready until every PRD Initial Release acceptance criterion is implemented, the current branch-head CI passes, physical-device QA passes, a signed release artifact installs successfully, and publisher/store requirements are complete.
+MTrack's current completion target is private-test readiness: every PRD Initial Release behavior that can be verified in code must be implemented, branch-head CI and emulator instrumentation must pass, and an installable debug APK must be available for owner-led physical-device QA. Physical-device behavior remains unverified until tested on the target phone. Signed release artifacts, support email, public privacy-policy hosting, store assets, and Play Store declarations are intentionally outside this phase and must not block the private test build.
