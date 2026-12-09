@@ -21,6 +21,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
@@ -1009,6 +1010,47 @@ private fun GlassPanel(
             .border(1.dp, edge, shape)
     ) {
         content()
+    }
+}
+
+@Composable
+private fun CompareRow(
+    label: String,
+    firstValue: String,
+    secondValue: String,
+    firstHighlighted: Boolean,
+    secondHighlighted: Boolean
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                firstValue,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = MTrackTypography.displayLarge.fontFamily
+                ),
+                fontWeight = FontWeight.SemiBold,
+                color = if (firstHighlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                secondValue,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = MTrackTypography.displayLarge.fontFamily
+                ),
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.End,
+                color = if (secondHighlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+            )
+        }
     }
 }
 
