@@ -440,10 +440,17 @@ mod tests {
         ));
         assert!(matches!(
             filter.evaluate(Some(first), first_movement, TransportMode::Walking),
-            SampleDecision::Accepted { is_moving_sample: true, .. }
+            SampleDecision::Accepted {
+                is_moving_sample: true,
+                ..
+            }
         ));
         assert_eq!(
-            filter.evaluate(Some(first_movement), stationary_drift, TransportMode::Walking),
+            filter.evaluate(
+                Some(first_movement),
+                stationary_drift,
+                TransportMode::Walking
+            ),
             SampleDecision::Rejected(RejectionReason::StationaryNoiseDrift)
         );
         assert!(matches!(
