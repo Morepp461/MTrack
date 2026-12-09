@@ -949,7 +949,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
                             try {
                                 withContext(Dispatchers.IO) {
                                     val points = sourcePoints.map {
-                                        ImportedRoutePoint(it.latitude, it.longitude, it.timestampMs, it.elapsedRealtimeMs, it.altitudeM)
+                                        ImportedRoutePoint(it.latitude, it.longitude, it.timestampMs, it.elapsedRealtimeMs, it.altitudeM, it.breakBefore)
                                     }
                                     db.importJourney(imported.name, points)
                                 }
