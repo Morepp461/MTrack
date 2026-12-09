@@ -78,6 +78,20 @@ class JourneyDatabaseInstrumentedTest {
     }
 
     @Test
+    fun journeySegmentOrderingUsesInsertionOrderWhenWallClockMovesBackward() {
+        val id = database.createJourney(mode = 0)
+        database.changeMode(id, 3)
+        database.changeMode(id, 4)
+        database.writableDatabase.execSQL(
+            "UPDATE journey_segments SET started_at = CASE mode WHEN 0 THEN 3000 WHEN 3 THEN 2000 ELSE 1000 END WHERE journey_id = ?",
+            arrayOf(id)
+        )
+
+        val segments = database.journeySegments(id)
+        assertEquals(listOf(0, 3, 4), segments.map { it.mode })
+    }
+
+    @Test
     fun importedJourneyStoresRouteAndCalculatedDistanceAtomically() {
         val id = database.importJourney(
             "Imported GPX",
