@@ -743,7 +743,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
         scope.launch {
             val loaded = withContext(Dispatchers.IO) { db.recentJourneys() }
             rows.clear()
-            val completed = loaded.filter { it.endedAt != null }
+            val completed = loaded.filter { it.endedAt != null || it.status == 4 }
             rows.addAll(completed)
             selected.retainAll(completed.map { it.id }.toSet())
         }
