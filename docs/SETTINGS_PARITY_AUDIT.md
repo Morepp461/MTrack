@@ -27,7 +27,7 @@ The original `SettingsScreen.kt` in `Morepp461/Smart-GPS-Tracker-` exposes:
 - [ ] Verify exact Settings screen screenshot parity on the same viewport and font scale as the original app.
 - [ ] Verify interval changes during an active journey and after process recovery.
 - [ ] Verify each interval refreshes the same ongoing notification at the correct journey-duration boundary.
-- [ ] Verify TTS continues every minute regardless of the selected notification interval.
+- [ ] Verify TTS continues every minute regardless of the selected notification interval and speaks only the original default-selected fields until changed by the user.
 - [ ] Verify Indonesian and English labels, theme variants, and TalkBack labels.
 - [ ] Compare TTS engine ready/unavailable indicator behavior against the original on physical Android hardware.
 
