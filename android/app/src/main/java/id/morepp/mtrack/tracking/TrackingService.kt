@@ -98,6 +98,7 @@ class TrackingService : Service(), LocationListener {
 
     override fun onCreate() {
         super.onCreate()
+        activeService = this
         workerThread = HandlerThread("MTrackTrackingService").apply { start() }
         handler = Handler(workerThread.looper)
         locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
@@ -671,6 +672,7 @@ class TrackingService : Service(), LocationListener {
         ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     override fun onDestroy() {
+        activeService = null
         handler.removeCallbacks(trackingTick)
         // Finish cleanup on the same worker that owns the engine and location callbacks.
         handler.post {
@@ -696,6 +698,10 @@ class TrackingService : Service(), LocationListener {
     }
 
     companion object {
+        @Volatile private var activeService: TrackingService? = null
+
+        fun isServiceRunning(): Boolean = activeService != null
+
         private const val TAG = "MTrackTrackingService"
         private const val GPS_ACQUIRING = 0
         private const val GPS_GOOD = 1
