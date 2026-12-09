@@ -319,7 +319,7 @@ class JourneyDatabase internal constructor(context: Context) :
     fun journeySegments(journeyId: Long): List<JourneySegmentRecord> {
         val result = mutableListOf<JourneySegmentRecord>()
         readableDatabase.rawQuery(
-            "SELECT mode,started_at,ended_at FROM journey_segments WHERE journey_id=? ORDER BY started_at ASC,id ASC",
+            "SELECT mode,started_at,ended_at FROM journey_segments WHERE journey_id=? ORDER BY id ASC",
             arrayOf(journeyId.toString())
         ).use { cursor ->
             while (cursor.moveToNext()) result += JourneySegmentRecord(
@@ -372,7 +372,7 @@ class JourneyDatabase internal constructor(context: Context) :
         readableDatabase.rawQuery(
             """SELECT latitude,longitude,timestamp_ms,elapsed_realtime_ms,accuracy_m,
                 vertical_accuracy_m,altitude_m,speed_mps,bearing_deg,validation_status,rejection_reason
-               FROM location_samples WHERE journey_id=? AND validation_status IN ('accepted','imported') ORDER BY elapsed_realtime_ms DESC,id DESC LIMIT 1""".trimIndent(),
+               FROM location_samples WHERE journey_id=? AND validation_status IN ('accepted','imported') ORDER BY id DESC LIMIT 1""".trimIndent(),
             arrayOf(journeyId.toString())
         ).use { cursor ->
             if (!cursor.moveToFirst()) return null
