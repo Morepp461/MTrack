@@ -445,7 +445,7 @@ impl JourneyEngine {
                     if self.stationary_since_elapsed_ms.is_none() {
                         // This duplicate observation is evidence of a stop. Reclassify
                         // the interval since the previous GPS observation.
-                        let delta = elapsed_realtime_ms.saturating_sub(previous_clock_elapsed_ms);
+                        let delta = elapsed_realtime_ms.saturating_sub(previous_sample_elapsed_ms);
                         self.moving_duration_ms = self.moving_duration_ms.saturating_sub(delta);
                         self.stopped_duration_ms = self.stopped_duration_ms.saturating_add(delta);
                         self.stationary_since_elapsed_ms = Some(elapsed_realtime_ms);
