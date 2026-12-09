@@ -129,6 +129,7 @@ Reference files inspected:
 - [x] History restores the original compare-mode flow: comparison is explicitly entered, checkboxes appear only while selecting two journeys, and cancel/compare actions live in the header. The comparison result opens as a full-screen glass page with a top app bar and side-by-side metric values.
 - [x] Statistics restores the original aggregate layout: paired metric tiles, calories estimate, speed chart, and transport-mode distance breakdown.
 - [x] Settings are separated into legacy-style glass panels for Appearance & Language, GPS & Auto Pause, Voice Announcements, and Privacy & Device.
+- [x] Journey detail is a full-screen page with the original glass metric grid, metadata, speed/elevation charts, transport segments, notes, and export/share actions.
 - [x] Full-width red Start Journey action.
 
 ### Active Home state parity checklist
