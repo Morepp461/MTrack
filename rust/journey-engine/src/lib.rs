@@ -796,7 +796,8 @@ mod tests {
 
     #[test]
     fn first_gps_fix_does_not_start_moving_from_sensor_speed_alone() {
-        let mut engine = JourneyEngine::start(config(), TransportMode::Bicycle, 10_000, 100).unwrap();
+        let mut engine =
+            JourneyEngine::start(config(), TransportMode::Bicycle, 10_000, 100).unwrap();
         let mut first = location(0.0, 0.0, 11_000);
         first.reported_speed_mps = Some(0.72);
         let update = engine.ingest_location(first, 1_000).unwrap();
