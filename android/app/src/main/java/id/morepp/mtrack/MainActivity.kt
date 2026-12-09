@@ -84,6 +84,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val confirmStopFromNotification = intent.getBooleanExtra(EXTRA_CONFIRM_STOP, false)
+        intent.removeExtra(EXTRA_CONFIRM_STOP)
         setContent { MTrackApp(initialConfirmStop = confirmStopFromNotification) }
     }
 
