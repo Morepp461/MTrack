@@ -49,6 +49,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.CompareArrows
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -1194,6 +1195,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
     var modeFilter by remember { mutableStateOf<Int?>(null) }
     var importingGpx by remember { mutableStateOf(false) }
     var showComparison by remember { mutableStateOf(false) }
+    var compareMode by remember { mutableStateOf(false) }
 
     val gpxExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gpx+xml")) { uri ->
         val journey = exportTarget
@@ -1278,12 +1280,61 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
             (searchQuery.isBlank() || row.name.contains(searchQuery, true) || row.note.contains(searchQuery, true) || label.contains(searchQuery, true))
     }
 
-    Column(Modifier.fillMaxSize().padding(18.dp)) {
-        Text(tr("Riwayat perjalanan", "Journey history", language), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-        Text(tr("Pilih dua perjalanan untuk membandingkan statistik.", "Select two journeys to compare their statistics.", language), style = MaterialTheme.typography.bodySmall)
-        OutlinedButton(onClick = { gpxImporter.launch(arrayOf("application/gpx+xml", "application/xml", "text/xml")) }) {
-            Text(tr("Impor GPX", "Import GPX", language))
+    Column(
+        Modifier.widthIn(max = 720.dp).fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(tr("Riwayat perjalanan", "Journey history", language), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
+            if (rows.size >= 2) {
+                if (compareMode) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedButton(onClick = { compareMode = false; selected.clear() }) {
+                            Text(tr("Batal", "Cancel", language))
+                        }
+                        Button(
+                            enabled = comparison.size == 2,
+                            onClick = { showComparison = true; compareMode = false }
+                        ) {
+                            Text(tr("Bandingkan (" + comparison.size + "/2)", "Compare (" + comparison.size + "/2)", language))
+                        }
+                    }
+                } else {
+                    OutlinedButton(onClick = { compareMode = true }) {
+                        Icon(Icons.Default.CompareArrows, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(tr("Bandingkan", "Compare", language))
+                    }
+                }
+            }
+        }
+        if (compareMode) {
+            Text(
+                tr("Pilih dua perjalanan untuk membandingkan statistik.", "Select two journeys to compare their statistics.", language),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { gpxImporter.launch(arrayOf("application/gpx+xml", "application/xml", "text/xml")) }) {
+                Text(tr("Impor GPX", "Import GPX", language))
+            }
+            OutlinedButton(onClick = {
+                scope.launch {
+                    val hasActiveJourney = withContext(Dispatchers.IO) { db.activeJourney() != null }
+                    if (hasActiveJourney) {
+                        Toast.makeText(context, tr("Selesaikan atau buang perjalanan aktif terlebih dahulu.", "Finish or discard the active journey first.", language), Toast.LENGTH_LONG).show()
+                    } else {
+                        confirmDeleteAll = true
+                    }
+                }
+            }) {
+                Text(tr("Hapus semua", "Delete all", language))
+            }
         }
         OutlinedTextField(
             value = searchQuery,
@@ -1299,37 +1350,22 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
                 FilterChip(selected = modeFilter == index, onClick = { modeFilter = if (modeFilter == index) null else index }, label = { Text(name) })
             }
         }
-        OutlinedButton(
-            enabled = comparison.size == 2,
-            onClick = { showComparison = true }
-        ) { Text(tr("Bandingkan terpilih (" + comparison.size + "/2)", "Compare selected (" + comparison.size + "/2)", language)) }
-        OutlinedButton(onClick = {
-            scope.launch {
-                val hasActiveJourney = withContext(Dispatchers.IO) { db.activeJourney() != null }
-                if (hasActiveJourney) {
-                    Toast.makeText(context, tr("Selesaikan atau buang perjalanan aktif terlebih dahulu.", "Finish or discard the active journey first.", language), Toast.LENGTH_LONG).show()
-                } else {
-                    confirmDeleteAll = true
-                }
-            }
-        }) {
-            Text(tr("Hapus semua perjalanan", "Delete all journeys", language))
-        }
-        Spacer(Modifier.height(10.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.weight(1f)) {
             items(filteredRows, key = { it.id }) { row ->
                 val rowModeLabel = row.customModeName?.takeIf { row.mode == 7 && it.isNotBlank() } ?: modeName(row.mode, language)
                 GlassPanel(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.fillMaxWidth().padding(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(
-                                checked = row.id in selected,
-                                onCheckedChange = { checked ->
-                                    if (checked) {
-                                        if (selected.size < 2) selected.add(row.id)
-                                    } else selected.remove(row.id)
-                                }
-                            )
+                            if (compareMode) {
+                                Checkbox(
+                                    checked = row.id in selected,
+                                    onCheckedChange = { checked ->
+                                        if (checked) {
+                                            if (selected.size < 2) selected.add(row.id)
+                                        } else selected.remove(row.id)
+                                    }
+                                )
+                            }
                             Column(Modifier.weight(1f)) {
                                 TextButton(onClick = { detailTarget = row }, contentPadding = PaddingValues(0.dp)) {
                                     Text(row.name, fontWeight = FontWeight.SemiBold)
