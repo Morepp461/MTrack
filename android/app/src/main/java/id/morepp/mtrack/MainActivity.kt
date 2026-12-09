@@ -2293,7 +2293,25 @@ private fun SettingsScreen(
 ) {
     var gpsExpanded by remember { mutableStateOf(false) }
     var showDeleteAllDialog by remember { mutableStateOf(false) }
+    var ttsEngineReady by remember { mutableStateOf<Boolean?>(null) }
     val settingsContext = LocalContext.current
+    DisposableEffect(settingsContext, ttsLanguage) {
+        var engine: TextToSpeech? = null
+        var disposed = false
+        engine = TextToSpeech(settingsContext) { status ->
+            val currentEngine = engine
+            if (!disposed) {
+                ttsEngineReady = status == TextToSpeech.SUCCESS &&
+                    currentEngine?.isLanguageAvailable(
+                        if (ttsLanguage == "en") Locale.US else Locale("id", "ID")
+                    )?.let { it >= TextToSpeech.LANG_AVAILABLE } == true
+            }
+        }
+        onDispose {
+            disposed = true
+            engine?.shutdown()
+        }
+    }
     Column(
         Modifier.widthIn(max = 720.dp).fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -2387,6 +2405,15 @@ private fun SettingsScreen(
                     OutlinedButton(onClick = { onTtsLanguage("id") }) { Text(if (ttsLanguage == "id") "✓ ID" else "ID") }
                     OutlinedButton(onClick = { onTtsLanguage("en") }) { Text(if (ttsLanguage == "en") "✓ EN" else "EN") }
                 }
+                Text(
+                    when (ttsEngineReady) {
+                        true -> tr("Suara siap", "Voice ready", language)
+                        false -> tr("Suara tidak tersedia", "Voice unavailable", language)
+                        null -> tr("Memeriksa ketersediaan suara…", "Checking voice availability…", language)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (ttsEngineReady == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 val ttsContext = LocalContext.current
                 TextButton(onClick = {
                     val audioManager = ttsContext.getSystemService(AudioManager::class.java)
