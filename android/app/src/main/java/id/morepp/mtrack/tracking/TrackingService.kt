@@ -58,7 +58,7 @@ class TrackingService : Service(), LocationListener {
     private var audioManager: AudioManager? = null
     private var audioFocusRequest: AudioFocusRequest? = null
 
-     private var lastTtsEvaluationElapsedMs = 0L
+    private var lastTtsEvaluationElapsedMs = 0L
     private var requestedIntervalMs = 0L
     private var lastSamplingAdjustmentElapsedMs = 0L
 
