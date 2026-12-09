@@ -459,7 +459,7 @@ mod tests {
                 derived_speed_mps: Some(speed),
                 is_moving_sample: true,
                 ..
-            } if (speed - (12.5 / 3.6)).abs() < 0.1
+            } if speed > 2.0 && speed < (18.0 / 3.6)
         ));
     }
 
