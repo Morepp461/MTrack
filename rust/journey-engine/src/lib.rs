@@ -819,7 +819,8 @@ mod tests {
 
     #[test]
     fn stationary_drift_with_sensor_speed_spike_does_not_change_journey_metrics() {
-        let mut engine = JourneyEngine::start(config(), TransportMode::Bicycle, 10_000, 100).unwrap();
+        let mut engine =
+            JourneyEngine::start(config(), TransportMode::Bicycle, 10_000, 100).unwrap();
         engine
             .ingest_location(location(0.0, 0.0, 11_000), 1_000)
             .unwrap();
