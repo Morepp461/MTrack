@@ -101,7 +101,7 @@ impl Default for FilterConfig {
         Self {
             max_horizontal_accuracy_m: 55.0,
             duplicate_distance_m: 0.5,
-            minimum_time_delta_ms: 250,
+            minimum_time_delta_ms: 1,
         }
     }
 }
@@ -191,12 +191,13 @@ impl GpsFilter {
             current.latitude_deg,
             current.longitude_deg,
         );
-        if distance_m < self.config.duplicate_distance_m {
+        if distance_m < self.config.duplicate_distance_m && delta_ms < 1_500 {
             return SampleDecision::Rejected(RejectionReason::DuplicatePoint);
         }
 
         let elapsed_seconds = delta_ms as f64 / 1_000.0;
-        let implied_speed_kmh = distance_m / elapsed_seconds * 3.6;
+        let effective_time_seconds = (delta_ms.max(500) as f64) / 1_000.0;
+        let implied_speed_kmh = distance_m / effective_time_seconds * 3.6;
         let max_speed_kmh = mode.max_realistic_speed_kmh();
         if !implied_speed_kmh.is_finite() || implied_speed_kmh > max_speed_kmh * 1.15 {
             return SampleDecision::Rejected(RejectionReason::ImplausibleMovement);
@@ -264,6 +265,7 @@ fn reliable_sensor_speed_kmh(sample: LocationSample, mode: TransportMode) -> Opt
 pub fn is_valid_coordinate(latitude_deg: f64, longitude_deg: f64) -> bool {
     latitude_deg.is_finite()
         && longitude_deg.is_finite()
+        && !(latitude_deg == 0.0 && longitude_deg == 0.0)
         && (-90.0..=90.0).contains(&latitude_deg)
         && (-180.0..=180.0).contains(&longitude_deg)
 }
