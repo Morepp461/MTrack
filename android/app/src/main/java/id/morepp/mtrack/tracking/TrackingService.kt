@@ -482,6 +482,11 @@ class TrackingService : Service(), LocationListener {
             paused -> if (english) "MTrack · Paused" else "MTrack · Dijeda"
             else -> if (english) "MTrack · Tracking" else "MTrack · Melacak perjalanan"
         }
+        val statusText = if (paused) {
+            if (english) "Journey paused" else "Perjalanan dijeda"
+        } else {
+            if (english) "Journey active" else "Perjalanan aktif"
+        }
         val imperial = preferences.getString("units", "metric") == "imperial"
         val distance = state.getOrElse(1) { 0 } / if (imperial) 1_609_344.0 else 1_000_000.0
         val speedFactor = if (imperial) 2.236936 else 3.6
@@ -498,12 +503,17 @@ class TrackingService : Service(), LocationListener {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val pauseAction = if (paused) ACTION_RESUME else ACTION_PAUSE
-        val pauseLabel = if (paused) { if (english) "Resume" else "Lanjutkan" } else { if (english) "Pause" else "Jeda" }
+        val pauseLabel = when {
+            paused && english -> "Resume"
+            paused -> "Lanjutkan"
+            english -> "Pause"
+            else -> "Jeda"
+        }
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setContentTitle(title)
             .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(if (warningText != null) body else "$body\n${if (paused) { if (english) "Journey paused" else "Perjalanan dijeda" } else { if (english) "Journey active" else "Perjalanan aktif" }}"))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(if (warningText != null) body else "$body\n$statusText"))
             .setContentIntent(openIntent)
             .setOngoing(warningText == null)
             .setOnlyAlertOnce(true)
