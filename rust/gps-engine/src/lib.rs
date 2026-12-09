@@ -203,20 +203,24 @@ impl GpsFilter {
         }
 
         let accuracy_floor_m = (accuracy_m * 0.45).max(mode.min_displacement_m());
-        let looks_stationary = distance_m < accuracy_floor_m
-            && match sensor_speed_kmh {
-                Some(speed) => speed < movement_threshold_kmh,
-                None => implied_speed_kmh < movement_threshold_kmh * 1.5,
-            };
-        if looks_stationary {
+        // A reported speed alone is not enough to turn a short, low-displacement
+        // GPS wobble into movement. Require the sensor and the coordinate-derived
+        // speed to corroborate each other unless displacement clears the mode floor.
+        let speed_confirms_movement = match sensor_speed_kmh {
+            Some(speed) => {
+                speed >= movement_threshold_kmh
+                    && implied_speed_kmh >= movement_threshold_kmh * 1.5
+            }
+            None => implied_speed_kmh >= movement_threshold_kmh * 1.5,
+        };
+        let is_moving = distance_m >= accuracy_floor_m || speed_confirms_movement;
+        if !is_moving {
             self.recent_speeds_kmh.clear();
             return SampleDecision::Rejected(RejectionReason::StationaryNoiseDrift);
         }
 
         let candidate_speed_kmh = sensor_speed_kmh.unwrap_or(implied_speed_kmh);
         let bounded_speed_kmh = candidate_speed_kmh.clamp(0.0, max_speed_kmh);
-        let is_moving =
-            bounded_speed_kmh >= movement_threshold_kmh || distance_m >= accuracy_floor_m;
 
         if is_moving {
             self.push_speed(bounded_speed_kmh);
@@ -378,6 +382,18 @@ mod tests {
         ));
         assert_eq!(
             bicycle_filter.evaluate(Some(previous), current, TransportMode::Bicycle),
+            SampleDecision::Rejected(RejectionReason::StationaryNoiseDrift)
+        );
+    }
+
+    #[test]
+    fn sensor_speed_alone_cannot_turn_small_stationary_drift_into_movement() {
+        let previous = sample(0.0, 0.0, 1_000);
+        let mut current = sample(0.0, 0.000_032, 6_000);
+        current.reported_speed_mps = Some(0.72);
+        let mut filter = GpsFilter::default();
+        assert_eq!(
+            filter.evaluate(Some(previous), current, TransportMode::Bicycle),
             SampleDecision::Rejected(RejectionReason::StationaryNoiseDrift)
         );
     }
