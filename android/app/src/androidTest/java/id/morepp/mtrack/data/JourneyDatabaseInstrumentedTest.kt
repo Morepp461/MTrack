@@ -61,7 +61,22 @@ class JourneyDatabaseInstrumentedTest {
         database.deleteJourney(journeyId)
         assertEquals(0, database.recentJourneys().size)
         assertEquals(0, database.routePoints(journeyId).size)
+        assertEquals(0, database.journeySegments(journeyId).size)
     }
+    @Test
+    fun multiModeJourneyPersistsEveryTransportSegmentInOrder() {
+        val id = database.createJourney(mode = 0)
+        database.changeMode(id, 3)
+        database.changeMode(id, 4)
+
+        val segments = database.journeySegments(id)
+        assertEquals(3, segments.size)
+        assertEquals(listOf(0, 3, 4), segments.map { it.mode })
+        assertNotNull(segments[0].endedAt)
+        assertNotNull(segments[1].endedAt)
+        assertEquals(null, segments[2].endedAt)
+    }
+
     @Test
     fun importedJourneyStoresRouteAndCalculatedDistanceAtomically() {
         val id = database.importJourney(
