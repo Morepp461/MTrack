@@ -212,6 +212,9 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
                         onLanguage = { value ->
                             language = value
                             prefs.edit().putString("language", value).apply()
+                            if (ui.status in 1..3) context.startService(
+                                Intent(context, TrackingService::class.java).setAction(TrackingService.ACTION_UPDATE_SETTINGS)
+                            )
                         },
                         onTheme = { value ->
                             theme = value
