@@ -2535,7 +2535,7 @@ private fun SettingsScreen(
                             val locale = when (ttsLanguage) {
                                 "en" -> Locale.US
                                 "id" -> Locale("id", "ID")
-                                else -> if (language == "en") Locale.US else Locale("id", "ID")
+                                else -> if (isEnglish(language)) Locale.US else Locale("id", "ID")
                             }
                             val availability = engine.setLanguage(locale)
                             if (availability >= TextToSpeech.LANG_AVAILABLE &&
@@ -2606,7 +2606,7 @@ private fun SettingSwitch(label: String, checked: Boolean, onCheckedChange: (Boo
     }
 }
 
-private fun modeNames(language: String) = if (language == "en")
+private fun modeNames(language: String) = if (isEnglish(language))
     listOf("Walking", "Running", "Bicycle", "Motorcycle", "Car", "Bus", "Train", "Other")
 else listOf("Jalan kaki", "Lari", "Sepeda", "Sepeda motor", "Mobil", "Bus", "Kereta", "Lainnya")
 
@@ -2672,4 +2672,5 @@ private fun formatDuration(ms: Long): String {
     val seconds = ms.coerceAtLeast(0) / 1_000
     return "%02d:%02d:%02d".format(seconds / 3_600, (seconds % 3_600) / 60, seconds % 60)
 }
-private fun tr(id: String, en: String, language: String) = if (language == "en" || (language == "system" && Locale.getDefault().language.startsWith("en"))) en else id
+private fun isEnglish(language: String) = language == "en" || (language == "system" && Locale.getDefault().language.startsWith("en"))
+private fun tr(id: String, en: String, language: String) = if (isEnglish(language)) en else id
