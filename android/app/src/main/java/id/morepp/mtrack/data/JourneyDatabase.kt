@@ -128,13 +128,13 @@ class JourneyDatabase internal constructor(context: Context) :
         }
     }
 
-    fun createJourney(mode: Int): Long {
+    fun createJourney(mode: Int, name: String = "Journey"): Long {
         val now = System.currentTimeMillis()
         val db = writableDatabase
         db.beginTransaction()
         try {
             val id = db.insertOrThrow("journeys", null, ContentValues().apply {
-                put("name", "Journey"); put("mode", mode); put("started_at", now); put("status", 1)
+                put("name", name.trim().take(80).ifBlank { "Journey" }); put("mode", mode); put("started_at", now); put("status", 1)
             })
             db.insertOrThrow("journey_segments", null, ContentValues().apply {
                 put("journey_id", id); put("mode", mode); put("started_at", now)
