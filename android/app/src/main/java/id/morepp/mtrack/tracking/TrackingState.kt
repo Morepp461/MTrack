@@ -10,10 +10,14 @@ data class TrackingUiState(
     val journeyId: Long = -1, val status: Int = 0, val distanceM: Double = 0.0,
     val totalMs: Long = 0, val movingMs: Long = 0, val stoppedMs: Long = 0,
     val pausedMs: Long = 0, val currentSpeedMps: Double? = null,
-    val averageSpeedMps: Double? = null, val maxSpeedMps: Double? = null,
+    val averageSpeedMovingMps: Double? = null, val averageSpeedTotalMps: Double? = null,
+    val maxSpeedMps: Double? = null,
     val mode: Int = RustJourneyEngine.MODE_WALKING,
     val gpsStatus: Int = 0
-)
+) {
+    // Backward-compatible alias for widgets and notifications that show moving average.
+    val averageSpeedMps: Double? get() = averageSpeedMovingMps
+}
 
 object TrackingState {
     private const val PREFS = "mtrack_tracking"
@@ -26,7 +30,11 @@ object TrackingState {
             totalMs = p.getLong("total_ms", 0), movingMs = p.getLong("moving_ms", 0),
             stoppedMs = p.getLong("stopped_ms", 0), pausedMs = p.getLong("paused_ms", 0),
             currentSpeedMps = p.getLong("current_speed_mmps", -1).takeIf { it >= 0 }?.div(1_000.0),
-            averageSpeedMps = p.getLong("average_speed_mmps", -1).takeIf { it >= 0 }?.div(1_000.0),
+            averageSpeedMovingMps = p.getLong(
+                "average_speed_moving_mmps", p.getLong("average_speed_mmps", -1)
+            ).takeIf { it >= 0 }?.div(1_000.0),
+            averageSpeedTotalMps = p.getLong("average_speed_total_mmps", -1)
+                .takeIf { it >= 0 }?.div(1_000.0),
             maxSpeedMps = p.getLong("max_speed_mmps", -1).takeIf { it >= 0 }?.div(1_000.0),
             mode = p.getInt("mode", RustJourneyEngine.MODE_WALKING),
             gpsStatus = p.getInt("gps_status", 0)
@@ -40,7 +48,10 @@ object TrackingState {
             .putInt("status", values[0].toInt()).putLong("distance_mm", values[1])
             .putLong("total_ms", values[2]).putLong("moving_ms", values[3])
             .putLong("stopped_ms", values[4]).putLong("paused_ms", values[5])
-            .putLong("current_speed_mmps", values[6]).putLong("average_speed_mmps", values[7])
+            .putLong("current_speed_mmps", values[6])
+            .putLong("average_speed_mmps", values[7]) // retained for existing widget/notification readers
+            .putLong("average_speed_moving_mmps", values[7])
+            .putLong("average_speed_total_mmps", values[8])
             .putLong("max_speed_mmps", values[9])
             .putLong("heartbeat_elapsed_ms", SystemClock.elapsedRealtime())
             .putInt("boot_count", currentBootCount(context))
@@ -85,6 +96,7 @@ object TrackingState {
             .putLong("distance_mm", 0).putLong("total_ms", 0)
             .putLong("moving_ms", 0).putLong("stopped_ms", 0).putLong("paused_ms", 0)
             .putLong("current_speed_mmps", -1).putLong("average_speed_mmps", -1)
+            .putLong("average_speed_moving_mmps", -1).putLong("average_speed_total_mmps", -1)
             .putLong("max_speed_mmps", -1).putInt("gps_status", 0).remove("heartbeat_elapsed_ms")
             .remove("boot_count").apply()
         MTrackWidgetProvider.updateAll(context)
