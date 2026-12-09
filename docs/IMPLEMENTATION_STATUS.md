@@ -25,7 +25,7 @@ This document separates code implementation from verified behavior. A feature is
 - [x] Live OpenStreetMap raster basemap, GPS route overlay, start/latest markers, attribution, and app-identifying User-Agent.
 - [x] History list, detail dialog with route map and metrics, rename, notes, delete confirmation, two-journey comparison, and text sharing.
 - [x] History/detail map frames the saved route bounds instead of remaining at the default map center.
-- [x] Live and imported route points are ordered by monotonic elapsed time so a wall-clock adjustment cannot reorder a recorded route.
+- [x] Route points, latest-sample lookup, elevation accumulation, and exports use database insertion order, preserving chronological append order across wall-clock changes and elapsed-realtime resets after device reboot.
 - [x] Users can transactionally delete all saved journeys, GPS samples, and transport segments after confirming; deletion is blocked while a journey is active.
 - [x] GPX export and GPX import through Android document pickers, with route preview, explicit import confirmation, parsing/persistence on an IO dispatcher, and a visible Imported GPX source label in history/details and GPX/CSV/PDF/PNG exports.
 - [x] CSV export with journey summary and GPS sample/validation columns.
