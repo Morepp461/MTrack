@@ -16,7 +16,7 @@ This document separates code implementation from verified behavior. A feature is
 - [x] JNI bridge between Kotlin and Rust.
 - [x] Android location foreground service using the platform GPS provider and precise-location permission.
 - [x] Tracking commands, GPS callbacks, Rust engine operations, and SQLite writes are serialized on a dedicated service HandlerThread rather than the Android main thread.
-- [x] Balanced and High Accuracy GPS sampling profiles.
+- [x] Balanced and High Accuracy GPS profiles with adaptive 1–7 second sampling cadence based on motion and auto-pause state; manual pause removes GPS callbacks and stationary detection retains zero minimum-distance filtering.
 - [x] GPS state labels: Acquiring, Good, Weak, Unavailable.
 - [x] Ongoing notification with journey status, duration, distance, current/average speed, Pause/Resume, Stop, and app-open action.
 - [x] Notification Stop opens the same explicit confirmation flow as the dashboard; cancelling does not stop the active journey.
