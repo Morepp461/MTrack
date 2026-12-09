@@ -12,7 +12,7 @@ This document records source-level parity work. It does not claim physical-devic
 
 Compared with `app/src/main/java/com/example/location/LocationValidator.kt`, the original validator:
 
-1. Rejects invalid coordinates and fixes outside the selected profile's accuracy ceiling (Balanced 55 m; High Accuracy 35 m). GPS status is GOOD at accuracy ≤25 m and becomes WEAK only after the last fix is older than 25 seconds.
+1. Rejects invalid coordinates and fixes outside the selected profile's accuracy ceiling (Balanced 55 m; High Accuracy 35 m). GPS status remains ACQUIRING until a first fix exists, is GOOD at accuracy ≤25 m, and becomes WEAK only after an existing fix is older than 25 seconds.
 2. Uses the first valid fix as the route origin and may initialize moving-state from a reliable Android sensor speed.
 3. Rejects non-monotonic wall-clock timestamps and duplicate points below 0.5 m when less than 1.5 seconds apart.
 4. Calculates geodesic distance and implied speed; rejects mode-specific implausible jumps above 115% of the mode's realistic speed ceiling.
@@ -37,7 +37,7 @@ The MTrack Rust filter's mode thresholds and speed ceilings must continue to be 
 - Sensor-speed behavior below the full reported accuracy radius follows the original validator.
 - Mode-specific movement thresholds remain distinct; a sample can be valid but non-moving only where the original rule allows it.
 - Rejected stationary-drift samples preserve the original four-sample speed smoothing history; an accepted non-moving sample resets it.
-- GPS status thresholds match the original: 25 m for GOOD accuracy and more than 25 seconds without a fix for WEAK.
+- GPS status thresholds match the original: ACQUIRING until the first fix, GOOD at 25 m or better, and WEAK more than 25 seconds after an existing fix.
 - Existing tests continue to cover duplicate points, implausible jumps, coordinate validity, train-speed handling, sensor-speed smoothing, and monotonic timestamp behavior.
 
 ## Required validation before merge
