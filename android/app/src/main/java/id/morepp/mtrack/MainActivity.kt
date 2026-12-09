@@ -2330,7 +2330,7 @@ private fun SettingsScreen(
                 SettingRadioOptionRow(tr("Ikuti sistem", "System default", language), theme == "system", { onTheme("system") })
                 SettingRadioOptionRow(tr("Terang", "Light", language), theme == "light", { onTheme("light") })
                 SettingRadioOptionRow(tr("Gelap", "Dark", language), theme == "dark", { onTheme("dark") })
- 
+
             }
         }
 
