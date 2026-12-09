@@ -640,38 +640,50 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) 
 
     val gpxExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gpx+xml")) { uri ->
         val journey = exportTarget
-        if (uri != null && journey != null) {
-            runCatching {
-                val content = JourneyExport.toGpx(journey, db.exportSamples(journey.id))
-                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(content) }
-                    ?: error("Unable to open destination")
-            }.onSuccess { Toast.makeText(context, tr("GPX berhasil diekspor", "GPX exported", language), Toast.LENGTH_SHORT).show() }
-                .onFailure { Toast.makeText(context, tr("Ekspor gagal", "Export failed", language) + ": " + it.localizedMessage, Toast.LENGTH_LONG).show() }
+        if (uri != null && journey != null) scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val content = JourneyExport.toGpx(journey, db.exportSamples(journey.id))
+                    context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(content) }
+                        ?: error("Unable to open destination")
+                }
+                Toast.makeText(context, tr("GPX berhasil diekspor", "GPX exported", language), Toast.LENGTH_SHORT).show()
+            } catch (error: Exception) {
+                Toast.makeText(context, tr("Ekspor gagal", "Export failed", language) + ": " + error.localizedMessage, Toast.LENGTH_LONG).show()
+            }
         }
         exportTarget = null
     }
     val csvExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         val journey = exportTarget
-        if (uri != null && journey != null) {
-            runCatching {
-                val content = JourneyExport.toCsv(journey, db.exportSamples(journey.id))
-                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(content) }
-                    ?: error("Unable to open destination")
-            }.onSuccess { Toast.makeText(context, tr("CSV berhasil diekspor", "CSV exported", language), Toast.LENGTH_SHORT).show() }
-                .onFailure { Toast.makeText(context, tr("Ekspor gagal", "Export failed", language) + ": " + it.localizedMessage, Toast.LENGTH_LONG).show() }
+        if (uri != null && journey != null) scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val content = JourneyExport.toCsv(journey, db.exportSamples(journey.id))
+                    context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(content) }
+                        ?: error("Unable to open destination")
+                }
+                Toast.makeText(context, tr("CSV berhasil diekspor", "CSV exported", language), Toast.LENGTH_SHORT).show()
+            } catch (error: Exception) {
+                Toast.makeText(context, tr("Ekspor gagal", "Export failed", language) + ": " + error.localizedMessage, Toast.LENGTH_LONG).show()
+            }
         }
         exportTarget = null
     }
 
     val pdfExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         val journey = exportTarget
-        if (uri != null && journey != null) {
-            runCatching {
-                context.contentResolver.openOutputStream(uri)?.use { output ->
-                    JourneyReportExporter.writePdf(output, journey, db.exportSamples(journey.id), units)
-                } ?: error("Unable to open destination")
-            }.onSuccess { Toast.makeText(context, tr("PDF berhasil diekspor", "PDF exported", language), Toast.LENGTH_SHORT).show() }
-                .onFailure { Toast.makeText(context, tr("Ekspor gagal", "Export failed", language) + ": " + it.localizedMessage, Toast.LENGTH_LONG).show() }
+        if (uri != null && journey != null) scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { output ->
+                        JourneyReportExporter.writePdf(output, journey, db.exportSamples(journey.id), units)
+                    } ?: error("Unable to open destination")
+                }
+                Toast.makeText(context, tr("PDF berhasil diekspor", "PDF exported", language), Toast.LENGTH_SHORT).show()
+            } catch (error: Exception) {
+                Toast.makeText(context, tr("Ekspor gagal", "Export failed", language) + ": " + error.localizedMessage, Toast.LENGTH_LONG).show()
+            }
         }
         exportTarget = null
     }
@@ -692,9 +704,12 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) 
     }
 
     fun reload() {
-        rows.clear()
-        rows.addAll(db.recentJourneys())
-        selected.retainAll(rows.map { it.id }.toSet())
+        scope.launch {
+            val loaded = withContext(Dispatchers.IO) { db.recentJourneys() }
+            rows.clear()
+            rows.addAll(loaded)
+            selected.retainAll(loaded.map { it.id }.toSet())
+        }
     }
 
     LaunchedEffect(Unit) { reload() }
@@ -775,13 +790,19 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) 
                                 pdfExporter.launch("mtrack-" + row.id + ".pdf")
                             }) { Text("PDF") }
                             TextButton(onClick = {
-                                runCatching {
-                                    val bitmap = JourneyReportExporter.createShareImage(row, db.exportSamples(row.id), units)
-                                    val directory = File(context.cacheDir, "mtrack-share").apply { mkdirs() }
-                                    val file = File(directory, "journey-${row.id}.png")
-                                    file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-                                    bitmap.recycle()
-                                    val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+                                scope.launch {
+                                try {
+                                    val uri = withContext(Dispatchers.IO) {
+                                        val bitmap = JourneyReportExporter.createShareImage(row, db.exportSamples(row.id), units)
+                                        val directory = File(context.cacheDir, "mtrack-share").apply { mkdirs() }
+                                        val file = File(directory, "journey-${row.id}.png")
+                                        try {
+                                            file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                                        } finally {
+                                            bitmap.recycle()
+                                        }
+                                        FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+                                    }
                                     val share = Intent(Intent.ACTION_SEND).apply {
                                         type = "image/png"
                                         putExtra(Intent.EXTRA_STREAM, uri)
@@ -789,9 +810,10 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) 
                                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     }
                                     context.startActivity(Intent.createChooser(share, tr("Bagikan gambar perjalanan", "Share journey image", language)))
-                                }.onFailure {
-                                    Toast.makeText(context, tr("Gambar gagal dibuat", "Image generation failed", language) + ": " + it.localizedMessage, Toast.LENGTH_LONG).show()
+                                } catch (error: Exception) {
+                                    Toast.makeText(context, tr("Gambar gagal dibuat", "Image generation failed", language) + ": " + error.localizedMessage, Toast.LENGTH_LONG).show()
                                 }
+                            }
                             }) { Text("Image") }
                             TextButton(onClick = {
                                 val summary = row.name + "\n" +
@@ -901,7 +923,10 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String) 
     }
 
     detailTarget?.let { row ->
-        val detailRoutePoints = remember(row.id) { db.routePoints(row.id) }
+        var detailRoutePoints by remember(row.id) { mutableStateOf<List<RoutePoint>>(emptyList()) }
+        LaunchedEffect(row.id) {
+            detailRoutePoints = withContext(Dispatchers.IO) { db.routePoints(row.id) }
+        }
         AlertDialog(
             onDismissRequest = { detailTarget = null },
             title = { Text(row.name) },
