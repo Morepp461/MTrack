@@ -434,11 +434,11 @@ class JourneyDatabase internal constructor(context: Context) :
 
     fun estimateCaloriesForJourney(journeyId: Long, fallbackMode: Int, movingDurationMs: Long): Double? {
         if (movingDurationMs <= 0) return null
-        val segments = journeySegments(journeyId)
-        if (segments.isEmpty()) return caloriesForMode(fallbackMode, movingDurationMs)
+        val activeSegments = journeySegments(journeyId).filter { it.segmentType == "ACTIVE" }
+        if (activeSegments.isEmpty()) return caloriesForMode(fallbackMode, movingDurationMs)
         var weightedMet = 0.0
         var totalSegmentDuration = 0L
-        for (segment in segments) {
+        for (segment in activeSegments) {
             val met = metForMode(segment.mode) ?: return null
             val duration = (segment.endedAt ?: System.currentTimeMillis()) - segment.startedAt
             // Wall-clock rollback makes per-mode duration unknowable. Do not fabricate
