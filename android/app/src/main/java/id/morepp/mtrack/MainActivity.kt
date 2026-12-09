@@ -61,6 +61,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -1172,14 +1174,28 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
             detailRoutePoints = detail.first
             detailSegments = detail.second
         }
-        AlertDialog(
+        Dialog(
             onDismissRequest = { detailTarget = null },
-            title = { Text(row.name) },
-            text = {
-                Column(
-                    Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.background,
+                shape = RoundedCornerShape(0.dp)
+            ) {
+                Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(row.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        TextButton(onClick = { detailTarget = null }) { Text(tr("Tutup", "Close", language)) }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Column(
+                        Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                     LiveMap(detailRoutePoints, false, language, Modifier.fillMaxWidth().height(190.dp))
                     Text(tr("Mulai", "Started", language) + ": " +
                         DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(row.startedAt)))
@@ -1229,12 +1245,10 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
                         if (row.endLatitude != null && row.endLongitude != null)
                             "%.5f, %.5f".format(Locale.US, row.endLatitude, row.endLongitude) else "—")
                     if (row.note.isNotBlank()) Text(tr("Catatan", "Notes", language) + ": " + row.note)
+                    }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { detailTarget = null }) { Text(tr("Tutup", "Close", language)) }
             }
-        )
+        }
     }
 
     editing?.let { row ->
