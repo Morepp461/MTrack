@@ -110,8 +110,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private val Red = Color(0xFFE53935)
-private val Dark = darkColorScheme(primary = Red, background = Color(0xFF101010), surface = Color(0xFF1B1B1B), surfaceVariant = Color(0xFF292929))
-private val Light = lightColorScheme(primary = Color(0xFFC62828), background = Color(0xFFF4F4F4), surface = Color.White)
+
 
 @Composable
 private fun MTrackApp(initialConfirmStop: Boolean = false) {
@@ -196,7 +195,7 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
         else -> androidx.compose.foundation.isSystemInDarkTheme()
     }
 
-    MaterialTheme(colorScheme = if (dark) Dark else Light) {
+    MaterialTheme(colorScheme = if (dark) MTrackDarkColorScheme else MTrackLightColorScheme, typography = MTrackTypography) {
         Scaffold(
             bottomBar = {
                 Surface(
