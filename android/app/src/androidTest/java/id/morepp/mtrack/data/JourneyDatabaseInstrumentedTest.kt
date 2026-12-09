@@ -413,6 +413,8 @@ class JourneyDatabaseInstrumentedTest {
             assertEquals(-7.95, sample!!.latitude, 0.000001)
             assertEquals(112.62, sample.longitude, 0.000001)
             assertEquals(0L, sample.elapsedRealtimeMs)
+            assertTrue(!sample.routeBreakBefore)
+            assertTrue(sample.sampleId > 0L)
         } finally {
             context.deleteDatabase("mtrack.db")
         }
