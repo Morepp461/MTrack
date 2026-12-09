@@ -1846,10 +1846,15 @@ private fun SettingsScreen(
     var expanded by remember { mutableStateOf(false) }
     var gpsExpanded by remember { mutableStateOf(false) }
     val settingsContext = LocalContext.current
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(tr("Pengaturan", "Settings", language), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+    Column(
+        Modifier.widthIn(max = 720.dp).fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(tr("Pengaturan", "Settings", language), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
         GlassPanel(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(tr("Tampilan & Bahasa", "Appearance & Language", language), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                 Text(tr("Bahasa aplikasi", "App language", language), fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { onLanguage("id") }) { Text(if (language == "id") "✓ Indonesia" else "Indonesia") }
@@ -1880,11 +1885,12 @@ private fun SettingsScreen(
                 }
                 SettingSwitch(tr("Layar tetap menyala saat aplikasi terbuka", "Keep screen on while app is open", language), keepScreenOn, onKeepScreenOn)
                 Text(tr("Dapat meningkatkan konsumsi baterai.", "May increase battery consumption.", language), style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = {
-                    val intent = Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${settingsContext.packageName}"))
-                    settingsContext.startActivity(intent)
-                }) { Text(tr("Bantuan pengaturan baterai aplikasi", "Open app battery settings", language)) }
-                Divider()
+            }
+        }
+
+        GlassPanel(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(tr("GPS & Jeda Otomatis", "GPS & Auto Pause", language), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                 Text(tr("Akurasi GPS", "GPS accuracy", language), fontWeight = FontWeight.SemiBold)
                 Box {
                     OutlinedButton(onClick = { gpsExpanded = true }) {
@@ -1911,7 +1917,12 @@ private fun SettingsScreen(
                     }
                     Switch(checked = autoResume, onCheckedChange = onAutoResume)
                 }
-                Divider()
+            }
+        }
+
+        GlassPanel(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(tr("Pengumuman Suara", "Voice Announcements", language), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(tr("Teks ke Suara", "Text-to-Speech", language), fontWeight = FontWeight.SemiBold)
@@ -1994,9 +2005,24 @@ private fun SettingsScreen(
                 SettingSwitch(tr("Umumkan jeda dan lanjutkan", "Announce pause and resume", language), ttsAnnouncePause, onTtsAnnouncePause)
             }
         }
-        Text(tr("MTrack menyimpan perjalanan di perangkat. Tidak perlu akun dan tidak mengunggah riwayat lokasi.",
-            "MTrack stores journeys on this device. No account and no location-history uploads.", language))
-        Text("MTrack 0.1.0 · Morepp", style = MaterialTheme.typography.labelSmall)
+
+        GlassPanel(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(tr("Privasi & Perangkat", "Privacy & Device", language), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                Text(
+                    tr("MTrack menyimpan perjalanan di perangkat. Tidak perlu akun dan tidak mengunggah riwayat lokasi.",
+                        "MTrack stores journeys on this device. No account and no location-history uploads.", language),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(tr("Pengaturan baterai dapat membantu menjaga tracking berjalan di latar belakang.", "Battery settings can help keep tracking reliable in the background.", language), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = {
+                    val intent = Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${settingsContext.packageName}"))
+                    settingsContext.startActivity(intent)
+                }) { Text(tr("Bantuan pengaturan baterai aplikasi", "Open app battery settings", language)) }
+                Text("MTrack 0.1.0 · Morepp", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }
 
