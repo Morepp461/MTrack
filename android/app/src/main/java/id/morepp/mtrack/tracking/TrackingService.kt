@@ -771,7 +771,7 @@ class TrackingService : Service(), LocationListener {
         val nowElapsed = SystemClock.elapsedRealtime()
         val intervalMs = MINUTE_MS
         if (lastTtsAnnouncementElapsedMs > 0L && nowElapsed - lastTtsAnnouncementElapsedMs < intervalMs) return
-        val duration = formatDuration(values[2])
+        val duration = ElapsedDurationSpeechFormatter.format(values[2], english = preferredLocale().language == "en")
         val imperial = false
         val distance = "%.2f".format(Locale.US, values[1] / if (imperial) 1_609_344.0 else 1_000_000.0)
         val speedFactor = if (imperial) 2.236936 else 3.6
