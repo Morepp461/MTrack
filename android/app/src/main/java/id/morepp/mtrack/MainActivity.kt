@@ -926,8 +926,9 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
     LaunchedEffect(refreshKey) { reload() }
     val comparison = rows.filter { it.id in selected }.take(2)
     val filteredRows = rows.filter { row ->
+        val label = row.customModeName?.takeIf { row.mode == 7 && it.isNotBlank() } ?: modeName(row.mode, language)
         (modeFilter == null || row.mode == modeFilter) &&
-            (searchQuery.isBlank() || row.name.contains(searchQuery, true) || row.note.contains(searchQuery, true) || modeName(row.mode, language).contains(searchQuery, true))
+            (searchQuery.isBlank() || row.name.contains(searchQuery, true) || row.note.contains(searchQuery, true) || label.contains(searchQuery, true))
     }
 
     Column(Modifier.fillMaxSize().padding(18.dp)) {
@@ -970,6 +971,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
         Spacer(Modifier.height(10.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.weight(1f)) {
             items(filteredRows, key = { it.id }) { row ->
+                val rowModeLabel = row.customModeName?.takeIf { row.mode == 7 && it.isNotBlank() } ?: modeName(row.mode, language)
                 Card(
                     shape = RoundedCornerShape(22.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -990,7 +992,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
                                     Text(row.name, fontWeight = FontWeight.SemiBold)
                                 }
                                 Text(
-                                    modeName(row.mode, language) + " · " +
+                                    rowModeLabel + " · " +
                                         (if (row.isImported) tr("GPX impor", "Imported GPX", language) else tr("Rekaman GPS", "GPS recorded", language)) + " · " +
                                         DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(row.startedAt)),
                                     style = MaterialTheme.typography.bodySmall
@@ -1203,7 +1205,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
                         Text(tr("Selesai", "Finished", language) + ": " +
                             DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)))
                     }
-                    Text(modeName(row.mode, language))
+                    Text(row.customModeName?.takeIf { row.mode == 7 && it.isNotBlank() } ?: modeName(row.mode, language))
                     Text(tr("Segmen perjalanan", "Journey segments", language), fontWeight = FontWeight.SemiBold)
                     detailSegments.forEachIndexed { index, segment ->
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
