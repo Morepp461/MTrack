@@ -795,7 +795,7 @@ mod tests {
     }
 
     #[test]
-    fn first_gps_fix_does_not_start_moving_from_sensor_speed_alone() {
+    fn first_gps_fix_uses_reliable_sensor_speed_like_original_validator() {
         let mut engine =
             JourneyEngine::start(config(), TransportMode::Bicycle, 10_000, 100).unwrap();
         let mut first = location(0.0, 0.0, 11_000);
@@ -805,12 +805,12 @@ mod tests {
         assert!(matches!(
             update.decision,
             SampleDecision::Accepted {
-                is_moving_sample: false,
+                is_moving_sample: true,
                 ..
             }
         ));
         assert_eq!(update.snapshot.moving_duration_ms, 0);
-        assert_eq!(update.snapshot.current_speed_mps, None);
+        assert_eq!(update.snapshot.current_speed_mps, Some(0.72));
     }
 
     #[test]
