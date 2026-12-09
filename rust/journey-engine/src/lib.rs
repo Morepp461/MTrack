@@ -548,8 +548,8 @@ mod tests {
             auto_pause_enabled: false,
             auto_resume_enabled: true,
             auto_pause_threshold_ms: 5_000,
+            auto_pause_required_samples: 3,
             auto_resume_confirmation_samples: 2,
-            movement_threshold_mps: 0.5,
         }
     }
 
@@ -625,7 +625,7 @@ mod tests {
         let mut auto_config = config();
         auto_config.auto_pause_enabled = true;
         auto_config.auto_pause_threshold_ms = 3_000;
-        auto_config.movement_threshold_mps = 2.0;
+        auto_config.auto_pause_required_samples = 3;
         auto_config.auto_resume_confirmation_samples = 2;
         let mut engine =
             JourneyEngine::start(auto_config, TransportMode::Walking, 10_000, 100).unwrap();
@@ -634,13 +634,13 @@ mod tests {
             .ingest_location(location(0.0, 0.0, 11_000), 1_000)
             .unwrap();
         engine
-            .ingest_location(location(0.000_011, 0.0, 12_000), 2_000)
+            .ingest_location(location(0.000_004, 0.0, 12_000), 2_000)
             .unwrap();
         engine
-            .ingest_location(location(0.000_022, 0.0, 13_000), 3_000)
+            .ingest_location(location(0.000_008, 0.0, 13_000), 3_000)
             .unwrap();
         let paused = engine
-            .ingest_location(location(0.000_033, 0.0, 15_000), 5_000)
+            .ingest_location(location(0.000_012, 0.0, 15_000), 5_000)
             .unwrap();
         assert_eq!(paused.snapshot.status, JourneyStatus::PausedAuto);
 
@@ -658,7 +658,7 @@ mod tests {
         let mut auto_config = config();
         auto_config.auto_pause_enabled = true;
         auto_config.auto_pause_threshold_ms = 10_000;
-        auto_config.movement_threshold_mps = 1.0;
+        auto_config.auto_pause_required_samples = 3;
         let mut engine =
             JourneyEngine::start(auto_config, TransportMode::Walking, 10_000, 100).unwrap();
 
@@ -674,8 +674,13 @@ mod tests {
         let second_duplicate = engine
             .ingest_location(location(0.0, 0.0, 22_000), 12_000)
             .unwrap();
-        assert_eq!(second_duplicate.snapshot.status, JourneyStatus::PausedAuto);
-        assert!(second_duplicate.snapshot.stopped_duration_ms >= 6_000);
+        assert_eq!(second_duplicate.snapshot.status, JourneyStatus::Tracking);
+
+        let third_duplicate = engine
+            .ingest_location(location(0.0, 0.0, 26_000), 16_000)
+            .unwrap();
+        assert_eq!(third_duplicate.snapshot.status, JourneyStatus::PausedAuto);
+        assert!(third_duplicate.snapshot.stopped_duration_ms >= 6_000);
     }
 
     #[test]
@@ -696,7 +701,7 @@ mod tests {
             SampleDecision::Rejected(mtrack_gps_engine::RejectionReason::JourneyPaused)
         );
         assert_eq!(update.snapshot.total_distance_m, 0.0);
-        assert_eq!(update.snapshot.current_speed_mps, None);
+        assert_eq!(update.snapshot.current_speed_mps, Some(0.0));
         assert_eq!(update.snapshot.status, JourneyStatus::PausedManual);
     }
 
@@ -705,7 +710,7 @@ mod tests {
         let mut auto_config = config();
         auto_config.auto_pause_enabled = true;
         auto_config.auto_pause_threshold_ms = 2_000;
-        auto_config.movement_threshold_mps = 2.0;
+        auto_config.auto_pause_required_samples = 3;
         let mut engine =
             JourneyEngine::start(auto_config, TransportMode::Walking, 10_000, 100).unwrap();
         engine.set_auto_pause_enabled(false);
@@ -713,10 +718,10 @@ mod tests {
             .ingest_location(location(0.0, 0.0, 11_000), 1_000)
             .unwrap();
         engine
-            .ingest_location(location(0.000_011, 0.0, 12_000), 2_000)
+            .ingest_location(location(0.000_004, 0.0, 12_000), 2_000)
             .unwrap();
         let update = engine
-            .ingest_location(location(0.000_022, 0.0, 14_000), 4_000)
+            .ingest_location(location(0.000_008, 0.0, 14_000), 4_000)
             .unwrap();
         assert_eq!(update.snapshot.status, JourneyStatus::Tracking);
     }
@@ -771,14 +776,14 @@ mod tests {
             .ingest_location(location(0.0, 0.0, 1_000), 1_000)
             .unwrap();
 
-        // About 0.67 m/s (2.4 km/h): below the configured movement threshold.
+        // About 0.67 m/s (2.4 km/h), but less than the bicycle accuracy floor.
         let update = engine
             .ingest_location(location(0.0, 0.000_03, 6_000), 6_000)
             .unwrap();
 
         assert_eq!(
             update.decision,
-            SampleDecision::Rejected(mtrack_gps_engine::RejectionReason::DuplicatePoint)
+            SampleDecision::Rejected(mtrack_gps_engine::RejectionReason::StationaryNoiseDrift)
         );
         assert_eq!(update.snapshot.accepted_samples, 1);
         assert_eq!(update.snapshot.rejected_samples, 1);
