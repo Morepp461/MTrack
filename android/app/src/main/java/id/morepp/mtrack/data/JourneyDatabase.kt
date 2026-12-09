@@ -17,7 +17,9 @@ data class JourneyRecord(
     val isImported: Boolean = false
 )
 
-data class RoutePoint(val latitude: Double, val longitude: Double, val breakBefore: Boolean = false)
+data class RoutePoint(val latitude: Double, val longitude: Double, val breakBefore: Boolean = false, val sampleId: Long = -1L)
+
+data class RouteDelta(val points: List<RoutePoint>, val lastSampleId: Long)
 
 data class JourneySegmentRecord(val mode: Int, val startedAt: Long, val endedAt: Long?)
 
@@ -57,7 +59,8 @@ data class JourneySample(
     val bearingDeg: Double?,
     val validationStatus: String,
     val rejectionReason: String?,
-    val routeBreakBefore: Boolean = false
+    val routeBreakBefore: Boolean = false,
+    val sampleId: Long = -1L
 )
 
 class JourneyDatabase internal constructor(context: Context) :
@@ -404,7 +407,7 @@ class JourneyDatabase internal constructor(context: Context) :
     fun latestSample(journeyId: Long): JourneySample? {
         readableDatabase.rawQuery(
             """SELECT latitude,longitude,timestamp_ms,elapsed_realtime_ms,accuracy_m,
-                vertical_accuracy_m,altitude_m,speed_mps,bearing_deg,validation_status,rejection_reason,route_break_before
+                vertical_accuracy_m,altitude_m,speed_mps,bearing_deg,validation_status,rejection_reason,route_break_before,id
                FROM location_samples WHERE journey_id=? AND validation_status IN ('accepted','imported') ORDER BY id DESC LIMIT 1""".trimIndent(),
             arrayOf(journeyId.toString())
         ).use { cursor ->
@@ -421,7 +424,8 @@ class JourneyDatabase internal constructor(context: Context) :
                 bearingDeg = if (cursor.isNull(8)) null else cursor.getDouble(8),
                 validationStatus = cursor.getString(9),
                 rejectionReason = if (cursor.isNull(10)) null else cursor.getString(10),
-                routeBreakBefore = cursor.getInt(11) == 1
+                routeBreakBefore = cursor.getInt(11) == 1,
+                sampleId = cursor.getLong(12)
             )
         }
     }
@@ -429,19 +433,41 @@ class JourneyDatabase internal constructor(context: Context) :
     fun routePoints(journeyId: Long, limit: Int = 2_000): List<RoutePoint> {
         val all = mutableListOf<RoutePoint>()
         readableDatabase.rawQuery(
-            "SELECT latitude,longitude,route_break_before FROM location_samples WHERE journey_id=? AND validation_status IN ('accepted','imported') ORDER BY id ASC",
+            "SELECT latitude,longitude,route_break_before,id FROM location_samples WHERE journey_id=? AND validation_status IN ('accepted','imported') ORDER BY id ASC",
             arrayOf(journeyId.toString())
         ).use { cursor ->
-            while (cursor.moveToNext()) all += RoutePoint(cursor.getDouble(0), cursor.getDouble(1), cursor.getInt(2) == 1)
+            while (cursor.moveToNext()) all += RoutePoint(cursor.getDouble(0), cursor.getDouble(1), cursor.getInt(2) == 1, cursor.getLong(3))
         }
         return downsampleRoutePoints(all, limit)
+    }
+
+    fun routeDelta(journeyId: Long, afterSampleId: Long): RouteDelta {
+        val db = readableDatabase
+        val lastSampleId = db.rawQuery(
+            "SELECT COALESCE(MAX(id), 0) FROM location_samples WHERE journey_id=?",
+            arrayOf(journeyId.toString())
+        ).use { cursor ->
+            if (cursor.moveToFirst()) cursor.getLong(0) else 0L
+        }
+        val points = mutableListOf<RoutePoint>()
+        db.rawQuery(
+            """SELECT latitude,longitude,route_break_before,id FROM location_samples
+               WHERE journey_id=? AND id>? AND validation_status IN ('accepted','imported')
+               ORDER BY id ASC""".trimIndent(),
+            arrayOf(journeyId.toString(), afterSampleId.toString())
+        ).use { cursor ->
+            while (cursor.moveToNext()) points += RoutePoint(
+                cursor.getDouble(0), cursor.getDouble(1), cursor.getInt(2) == 1, cursor.getLong(3)
+            )
+        }
+        return RouteDelta(points, lastSampleId)
     }
 
     fun exportSamples(journeyId: Long): List<JourneySample> {
         val samples = mutableListOf<JourneySample>()
         readableDatabase.rawQuery(
             """SELECT latitude,longitude,timestamp_ms,elapsed_realtime_ms,accuracy_m,
-                vertical_accuracy_m,altitude_m,speed_mps,bearing_deg,validation_status,rejection_reason,route_break_before
+                vertical_accuracy_m,altitude_m,speed_mps,bearing_deg,validation_status,rejection_reason,route_break_before,id
                FROM location_samples WHERE journey_id=? ORDER BY id ASC""".trimIndent(),
             arrayOf(journeyId.toString())
         ).use { cursor ->
@@ -457,7 +483,8 @@ class JourneyDatabase internal constructor(context: Context) :
                 bearingDeg = if (cursor.isNull(8)) null else cursor.getDouble(8),
                 validationStatus = cursor.getString(9),
                 rejectionReason = if (cursor.isNull(10)) null else cursor.getString(10),
-                routeBreakBefore = cursor.getInt(11) == 1
+                routeBreakBefore = cursor.getInt(11) == 1,
+                sampleId = cursor.getLong(12)
             )
         }
         return samples
