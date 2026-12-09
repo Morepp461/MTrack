@@ -218,7 +218,6 @@ class TrackingService : Service(), LocationListener {
         routeBreakBeforeNextSample = true
         tracking = true
         lastGpsFixElapsedMs = SystemClock.elapsedRealtime()
-        lastNotificationUpdateElapsedMs = lastGpsFixElapsedMs
         lastTtsEvaluationElapsedMs = lastGpsFixElapsedMs
         TrackingState.setGpsStatus(this, GPS_ACQUIRING)
         engine.nativeSnapshot()?.let {
