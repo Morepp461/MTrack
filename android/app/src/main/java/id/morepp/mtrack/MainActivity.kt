@@ -227,7 +227,7 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
                                     when (index) {
                                         0 -> Icon(Icons.Default.MyLocation, contentDescription = label, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(25.dp))
                                         1 -> Icon(Icons.Default.History, contentDescription = label, tint = if (tab == index) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(25.dp))
-                                        2 -> Icon(Icons.Default.Insights, contentDescription = label, tint = if (tab == index) Color.White else Color(0xFF9DA0AD), modifier = Modifier.size(25.dp))
+                                        2 -> Icon(Icons.Default.Insights, contentDescription = label, tint = if (tab == index) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(25.dp))
                                         else -> Icon(Icons.Default.Settings, contentDescription = label, tint = if (tab == index) Color.White else Color(0xFF9DA0AD), modifier = Modifier.size(25.dp))
                                     }
                                 }
@@ -532,7 +532,7 @@ private fun HomeScreen(
                             onValueChange = { customModeName = it.take(50) },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
-                            placeholder = { Text(tr("Nama moda kustom", "Custom mode name", language), color = Color(0xFF9A9BA6)) },
+                            placeholder = { Text(tr("Nama moda kustom", "Custom mode name", language), color = MaterialTheme.colorScheme.onSurfaceVariant) },
                             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Red, unfocusedBorderColor = MaterialTheme.colorScheme.outline, focusedTextColor = MaterialTheme.colorScheme.onSurface, unfocusedTextColor = MaterialTheme.colorScheme.onSurface, cursorColor = MaterialTheme.colorScheme.primary)
                         )
                     }
@@ -542,10 +542,10 @@ private fun HomeScreen(
                         onValueChange = { journeyTitle = it.take(80) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        placeholder = { Text(tr("Judul Perjalanan (Opsional)", "Journey Title (Optional)", language), color = Color(0xFF9A9BA6)) },
+                        placeholder = { Text(tr("Judul Perjalanan (Opsional)", "Journey Title (Optional)", language), color = MaterialTheme.colorScheme.onSurfaceVariant) },
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = Red,
-                            unfocusedBorderColor = Color(0xFF343744),
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
                             focusedTextColor = MaterialTheme.colorScheme.onSurface,
                             unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                             cursorColor = Red
