@@ -222,6 +222,22 @@ class JourneyDatabaseInstrumentedTest {
     }
 
     @Test
+    fun calorieEstimateIsUnavailableWhenWallClockRollbackMakesSegmentDurationNegative() {
+        val id = database.createJourney(mode = 0)
+        database.changeMode(id, 3)
+        database.writableDatabase.execSQL(
+            "UPDATE journey_segments SET started_at=5000, ended_at=4000 WHERE journey_id=? AND mode=0",
+            arrayOf(id)
+        )
+        database.writableDatabase.execSQL(
+            "UPDATE journey_segments SET started_at=6000 WHERE journey_id=? AND mode=3",
+            arrayOf(id)
+        )
+
+        assertEquals(null, database.estimateCaloriesForJourney(id, 0, 60_000L))
+    }
+
+    @Test
     fun finishPersistsModeWeightedCalorieEstimateFromMovingTime() {
         val id = database.createJourney(mode = 0)
         val start = System.currentTimeMillis() - 60_000L
