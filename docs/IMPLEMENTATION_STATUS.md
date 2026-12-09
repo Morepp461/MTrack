@@ -157,3 +157,6 @@ The source-level UI port is implemented, but visual screenshot parity and physic
 - [ ] Physical-device Auto Pause/Resume, route-break, and stopped-time validation remains open.
 
 - [x] Restore automatic tracking after the user selects Recover; the service restarts GPS updates while excluding the interrupted downtime and preserving a route break.
+
+- [x] Restore ACTIVE, PAUSED_MANUAL, and PAUSED_AUTO journey segment records, show their labels in journey details, and exclude paused segments from calorie weighting. SQLite schema v7 adds the segment type additively; v6 rows migrate as ACTIVE.
+- [x] Add instrumentation coverage for pause-segment persistence and v6→v7 migration.
