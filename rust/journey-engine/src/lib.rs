@@ -381,9 +381,7 @@ impl JourneyEngine {
                 ..
             } if speed < self.config.movement_threshold_mps
         ) {
-            decision = SampleDecision::Rejected(
-                mtrack_gps_engine::RejectionReason::DuplicatePoint,
-            );
+            decision = SampleDecision::Rejected(mtrack_gps_engine::RejectionReason::DuplicatePoint);
         }
         match decision {
             SampleDecision::Accepted {
