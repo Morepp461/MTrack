@@ -19,6 +19,8 @@ This checklist is an execution record, not evidence that a test has already pass
 - [ ] Confirm no account, sign-in, or unrelated permission is requested.
 - [ ] Start a journey and verify location permission is requested in context.
 - [ ] Deny location permission and verify tracking does not start and the explanation is clear.
+- [ ] Grant precise location first and verify notification permission is requested separately afterward on Android 13+.
+- [ ] Deny notification permission and verify tracking can still start with a clear explanation of notification limitations.
 - [ ] Grant precise location and verify GPS acquisition status is shown.
 - [ ] Deny notification permission and verify the app explains the resulting notification limitation.
 - [ ] Revoke location permission while idle and verify the next start attempt handles it safely.
@@ -92,7 +94,7 @@ For each suitable mode:
 - [ ] Confirm GPS recording and stopwatch continue when internet is unavailable.
 - [ ] Confirm visible OpenStreetMap attribution is not obscured.
 - [ ] Confirm history is newest first and remains after app relaunch.
-- [ ] Open journey details and verify route, start/end timestamps, start/end coordinates, and statistics.
+- [ ] Open journey details and verify route, start/end timestamps, start/end coordinates, statistics, and every transport-mode segment with its start/end time.
 - [ ] Rename a journey and edit its notes.
 - [ ] Compare two journeys and verify all comparison fields.
 - [ ] Delete a journey and verify its route samples and segments are deleted.
