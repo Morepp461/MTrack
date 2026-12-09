@@ -342,7 +342,8 @@ class JourneyDatabaseInstrumentedTest {
                 longitude = 112.62 + index * 0.001,
                 timestampMs = 1_800_000_000_000 + index * 1_000L,
                 elapsedRealtimeMs = index * 1_000L,
-                altitudeM = null
+                altitudeM = null,
+                breakBefore = index == 5
             )
         }
         val id = database.importJourney("Long preview", points)
@@ -350,6 +351,7 @@ class JourneyDatabaseInstrumentedTest {
         assertEquals(4, preview.size)
         assertEquals(points.first().latitude, preview.first().latitude, 0.000001)
         assertEquals(points.last().latitude, preview.last().latitude, 0.000001)
+        assertTrue(preview.any { it.breakBefore })
     }
 
     @Test
