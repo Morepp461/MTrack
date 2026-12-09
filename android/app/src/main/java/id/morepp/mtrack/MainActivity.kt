@@ -1219,6 +1219,7 @@ private fun RoutePreview(points: List<RoutePoint>, modifier: Modifier = Modifier
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, refreshKey: Long) {
     val context = LocalContext.current
