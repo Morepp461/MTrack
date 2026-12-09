@@ -205,8 +205,7 @@ impl GpsFilter {
         // speed to corroborate each other unless displacement clears the mode floor.
         let speed_confirms_movement = match sensor_speed_kmh {
             Some(speed) => {
-                speed >= movement_threshold_kmh
-                    && implied_speed_kmh >= movement_threshold_kmh * 1.5
+                speed >= movement_threshold_kmh && implied_speed_kmh >= movement_threshold_kmh * 1.5
             }
             None => implied_speed_kmh >= movement_threshold_kmh * 1.5,
         };
