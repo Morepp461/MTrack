@@ -59,10 +59,11 @@ This document separates code implementation from verified behavior. A feature is
 - [x] The first branch-head Android CI attempt passed Rust checks, Android unit tests, and lint, but emulator instrumentation could not start because the hosted Linux runner had no KVM and the emulator rejected software acceleration without explicit TCG opt-in. The CI workflow now enables `ANDROID_I_WANT_MY_TCG=yes` and allows a longer emulator boot window; this correction still requires a new green run.
 - [x] A subsequent CI run showed the Compose compiler plugin marker for Kotlin 2.2.10 could not be resolved by the runner. The build now uses the published Kotlin Compose compiler plugin 2.5.0 with AGP 9.4.0 and Gradle 9.6.0; Kotlin's compatibility matrix supports this AGP/Gradle range. A fresh green CI run is required before accepting the toolchain.
 - [x] Current PR #21 branch-head Android CI passed Rust checks (33 Rust unit tests: 16 GPS + 17 journey), Android unit tests/lint, emulator instrumentation (26/26 tests passed), and artifact upload on `9d0681d1aca84128574439880c6f104f9b26c030` (Android CI run `48340304881`).
-- [x] Current PR #21 branch-head debug APK build and artifact upload passed on the same commit (run `48340304680`; artifact `mtrack-debug-apk-preview`, 20,806,631 bytes).
+- [x] Current PR #21 branch-head Android CI uploaded its debug APK after the 26/26 emulator tests passed (run `48340304881`; artifact `mtrack-debug-apk`, ID `16304169770`, 20,806,627 bytes).
+- [x] The dedicated PR #21 Debug APK workflow also passed (run `48340304680`; artifact `mtrack-debug-apk-preview`, ID `16301064881`, 20,806,631 bytes).
 - [x] PR #20 base branch Android CI passed on `b41272e4364d512deed8ccec383316b8bad0b5ed` (run `48340277599`); debug APK artifact passed (run `48340277632`).
 - [x] Rust CI passed on PR #20 commit `b41272e4364d512deed8ccec383316b8bad0b5ed` (run `48340277606`) and PR #21 commit `9d0681d1aca84128574439880c6f104f9b26c030` (run `48340304537`).
-- [x] Exact tested branch-head and workflow run IDs recorded. The latest PR #21 debug APK SHA-256 is `40e2bd7c24d2b7115c552640ef87535d6366a9a9ee00db3760aea81f35a5f1c9` (contains `arm64-v8a` and `x86_64` Rust JNI libraries).
+- [x] Exact tested branch-head and workflow run IDs recorded. The PR #21 Android-CI debug APK SHA-256 is `9c0df2f05071ee46145a2bed4d6e0e30b58bee6ad2724ae099880a8b5126bee8` (contains `arm64-v8a` and `x86_64` Rust JNI libraries).
 
 ## Not yet verified on a physical device
 
