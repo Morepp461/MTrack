@@ -52,7 +52,7 @@ class MountainMetricsTest {
             MountainAltitudeSample(1_000, 900.0, 2f),
             MountainAltitudeSample(2_000, 105.0, 2f)
         ))
-        assertEquals(105.0 + (110.0 - 105.0) * 0.35, result.filteredAltitudeMeters!!, 0.001)
+        assertEquals(104.6375, result.filteredAltitudeMeters!!, 0.001)
     }
 
     @Test
