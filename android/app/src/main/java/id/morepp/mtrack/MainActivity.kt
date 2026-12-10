@@ -1,6 +1,10 @@
 package id.morepp.mtrack
 
 import android.Manifest
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -38,6 +42,7 @@ import androidx.compose.material.icons.filled.GpsOff
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -517,25 +522,15 @@ private fun HomeScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(Modifier.height(12.dp))
-                    val labels = modeNames(language)
-                    for (row in 0..1) {
+                    for (row in 0..2) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            for (column in 0..3) {
-                                val index = row * 4 + column
+                            for (column in 0..2) {
+                                val index = transportModeSelectionOrder[row * 3 + column]
                                 val selected = mode == index
-                                val icon = when (index) {
-                                    0 -> Icons.AutoMirrored.Filled.DirectionsWalk
-                                    1 -> Icons.AutoMirrored.Filled.DirectionsRun
-                                    2 -> Icons.AutoMirrored.Filled.DirectionsBike
-                                    3 -> Icons.Default.TwoWheeler
-                                    4 -> Icons.Default.DirectionsCar
-                                    5 -> Icons.Default.DirectionsBus
-                                    6 -> Icons.Default.Train
-                                    else -> Icons.Default.Explore
-                                }
+                                val icon = transportModeIcon(index)
                                 val shape = RoundedCornerShape(14.dp)
                                 Surface(
                                     modifier = Modifier
@@ -562,13 +557,13 @@ private fun HomeScreen(
                                     ) {
                                         Icon(
                                             icon,
-                                            contentDescription = labels.getOrElse(index) { "" },
+                                            contentDescription = modeName(index, language),
                                             tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                             modifier = Modifier.size(22.dp)
                                         )
                                         Spacer(Modifier.height(3.dp))
                                         Text(
-                                            labels.getOrElse(index) { "" },
+                                            modeName(index, language),
                                             color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                             style = MaterialTheme.typography.labelSmall,
                                             maxLines = 1,
@@ -578,7 +573,7 @@ private fun HomeScreen(
                                 }
                             }
                         }
-                        if (row == 0) Spacer(Modifier.height(8.dp))
+                        if (row < 2) Spacer(Modifier.height(8.dp))
                     }
 
                     if (mode == 7) {
@@ -668,16 +663,7 @@ private fun HomeScreen(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Icon(
-                            imageVector = when (mode) {
-                                0 -> Icons.AutoMirrored.Filled.DirectionsWalk
-                                1 -> Icons.AutoMirrored.Filled.DirectionsRun
-                                2 -> Icons.AutoMirrored.Filled.DirectionsBike
-                                3 -> Icons.Default.TwoWheeler
-                                4 -> Icons.Default.DirectionsCar
-                                5 -> Icons.Default.DirectionsBus
-                                6 -> Icons.Default.Train
-                                else -> Icons.Default.Explore
-                            },
+                            imageVector = transportModeIcon(mode),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(16.dp)
@@ -894,22 +880,12 @@ private fun HomeScreen(
             title = { Text(tr("Ganti Moda Transportasi", "Change Transport Mode", language)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val labels = modeNames(language)
-                    for (row in 0..1) {
+                    for (row in 0..2) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                            for (column in 0..3) {
-                                val index = row * 4 + column
+                            for (column in 0..2) {
+                                val index = transportModeSelectionOrder[row * 3 + column]
                                 val selected = nextMode == index
-                                val icon = when (index) {
-                                    0 -> Icons.AutoMirrored.Filled.DirectionsWalk
-                                    1 -> Icons.AutoMirrored.Filled.DirectionsRun
-                                    2 -> Icons.AutoMirrored.Filled.DirectionsBike
-                                    3 -> Icons.Default.TwoWheeler
-                                    4 -> Icons.Default.DirectionsCar
-                                    5 -> Icons.Default.DirectionsBus
-                                    6 -> Icons.Default.Train
-                                    else -> Icons.Default.Explore
-                                }
+                                val icon = transportModeIcon(index)
                                 val shape = RoundedCornerShape(12.dp)
                                 Surface(
                                     modifier = Modifier.weight(1f).height(62.dp).clickable {
@@ -926,12 +902,12 @@ private fun HomeScreen(
                                     ) {
                                         Icon(
                                             icon,
-                                            contentDescription = labels.getOrElse(index) { "" },
+                                            contentDescription = modeName(index, language),
                                             tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                             modifier = Modifier.size(20.dp)
                                         )
                                         Text(
-                                            labels.getOrElse(index) { "" },
+                                            modeName(index, language),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                             maxLines = 1,
@@ -2642,11 +2618,13 @@ private fun SettingSwitch(label: String, checked: Boolean, onCheckedChange: (Boo
     }
 }
 
-private fun modeNames(language: String) = if (isEnglish(language))
-    listOf("Walking", "Running", "Bicycle", "Motorcycle", "Car", "Bus", "Train", "Other")
-else listOf("Jalan kaki", "Lari", "Sepeda", "Sepeda motor", "Mobil", "Bus", "Kereta", "Lainnya")
+private val transportModeSelectionOrder = listOf(0, 1, 2, 3, 4, 5, 8, 6, 7)
 
-private fun modeName(mode: Int, language: String) = modeNames(language).getOrElse(mode) { modeNames(language).last() }
+private fun modeNames(language: String) = if (isEnglish(language))
+    listOf("Walking", "Running", "Bicycle", "Motorcycle", "Car", "Bus", "Train", "Other", "Hiking")
+else listOf("Jalan kaki", "Lari", "Sepeda", "Sepeda motor", "Mobil", "Bus", "Kereta", "Lainnya", "Mendaki")
+
+private fun modeName(mode: Int, language: String) = modeNames(language).getOrElse(mode) { modeNames(language)[7] }
 
 private fun transportModeIcon(mode: Int) = when (mode) {
     0 -> Icons.AutoMirrored.Filled.DirectionsWalk
@@ -2656,6 +2634,7 @@ private fun transportModeIcon(mode: Int) = when (mode) {
     4 -> Icons.Default.DirectionsCar
     5 -> Icons.Default.DirectionsBus
     6 -> Icons.Default.Train
+    8 -> Icons.Default.Terrain
     else -> Icons.Default.Explore
 }
 private fun downsampleSamples(
