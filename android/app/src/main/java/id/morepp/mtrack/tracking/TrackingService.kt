@@ -275,6 +275,7 @@ class TrackingService : Service(), LocationListener {
         journeyId = id
         routeBreakBeforeNextSample = true
         tracking = true
+        updateAmbientTemperatureSensor()
         lastGpsFixElapsedMs = 0L
         lastTtsEvaluationElapsedMs = SystemClock.elapsedRealtime()
         TrackingState.setGpsStatus(this, GPS_ACQUIRING)
