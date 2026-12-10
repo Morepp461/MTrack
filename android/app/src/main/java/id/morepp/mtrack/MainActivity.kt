@@ -455,8 +455,8 @@ private fun MountainHistorySummaryPanel(
                 MountainValue(tr("Maksimum", "Maximum", language), summary.maximumAltitudeMeters?.let { it.roundToInt().toString() + " m" } ?: "—", Modifier.weight(1f))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MountainValue(tr("Tanjakan", "Ascent", language), summary.gainMeters.roundToInt().toString() + " m", Modifier.weight(1f))
-                MountainValue(tr("Turunan", "Descent", language), summary.lossMeters.roundToInt().toString() + " m", Modifier.weight(1f))
+                MountainValue(tr("Tanjakan", "Ascent", language), if (summary.validSampleCount > 0) summary.gainMeters.roundToInt().toString() + " m" else "—", Modifier.weight(1f))
+                MountainValue(tr("Turunan", "Descent", language), if (summary.validSampleCount > 0) summary.lossMeters.roundToInt().toString() + " m" else "—", Modifier.weight(1f))
                 MountainValue(tr("Laju vertikal", "Vertical speed", language), summary.verticalSpeedMetersPerHour?.let { it.roundToInt().toString() + " m/h" } ?: "—", Modifier.weight(1f))
             }
             val temperatureText = when {
