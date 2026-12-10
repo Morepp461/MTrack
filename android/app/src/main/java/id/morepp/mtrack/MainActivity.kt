@@ -545,7 +545,7 @@ private fun MountainCompassIndicator(language: String) {
         } else {
             val listener = object : SensorEventListener {
                 override fun onSensorChanged(event: SensorEvent) {
-                    if (event.accuracy == SensorManager.SENSOR_STATUS_UNRELIABLE) {
+                    if (event.accuracy < SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM) {
                         heading = null
                         return
                     }
@@ -556,7 +556,7 @@ private fun MountainCompassIndicator(language: String) {
                     heading = ((Math.toDegrees(orientation[0].toDouble()) + 360.0) % 360.0)
                 }
                 override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
-                    if (accuracy == SensorManager.SENSOR_STATUS_UNRELIABLE) heading = null
+                    if (accuracy < SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM) heading = null
                 }
             }
             val registered = manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
