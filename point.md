@@ -89,11 +89,15 @@ The owner installed and tried the app and reported these issues:
 
 ### Stage 2 — Implement Liquid Glass UI treatment
 
-- **Status:** In Progress; pre-implementation audit recorded.
+- **Status:** Implemented; CI and physical visual verification pending.
 - **Branch:** `feat/liquid-glass-parity` (branched from PR #28 head `001ca71252e7b729a397b6c19b62e9532181e6b1`; stacked until the TTS integration branch is merged).
 - **Original-source references inspected:** `Morepp461/Smart-GPS-Tracker-`, branch `fix/smart-gps-final-ci`, `app/src/main/java/com/example/ui/components/GlassComponents.kt` (`LiquidGlassCard` and `LiquidGlassNavigationBar`). The original uses 16 dp card shadow, 20 dp navigation shadow, multi-stop translucent gradients, a 42 dp specular top reflection, 1 dp horizontal highlight, and a dedicated transparent navigation surface. It explicitly avoids expensive real-time backdrop blur during GPS tracking.
 - **MTrack audit:** `android/app/src/main/java/id/morepp/mtrack/MainActivity.kt` has a private `GlassPanel` used by dashboard, history, statistics, detail, settings, dialogs, and bottom navigation. Its current treatment is a two-stop vertical gradient and border only; it lacks the original shadow and specular/highlight layers. The bottom navigation is custom content inside `GlassPanel`, not the original dedicated navigation component.
 - **Pre-implementation plan:** Port the original static gradient/shadow/reflection/highlight treatment into the shared MTrack `GlassPanel` and apply a navigation-specific glass wrapper to the existing bottom navigation. Preserve all content, callbacks, tab indices, route/tracking state, hit targets, and screen hierarchy. Do not introduce real-time blur or change navigation behavior. Keep theme-aware contrast and a low-cost non-blur fallback.
+- **Implementation summary:** Updated the shared `GlassPanel` to use the original three-stop linear gradients, 16 dp shadow, translucent theme-aware edge, 42 dp specular top reflection, and 1 dp horizontal highlight. Added `GlassNavigationPanel` with the original two-stop navigation gradient, 20 dp shadow, translucent border, and top highlight; replaced only the existing bottom navigation wrapper. No runtime blur, new dependency, route/tracking logic, callbacks, navigation order, or screen content was changed.
+- **Files changed:** `android/app/src/main/java/id/morepp/mtrack/MainActivity.kt`.
+- **Tests added/updated:** None yet; visual work is presentation-only. Branch-head Android unit/instrumentation/lint/build and Rust CI are queued for verification after PR creation.
+- **Physical-device evidence:** Pending light/dark screenshots and navigation interaction check on the owner device.
 - **Acceptance criteria:**
 - **Acceptance criteria:**
   - A consistent reusable Liquid Glass treatment exists and is used across the intended app surfaces.
@@ -162,3 +166,5 @@ Do not label MTrack ready for general use until all applicable gates are satisfi
 
 
 - **2026-12-10 Stage 2 pre-work:** Created `feat/liquid-glass-parity` and documented the original component behavior, MTrack gaps, scope boundaries, and acceptance criteria before implementation. TTS branch CI is fully green; physical-device TTS verification remains outstanding.
+
+- **2026-12-10 Stage 2 implementation update:** Ported the original Liquid Glass card and navigation primitives into MTrack. CI and physical-device screenshot/interaction verification remain pending; this is not yet marked complete.
