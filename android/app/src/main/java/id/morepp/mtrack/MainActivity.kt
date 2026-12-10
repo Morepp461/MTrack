@@ -100,6 +100,7 @@ import id.morepp.mtrack.tracking.TrackingUiState
 import id.morepp.mtrack.tracking.MountainMetrics
 import id.morepp.mtrack.tracking.MountainElevationSummary
 import id.morepp.mtrack.tracking.MountainAltitudeSample
+import id.morepp.mtrack.tracking.MountainSegmentRange
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -652,12 +653,16 @@ private fun HomeScreen(
     LaunchedEffect(ui.journeyId, mode, ui.totalMs / 5_000L) {
         if (ui.journeyId > 0L && mode == 8) {
             val result = withContext(Dispatchers.IO) {
-                val samples = db.mountainAltitudeSamples(ui.journeyId)
+                val samples = db.mountainAltitudeSamples(ui.journeyId).map {
+                    MountainAltitudeSample(it.timestampMs, it.altitudeM, it.verticalAccuracyM)
+                }
+                val hikingSegments = db.journeySegments(ui.journeyId)
+                    .filter { it.mode == 8 && it.segmentType == "ACTIVE" }
+                    .map { MountainSegmentRange(it.startedAt, it.endedAt) }
+                val hikingSamples = MountainMetrics.samplesWithinHikingSegments(samples, hikingSegments)
                 val temperature = db.latestAmbientTemperature(ui.journeyId)
                 val latestFix = db.latestSample(ui.journeyId)
-                Triple(MountainMetrics.summarize(samples.map {
-                    MountainAltitudeSample(it.timestampMs, it.altitudeM, it.verticalAccuracyM)
-                }), temperature, latestFix)
+                Triple(MountainMetrics.summarize(hikingSamples), temperature, latestFix)
             }
             mountainElevation = result.first
             ambientTemperature = result.second
@@ -1922,16 +1927,22 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
                 val route = db.routePoints(row.id)
                 val segments = db.journeySegments(row.id)
                 val samples = db.exportSamples(row.id)
-                val mountainSamples = db.mountainAltitudeSamples(row.id)
+                val mountainSamples = db.mountainAltitudeSamples(row.id).map {
+                    MountainAltitudeSample(it.timestampMs, it.altitudeM, it.verticalAccuracyM)
+                }
+                val hikingSegments = segments
+                    .filter { it.mode == 8 && it.segmentType == "ACTIVE" }
+                    .map { MountainSegmentRange(it.startedAt, it.endedAt) }
+                val mountainSummary = MountainMetrics.summarize(
+                    MountainMetrics.samplesWithinHikingSegments(mountainSamples, hikingSegments)
+                )
                 val temperature = db.latestAmbientTemperature(row.id)
-                Triple(Triple(route, segments, samples), mountainSamples, temperature)
+                Triple(Triple(route, segments, samples), mountainSummary, temperature)
             }
             detailRoutePoints = detail.first.first
             detailSegments = detail.first.second
             detailSamples = detail.first.third
-            mountainHistorySummary = MountainMetrics.summarize(detail.second.map {
-                MountainAltitudeSample(it.timestampMs, it.altitudeM, it.verticalAccuracyM)
-            })
+            mountainHistorySummary = detail.second
             mountainHistoryTemperature = detail.third
         }
 
