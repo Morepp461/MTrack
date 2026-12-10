@@ -214,7 +214,9 @@ impl GpsFilter {
                 None => implied_speed_kmh < movement_threshold_kmh * 1.5,
             };
         if looks_stationary {
-            self.recent_speeds_kmh.clear();
+            // The original validator leaves its moving-speed smoothing window
+            // intact when rejecting a noisy fix. Only an accepted non-moving
+            // sample clears that history.
             return SampleDecision::Rejected(RejectionReason::StationaryNoiseDrift);
         }
 
@@ -421,6 +423,44 @@ mod tests {
             filter.evaluate(Some(previous), current, TransportMode::Bicycle),
             SampleDecision::Rejected(RejectionReason::StationaryNoiseDrift)
         );
+    }
+
+    #[test]
+    fn rejected_stationary_drift_preserves_original_speed_smoothing_window() {
+        let first = sample(0.0, 0.0, 1_000);
+        let first_movement = sample(0.0, 0.000_05, 2_000);
+        let mut stationary_drift = sample(0.0, 0.000_055, 5_000);
+        stationary_drift.reported_speed_mps = Some(0.1);
+        let next_movement = sample(0.0, 0.000_1, 6_000);
+        let mut filter = GpsFilter::default();
+
+        assert!(matches!(
+            filter.evaluate(None, first, TransportMode::Walking),
+            SampleDecision::Accepted { .. }
+        ));
+        assert!(matches!(
+            filter.evaluate(Some(first), first_movement, TransportMode::Walking),
+            SampleDecision::Accepted {
+                is_moving_sample: true,
+                ..
+            }
+        ));
+        assert_eq!(
+            filter.evaluate(
+                Some(first_movement),
+                stationary_drift,
+                TransportMode::Walking
+            ),
+            SampleDecision::Rejected(RejectionReason::StationaryNoiseDrift)
+        );
+        assert!(matches!(
+            filter.evaluate(Some(first_movement), next_movement, TransportMode::Walking),
+            SampleDecision::Accepted {
+                derived_speed_mps: Some(speed),
+                is_moving_sample: true,
+                ..
+            } if speed > 2.0 && speed < (18.0 / 3.6)
+        ));
     }
 
     #[test]

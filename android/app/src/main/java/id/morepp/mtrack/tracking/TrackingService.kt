@@ -46,10 +46,12 @@ class TrackingService : Service(), LocationListener {
     private lateinit var handler: Handler
     private var journeyId = -1L
     private var mode = RustJourneyEngine.MODE_WALKING
+    private var activeCustomModeName: String? = null
     private var tracking = false
     private var usingFusedProvider = false
     private var fusedCallback: LocationCallback? = null
-    private var notificationsEnabled = true
+    private var notificationIntervalMinutes = 1
+    private var lastNotificationBucket = 0L
     private var routeBreakBeforeNextSample = false
     private var lastGpsFixElapsedMs = 0L
     private var lastTtsAnnouncementElapsedMs = SystemClock.elapsedRealtime()
@@ -57,7 +59,6 @@ class TrackingService : Service(), LocationListener {
     private var audioManager: AudioManager? = null
     private var audioFocusRequest: AudioFocusRequest? = null
 
-    private var lastNotificationUpdateElapsedMs = 0L
     private var lastTtsEvaluationElapsedMs = 0L
     private var requestedIntervalMs = 0L
     private var lastSamplingAdjustmentElapsedMs = 0L
@@ -68,31 +69,47 @@ class TrackingService : Service(), LocationListener {
                 val nowElapsed = SystemClock.elapsedRealtime()
                 val previousState = TrackingState.read(this@TrackingService)
                 val gpsEnabled = isAnyLocationProviderEnabled()
-                val nextGpsStatus = when {
-                    !gpsEnabled -> GPS_UNAVAILABLE
-                    lastGpsFixElapsedMs == 0L || nowElapsed - lastGpsFixElapsedMs > GPS_WEAK_AFTER_MS -> GPS_WEAK
-                    else -> previousState.gpsStatus
-                }
+                val nextGpsStatus = gpsStatusForTick(
+                    gpsEnabled = gpsEnabled,
+                    lastFixElapsedMs = lastGpsFixElapsedMs,
+                    nowElapsedMs = nowElapsed,
+                    previousStatus = previousState.gpsStatus
+                )
                 if (nextGpsStatus != previousState.gpsStatus) {
                     TrackingState.setGpsStatus(this@TrackingService, nextGpsStatus)
                 }
 
-                // Tick the Rust clock frequently so a stale speed is cleared close
-                // to its 30-second deadline, not at the next one-minute refresh.
+                // Tick the Rust clock frequently so stale speed clears at its 12-second
+                // deadline, independently from notification refresh frequency.
                 val values = engine.nativeTick(nowElapsed)
                 if (values != null) {
-                    val currentSpeed = values.getOrNull(6)?.takeIf { it >= 0 }?.div(1_000.0)
-                    val speedChanged = previousState.currentSpeedMps != currentSpeed
-                    val gpsStatusChanged = nextGpsStatus != previousState.gpsStatus
+                    val currentJourneyStatus = values.getOrNull(0)?.toInt() ?: previousState.status
+                    val journeyStatusChanged = currentJourneyStatus != previousState.status
+                    if (previousState.status == 1 && currentJourneyStatus == 3) {
+                        routeBreakBeforeNextSample = true
+                        try {
+                            database.switchSegment(
+                                journeyId, "PAUSED_AUTO", mode, activeCustomModeName, System.currentTimeMillis()
+                            )
+                        } catch (error: Exception) {
+                            Log.e(TAG, "Unable to persist auto-pause segment", error)
+                            stopForStorageFailure()
+                            return
+                        }
+                    }
                     if (!persistSnapshot(values)) return
                     requestLocationUpdates()
 
-                    if (
-                        (notificationsEnabled && nowElapsed - lastNotificationUpdateElapsedMs >= MINUTE_MS) ||
-                        speedChanged || gpsStatusChanged
-                    ) {
+                    if (journeyStatusChanged) {
                         updateNotification(values, gpsUnavailable = nextGpsStatus == GPS_UNAVAILABLE)
-                        lastNotificationUpdateElapsedMs = nowElapsed
+                        if (currentJourneyStatus == 3) speakPauseAnnouncement(true)
+                    }
+
+                    val totalDurationMs = values.getOrNull(2)?.coerceAtLeast(0L) ?: 0L
+                    val notificationBucket = notificationIntervalBucket(totalDurationMs, notificationIntervalMinutes)
+                    if (notificationBucket > lastNotificationBucket && notificationBucket >= 1L) {
+                        lastNotificationBucket = notificationBucket
+                        updateNotification(values, gpsUnavailable = nextGpsStatus == GPS_UNAVAILABLE)
                     }
 
                     if (nowElapsed - lastTtsEvaluationElapsedMs >= MINUTE_MS) {
@@ -143,6 +160,7 @@ class TrackingService : Service(), LocationListener {
         if (tracking) return
 
         mode = selectedMode.coerceIn(0, 7)
+        activeCustomModeName = customModeName.trim().takeIf { mode == RustJourneyEngine.MODE_OTHER && it.isNotEmpty() }
         startAsForeground(buildNotification(null))
         val result = engine.nativeStart(mode, System.currentTimeMillis(), SystemClock.elapsedRealtime())
         if (result != 0) {
@@ -166,9 +184,8 @@ class TrackingService : Service(), LocationListener {
         }
         routeBreakBeforeNextSample = false
         tracking = true
-        lastGpsFixElapsedMs = SystemClock.elapsedRealtime()
-        lastNotificationUpdateElapsedMs = lastGpsFixElapsedMs
-        lastTtsEvaluationElapsedMs = lastGpsFixElapsedMs
+        lastGpsFixElapsedMs = 0L
+        lastTtsEvaluationElapsedMs = SystemClock.elapsedRealtime()
         lastTtsAnnouncementElapsedMs = 0L
         TrackingState.setGpsStatus(this, GPS_ACQUIRING)
         engine.nativeSnapshot()?.let {
@@ -195,6 +212,7 @@ class TrackingService : Service(), LocationListener {
 
         startAsForeground(buildNotification(null))
         mode = journey.mode.coerceIn(0, 7)
+        activeCustomModeName = journey.customModeName?.takeIf { mode == RustJourneyEngine.MODE_OTHER }
         val restored = engine.nativeRestore(
             mode = mode,
             startEpochMs = journey.startedAt,
@@ -222,23 +240,40 @@ class TrackingService : Service(), LocationListener {
         journeyId = id
         routeBreakBeforeNextSample = true
         tracking = true
-        lastGpsFixElapsedMs = SystemClock.elapsedRealtime()
-        lastNotificationUpdateElapsedMs = lastGpsFixElapsedMs
-        lastTtsEvaluationElapsedMs = lastGpsFixElapsedMs
+        lastGpsFixElapsedMs = 0L
+        lastTtsEvaluationElapsedMs = SystemClock.elapsedRealtime()
         TrackingState.setGpsStatus(this, GPS_ACQUIRING)
+        try {
+            database.switchSegment(journeyId, "ACTIVE", mode, activeCustomModeName, System.currentTimeMillis())
+        } catch (error: Exception) {
+            Log.e(TAG, "Unable to persist recovery segment", error)
+            stopForStorageFailure()
+            return
+        }
         engine.nativeSnapshot()?.let {
             if (!persistSnapshot(it)) return
             updateNotification(it)
         }
-        // Recovery deliberately resumes in a paused state. The user must tap Resume.
+        requestLocationUpdates(force = true)
         handler.removeCallbacks(trackingTick)
         handler.postDelayed(trackingTick, TRACKING_TICK_MS)
     }
 
     private fun pauseJourney() {
         if (!tracking) return
-        engine.nativePause(System.currentTimeMillis(), SystemClock.elapsedRealtime())
+        val pauseEpochMs = System.currentTimeMillis()
+        engine.nativePause(pauseEpochMs, SystemClock.elapsedRealtime())
         val snapshot = engine.nativeSnapshot()
+        if (snapshot?.getOrNull(0) == 2L) {
+            routeBreakBeforeNextSample = true
+            try {
+                database.switchSegment(journeyId, "PAUSED_MANUAL", mode, activeCustomModeName, pauseEpochMs)
+            } catch (error: Exception) {
+                Log.e(TAG, "Unable to persist manual-pause segment", error)
+                stopForStorageFailure()
+                return
+            }
+        }
         if (snapshot?.getOrNull(0) != 3L) {
             stopLocationUpdates()
             requestedIntervalMs = 0L
@@ -254,8 +289,16 @@ class TrackingService : Service(), LocationListener {
 
     private fun resumeJourney() {
         if (!tracking) return
-        if (!engine.nativeResume(System.currentTimeMillis(), SystemClock.elapsedRealtime())) return
+        val resumeEpochMs = System.currentTimeMillis()
+        if (!engine.nativeResume(resumeEpochMs, SystemClock.elapsedRealtime())) return
         routeBreakBeforeNextSample = true
+        try {
+            database.switchSegment(journeyId, "ACTIVE", mode, activeCustomModeName, resumeEpochMs)
+        } catch (error: Exception) {
+            Log.e(TAG, "Unable to persist resume segment", error)
+            stopForStorageFailure()
+            return
+        }
         engine.nativeSnapshot()?.let {
             if (!persistSnapshot(it)) return
             requestLocationUpdates(force = true)
@@ -268,10 +311,18 @@ class TrackingService : Service(), LocationListener {
         if (!tracking) return
         val normalized = nextMode.coerceIn(0, 7)
         if (normalized == mode) return
-        if (engine.nativeChangeMode(normalized, System.currentTimeMillis(), SystemClock.elapsedRealtime())) {
+        val modeChangeEpochMs = System.currentTimeMillis()
+        if (engine.nativeChangeMode(normalized, modeChangeEpochMs, SystemClock.elapsedRealtime())) {
             mode = normalized
             try {
-                database.changeMode(journeyId, mode, customModeName)
+                val status = engine.nativeSnapshot()?.getOrNull(0)
+                val segmentType = when (status) {
+                    2L -> "PAUSED_MANUAL"
+                    3L -> "PAUSED_AUTO"
+                    else -> "ACTIVE"
+                }
+                database.changeMode(journeyId, mode, customModeName, segmentType, modeChangeEpochMs)
+                activeCustomModeName = customModeName.trim().takeIf { mode == RustJourneyEngine.MODE_OTHER && it.isNotEmpty() }
                 routeBreakBeforeNextSample = true
             } catch (error: Exception) {
                 Log.e(TAG, "Unable to persist transport mode change", error)
@@ -315,7 +366,9 @@ class TrackingService : Service(), LocationListener {
     private fun updateTrackingSettings() {
         createNotificationChannel()
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        notificationsEnabled = prefs.getBoolean("notifications_enabled", true)
+        notificationIntervalMinutes = normalizeNotificationIntervalMinutes(
+            prefs.getInt("notification_interval_minutes", 1)
+        )
         engine.nativeConfigure(
             prefs.getBoolean("auto_pause_enabled", true),
             prefs.getBoolean("auto_resume_enabled", true),
@@ -324,7 +377,10 @@ class TrackingService : Service(), LocationListener {
         if (tracking && TrackingState.read(this).status != 2) {
             requestLocationUpdates(force = true)
         }
-        engine.nativeSnapshot()?.let { updateNotification(it) }
+        engine.nativeSnapshot()?.let {
+            lastNotificationBucket = notificationIntervalBucket(it.getOrNull(2)?.coerceAtLeast(0L) ?: 0L, notificationIntervalMinutes)
+            updateNotification(it)
+        }
     }
 
     private fun stopForStorageFailure() {
@@ -468,7 +524,7 @@ class TrackingService : Service(), LocationListener {
     private fun processLocation(location: Location) {
         if (!tracking) return
         lastGpsFixElapsedMs = SystemClock.elapsedRealtime()
-        val gpsStatus = if (location.hasAccuracy() && location.accuracy <= GPS_GOOD_ACCURACY_M) GPS_GOOD else GPS_WEAK
+        val gpsStatus = if (location.hasAccuracy() && isGpsAccuracyGood(location.accuracy)) GPS_GOOD else GPS_WEAK
         TrackingState.setGpsStatus(this, gpsStatus)
         val previousStatus = TrackingState.read(this).status
         val values = engine.nativeIngest(
@@ -481,10 +537,23 @@ class TrackingService : Service(), LocationListener {
         ) ?: return
 
         val snapshot = values.copyOfRange(1, values.size)
+        val nextStatus = snapshot.getOrNull(0)?.toInt() ?: previousStatus
+        val accepted = values[0] == 1L
+        val recordRouteFix = accepted && (previousStatus == 1 || nextStatus == 1)
+        if ((previousStatus == 1 && nextStatus == 3) || (previousStatus == 3 && nextStatus == 1)) {
+            routeBreakBeforeNextSample = true
+            val segmentType = if (nextStatus == 3) "PAUSED_AUTO" else "ACTIVE"
+            try {
+                database.switchSegment(journeyId, segmentType, mode, activeCustomModeName, location.time)
+            } catch (error: Exception) {
+                Log.e(TAG, "Unable to persist automatic pause/resume segment", error)
+                stopForStorageFailure()
+                return
+            }
+        }
         val validCoordinates = location.latitude.isFinite() && location.longitude.isFinite() &&
             location.latitude in -90.0..90.0 && location.longitude in -180.0..180.0
-        if (validCoordinates) {
-            val accepted = values[0] == 1L
+        if (validCoordinates && (!accepted || recordRouteFix)) {
             try {
                 database.appendLocation(
                     journeyId, location.latitude, location.longitude, location.time,
@@ -494,19 +563,20 @@ class TrackingService : Service(), LocationListener {
                     if (location.hasBearing()) location.bearing else null,
                     location.elapsedRealtimeNanos / 1_000_000L,
                     if (Build.VERSION.SDK_INT >= 26 && location.hasVerticalAccuracy()) location.verticalAccuracyMeters else null,
-                    validationStatus = if (accepted) "accepted" else "rejected",
-                    rejectionReason = if (accepted) null else "gps_filter_rejected",
+                    validationStatus = if (recordRouteFix) "accepted" else "rejected",
+                    rejectionReason = if (recordRouteFix) null else "gps_filter_rejected",
                     snapshotValues = snapshot,
-                    routeBreakBefore = accepted && routeBreakBeforeNextSample
+                    routeBreakBefore = recordRouteFix && routeBreakBeforeNextSample
                 )
-                if (accepted) routeBreakBeforeNextSample = false
+                if (recordRouteFix) routeBreakBeforeNextSample = false
             } catch (error: Exception) {
                 Log.e(TAG, "Unable to persist GPS sample and journey snapshot; stopping tracking safely", error)
                 stopForStorageFailure()
                 return
             }
         }
-        if (!persistSnapshot(snapshot, updateDatabase = !validCoordinates)) return
+        val snapshotSavedWithLocation = validCoordinates && (!accepted || recordRouteFix)
+        if (!persistSnapshot(snapshot, updateDatabase = !snapshotSavedWithLocation)) return
         requestLocationUpdates()
         if (snapshot[0].toInt() != previousStatus) {
             updateNotification(snapshot)
@@ -517,6 +587,16 @@ class TrackingService : Service(), LocationListener {
 
     override fun onProviderDisabled(provider: String) {
         requestedIntervalMs = 0L
+        routeBreakBeforeNextSample = true
+        if (tracking && journeyId > 0L) {
+            try {
+                database.switchSegment(journeyId, "ACTIVE", mode, activeCustomModeName, System.currentTimeMillis())
+            } catch (error: Exception) {
+                Log.e(TAG, "Unable to persist provider-change segment", error)
+                stopForStorageFailure()
+                return
+            }
+        }
         if (isAnyLocationProviderEnabled()) {
             TrackingState.setGpsStatus(this, GPS_ACQUIRING)
             requestLocationUpdates(force = true)
@@ -528,7 +608,17 @@ class TrackingService : Service(), LocationListener {
 
     override fun onProviderEnabled(provider: String) {
         TrackingState.setGpsStatus(this, GPS_ACQUIRING)
-        lastGpsFixElapsedMs = SystemClock.elapsedRealtime()
+        lastGpsFixElapsedMs = 0L
+        routeBreakBeforeNextSample = true
+        if (tracking && journeyId > 0L) {
+            try {
+                database.switchSegment(journeyId, "ACTIVE", mode, activeCustomModeName, System.currentTimeMillis())
+            } catch (error: Exception) {
+                Log.e(TAG, "Unable to persist provider-change segment", error)
+                stopForStorageFailure()
+                return
+            }
+        }
         requestLocationUpdates(force = true)
     }
 
@@ -686,7 +776,7 @@ class TrackingService : Service(), LocationListener {
         val intervalMs = MINUTE_MS
         if (lastTtsAnnouncementElapsedMs > 0L && nowElapsed - lastTtsAnnouncementElapsedMs < intervalMs) return
         val duration = formatDuration(values[2])
-        val imperial = prefs.getString("units", "metric") == "imperial"
+        val imperial = false
         val distance = "%.2f".format(Locale.US, values[1] / if (imperial) 1_609_344.0 else 1_000_000.0)
         val speedFactor = if (imperial) 2.236936 else 3.6
         val distanceUnitId = if (imperial) "mil" else "kilometer"
@@ -708,7 +798,7 @@ class TrackingService : Service(), LocationListener {
         if (prefs.getBoolean("tts_current_speed", true)) {
             parts += if (english) "Current speed $speed $speedUnitEn" else "Kecepatan saat ini $speed $speedUnitId"
         }
-        if (prefs.getBoolean("tts_average_speed", true)) {
+        if (prefs.getBoolean("tts_average_speed", false)) {
             parts += if (english) "Average speed $average $speedUnitEn" else "Kecepatan rata-rata $average $speedUnitId"
         }
         if (parts.isEmpty()) return
@@ -742,7 +832,7 @@ class TrackingService : Service(), LocationListener {
 
     private fun preferredLocale(): Locale {
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        return when (prefs.getString("tts_language", "app")) {
+        return when (prefs.getString("tts_language", "id")) {
             "en" -> Locale.US
             "id" -> Locale("id", "ID")
             else -> if (prefs.getString("language", "id") == "en") Locale.US else Locale("id", "ID")
@@ -821,8 +911,6 @@ class TrackingService : Service(), LocationListener {
         private const val GPS_GOOD = 1
         private const val GPS_WEAK = 2
         private const val GPS_UNAVAILABLE = 3
-        private const val GPS_GOOD_ACCURACY_M = 20f
-        private const val GPS_WEAK_AFTER_MS = 30_000L
 
         const val ACTION_START = "id.morepp.mtrack.action.START"
         const val ACTION_RECOVER = "id.morepp.mtrack.action.RECOVER"

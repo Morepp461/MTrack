@@ -1,0 +1,144 @@
+# MTrack — Project Progress & Engineering Log
+
+> Living source of truth for approved features, fixes, implementation stages, QA evidence, and outstanding work.
+> Update this file **before starting each implementation stage** (scope, acceptance criteria, risks) and **after completing each stage** (files/systems changed, tests, CI, device evidence, remaining issues). Never mark work complete without evidence.
+
+## Project rules
+
+1. MTrack is a faithful rebuild of **Smart GPS Tracker**, not a new product. Preserve the original feature set, interaction patterns, and UI/UX unless the owner explicitly approves a change.
+2. Android app uses Rust for core tracking/domain logic with the existing Android/Kotlin integration where required. Do not rewrite or replace working subsystems without a demonstrated need.
+3. Work on a dedicated branch for every stage. Run relevant tests, Android lint, Rust checks, instrumentation tests, and build checks before merging. Merge only after required CI passes.
+4. Do not invent features, alter scope, or silently change product behavior. Record decisions and unresolved questions here.
+5. Keep this log current before and after every stage. Include honest status labels: Planned, In Progress, Blocked, Implemented, CI Passed, Device Verified.
+6. Automated CI is not physical-device QA. Do not claim device verification without actual device evidence.
+7. Keep the initial-release exclusions unless explicitly approved. GPX import, cloud sync, smartwatch integrations, and other previously excluded capabilities stay excluded unless specifically approved. GPX export remains in scope.
+
+## Product baseline
+
+- Offline-first; journey data remains local on device.
+- Transport modes: Walking, Running, Bicycle, Motorcycle, Car, Bus, Train, and Other/Custom.
+- Multi-mode journeys, GPS tracking, background foreground service, elapsed-time tracking, pause/resume, auto-pause/resume, live map/dashboard.
+- Spoken announcements (TTS), notifications, journey history/statistics/comparison.
+- GPX/CSV/PDF/share-image export, home-screen widget.
+- Indonesian and English; light, dark, and system themes.
+- Recovery, privacy, and robust error handling.
+- Refer to the original Smart GPS Tracker repository and PRD for exact parity details. Do not treat this summary as permission to simplify the original behavior.
+
+## Workflow status at log creation
+
+### Existing parity work
+
+- **PR #24 — Settings/GPS/segment parity:** Open; branch `fix/restore-settings-parity`. Contains parity work for GPS validation, auto-pause/resume, journey segment persistence/recovery, and settings behavior. Do not consider merged to `main` until its required CI passes.
+- **PR #25 — Custom transport mode state:** Open; branch `fix/tracking-service-custom-mode-state`, stacked on PR #24. Adds custom-mode state retention and an instrumentation test. Merge only after instrumentation passes.
+- **PR #26 — QA documentation corrections:** Merged into PR #24's branch. Corrected release-scope checklist and documented schema v7, segment types, and auto-pause evidence rules.
+- Previous PRs #19–#23 were reported merged into `main`. Verify GitHub state when needed.
+
+## Owner-reported device feedback — 2026-12-10
+
+The owner installed and tried the app and reported these issues:
+
+1. **TTS elapsed-time wording — Confirmed by owner, fix planned.**
+   - Current incorrect output example: `durasi nol nol, pukul satu lewat satu`.
+   - Elapsed journey duration must never be spoken as a clock time or parsed using a time-of-day formatter.
+   - Required semantic format: `durasi 0 jam, 1 menit, 30 detik` for an elapsed duration of 00:01:30.
+   - The formatter must decompose elapsed seconds into hours, minutes, and seconds; use localized Indonesian/English unit labels and natural speech; handle zero values and hour/day boundaries consistently.
+   - Add deterministic unit tests for 00:00:00, 00:00:01, 00:01:30, 00:59:59, 01:00:00, and multi-hour durations. Verify all TTS duration announcement call sites use the elapsed-duration formatter, not a wall-clock formatter.
+   - Preserve existing TTS preferences and announcement cadence.
+
+2. **Liquid Glass visual treatment — Not implemented; planned.**
+   - Owner explicitly reports Liquid Glass is absent.
+   - Audit the original Smart GPS Tracker UI and MTrack UI before changing components. Establish a reusable visual system (translucent surfaces, layered depth, restrained blur, fine borders/highlights, readable contrast, consistent elevation) and apply it consistently to the existing screens/components.
+   - This is a visual parity/presentation implementation, not permission to redesign navigation, remove controls, or change workflows.
+   - Must remain legible in light/dark themes and on Android devices where blur is expensive or unsupported; provide a graceful low-cost fallback.
+   - Capture before/after screenshots and validate key screens on a physical device.
+
+3. **Mountain Mode — Not implemented; newly approved by owner.**
+   - Previously excluded from initial release; the owner's explicit request on 2026-12-10 supersedes that exclusion for this feature.
+   - Research and inspect the original Smart GPS Tracker implementation/specification first. Preserve original behavior rather than inventing a new interpretation.
+   - Define exact data inputs, UI, tracking effects, statistics, permissions, and offline behavior from source evidence before coding. If the original source does not define a behavior, document the gap and request a decision rather than guessing.
+   - Add focused domain/unit tests and Android integration/UI coverage. Verify GPS/elevation behavior and battery impact on device.
+   - Keep this feature isolated behind an explicit mode/setting only if that matches the original product behavior.
+
+## Current implementation stages
+
+### Stage 0 — Establish project log
+
+- **Status:** In Progress at creation.
+- **Scope:** Add this `point.md` as the single living progress and decision log.
+- **Acceptance:** File exists in repository; records project rules, existing PR state, owner feedback, feature acceptance criteria, and the required before/after update discipline.
+- **Completion evidence:** PR merged and file visible on the integration branch.
+
+### Stage 1 — Correct TTS elapsed-duration formatting
+
+- **Status:** Planned.
+- **Branch:** Create a dedicated fix branch from the current integration branch after Stage 0 is integrated.
+- **Pre-work:** Trace original Smart GPS Tracker duration announcement implementation; trace every MTrack TTS duration call site and existing localization helpers.
+- **Acceptance criteria:**
+  - Elapsed duration is treated as a duration, never a time-of-day.
+  - 90 seconds is spoken as `durasi 0 jam, 1 menit, 30 detik` (Indonesian example).
+  - Hour/minute/second boundaries are correct and deterministic.
+  - Indonesian and English output are natural and grammatically sensible.
+  - All duration announcement paths share the correct formatter.
+  - Regression tests cover zero, seconds, minutes, hour rollover, and multi-hour values.
+- **Post-work record:** Add changed files, test names/results, CI run links/status, and owner device retest status.
+
+### Stage 2 — Implement Liquid Glass UI treatment
+
+- **Status:** Planned.
+- **Branch:** Dedicated UI branch after Stage 1 integration, or separate branch if parallelized without conflicting files.
+- **Pre-work:** Compare original app screens/components with current MTrack; inventory reusable surface/card/navigation/dialog components and theme tokens.
+- **Acceptance criteria:**
+  - A consistent reusable Liquid Glass treatment exists and is used across the intended app surfaces.
+  - Existing information architecture, controls, feature parity, and interaction behavior are preserved.
+  - Light/dark/system themes remain readable and visually coherent.
+  - Blur/transparency has a performance-safe fallback.
+  - Screenshots document representative dashboard, tracking, history/detail, and settings states.
+  - Android build, lint, tests, and physical visual review pass.
+- **Post-work record:** Add visual implementation details, screen coverage, screenshots/evidence, performance notes, and CI/device results.
+
+### Stage 3 — Restore Mountain Mode
+
+- **Status:** Planned; scope research required.
+- **Branch:** Dedicated feature branch after original-source behavior is documented.
+- **Pre-work:** Inspect original Smart GPS Tracker repository, PRD, and historical implementation for Mountain Mode. Record the exact behavior and dependencies here before coding.
+- **Acceptance criteria:** To be finalized from original-source evidence before implementation. At minimum, no invented calculations or assumptions; existing journey tracking and other transport modes must remain unaffected; add tests for all defined behavior.
+- **Post-work record:** Record source references, agreed behavior, data model/API/UI changes, tests, battery/GPS observations, CI, and device verification.
+
+## Stage tracking template
+
+Copy this section for every new stage and update it before implementation begins:
+
+### Stage N — [Name]
+
+- **Status:** Planned / In Progress / Blocked / Implemented / CI Passed / Device Verified
+- **Owner-approved scope:**
+- **Original-source references inspected:**
+- **Branch / PR:**
+- **Pre-implementation plan:**
+- **Acceptance criteria:**
+- **Risks / dependencies:**
+- **Implementation summary:**
+- **Files and components changed:**
+- **Tests added/updated:**
+- **Validation results:** Rust / Android unit / lint / instrumentation / APK / manual
+- **Physical-device evidence:**
+- **Outstanding issues:**
+- **Next stage:**
+
+## Release readiness gates
+
+Do not label MTrack ready for general use until all applicable gates are satisfied:
+
+- [ ] Required parity fixes and approved features are implemented.
+- [ ] Rust checks and tests pass.
+- [ ] Android unit tests and lint pass.
+- [ ] Android instrumentation tests pass.
+- [ ] Debug/release build succeeds as appropriate; release signing is separately verified.
+- [ ] No unresolved blocker or known regression remains.
+- [ ] Physical-device QA passes on the owner's Android device, including GPS, background/screen-off behavior, XOS battery restrictions, TTS, auto-pause/resume, recovery, exports, widget, themes, and language.
+- [ ] Owner confirms the reported issues are resolved.
+- [ ] This file reflects the final evidence and remaining limitations.
+
+## Change history
+
+- **2026-12-10:** Initial project log created. Recorded owner-reported TTS duration bug, missing Liquid Glass implementation, and newly approved Mountain Mode. Established mandatory pre-stage and post-stage documentation updates.

@@ -125,15 +125,15 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
     var mode by remember { mutableIntStateOf(ui.mode) }
     var language by remember { mutableStateOf(prefs.getString("language", "system") ?: "system") }
     var theme by remember { mutableStateOf(prefs.getString("theme", "system") ?: "system") }
-    var units by remember { mutableStateOf(prefs.getString("units", "metric") ?: "metric") }
-    var notificationsEnabled by remember { mutableStateOf(prefs.getBoolean("notifications_enabled", true)) }
+    val units = "metric"
+    var notificationIntervalMinutes by remember { mutableIntStateOf(prefs.getInt("notification_interval_minutes", 1).let { if (it in listOf(1, 5, 10, 30, 60)) it else 1 }) }
     var tts by remember { mutableStateOf(prefs.getBoolean("tts_enabled", false)) }
     var ttsLanguage by remember { mutableStateOf(prefs.getString("tts_language", "id") ?: "id") }
     var ttsAnnouncePause by remember { mutableStateOf(prefs.getBoolean("tts_announce_pause", false)) }
     var ttsDuration by remember { mutableStateOf(prefs.getBoolean("tts_duration", true)) }
     var ttsDistance by remember { mutableStateOf(prefs.getBoolean("tts_distance", true)) }
     var ttsCurrentSpeed by remember { mutableStateOf(prefs.getBoolean("tts_current_speed", true)) }
-    var ttsAverageSpeed by remember { mutableStateOf(prefs.getBoolean("tts_average_speed", true)) }
+    var ttsAverageSpeed by remember { mutableStateOf(prefs.getBoolean("tts_average_speed", false)) }
     var gpsProfile by remember { mutableStateOf(prefs.getString("gps_profile", "balanced") ?: "balanced") }
     var autoPause by remember { mutableStateOf(prefs.getBoolean("auto_pause_enabled", true)) }
     var autoResume by remember { mutableStateOf(prefs.getBoolean("auto_resume_enabled", true)) }
@@ -242,8 +242,7 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
                     3 -> SettingsScreen(
                         language = language,
                         theme = theme,
-                        units = units,
-                        notificationsEnabled = notificationsEnabled,
+                        notificationIntervalMinutes = notificationIntervalMinutes,
                         tts = tts,
                         ttsLanguage = ttsLanguage,
                         ttsAnnouncePause = ttsAnnouncePause,
@@ -265,13 +264,9 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
                             theme = value
                             prefs.edit().putString("theme", value).apply()
                         },
-                        onUnits = { value ->
-                            units = value
-                            prefs.edit().putString("units", value).apply()
-                        },
-                        onNotifications = { value ->
-                            notificationsEnabled = value
-                            prefs.edit().putBoolean("notifications_enabled", value).apply()
+                        onNotificationIntervalChange = { value ->
+                            notificationIntervalMinutes = value
+                            prefs.edit().putInt("notification_interval_minutes", value).apply()
                             if (ui.status in 1..3) context.startService(
                                 Intent(context, TrackingService::class.java).setAction(TrackingService.ACTION_UPDATE_SETTINGS)
                             )
@@ -1882,11 +1877,21 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
                                     detailSegments.forEachIndexed { index, segment ->
                                         val segmentMode = segment.customModeName?.takeIf { segment.mode == 7 && it.isNotBlank() }
                                             ?: modeName(segment.mode, language)
+                                        val segmentStatus = when (segment.segmentType) {
+                                            "PAUSED_MANUAL" -> tr("Jeda manual", "Manual pause", language)
+                                            "PAUSED_AUTO" -> tr("Jeda otomatis", "Auto pause", language)
+                                            "ACTIVE" -> tr("Aktif", "Active", language)
+                                            else -> segment.segmentType
+                                        }
                                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 Icon(transportModeIcon(segment.mode), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                                                 Spacer(Modifier.width(8.dp))
-                                                Text((index + 1).toString() + ". " + segmentMode, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                                Text(
+                                                    (index + 1).toString() + ". " + segmentMode + " (" + segmentStatus + ")",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
                                             }
                                             Text(
                                                 DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(segment.startedAt)) +
@@ -2270,8 +2275,7 @@ private fun MiniLineGraph(values: List<Double>, breakBeforeIndices: Set<Int> = e
 private fun SettingsScreen(
     language: String,
     theme: String,
-    units: String,
-    notificationsEnabled: Boolean,
+    notificationIntervalMinutes: Int,
     tts: Boolean,
     ttsLanguage: String,
     ttsAnnouncePause: Boolean,
@@ -2284,8 +2288,7 @@ private fun SettingsScreen(
     autoResume: Boolean,
     onLanguage: (String) -> Unit,
     onTheme: (String) -> Unit,
-    onUnits: (String) -> Unit,
-    onNotifications: (Boolean) -> Unit,
+    onNotificationIntervalChange: (Int) -> Unit,
     onDeleteAllData: () -> Unit,
     onTts: (Boolean) -> Unit,
     onTtsLanguage: (String) -> Unit,
@@ -2300,7 +2303,25 @@ private fun SettingsScreen(
 ) {
     var gpsExpanded by remember { mutableStateOf(false) }
     var showDeleteAllDialog by remember { mutableStateOf(false) }
+    var ttsEngineReady by remember { mutableStateOf<Boolean?>(null) }
     val settingsContext = LocalContext.current
+    DisposableEffect(settingsContext, ttsLanguage) {
+        var engine: TextToSpeech? = null
+        var disposed = false
+        engine = TextToSpeech(settingsContext) { status ->
+            val currentEngine = engine
+            if (!disposed) {
+                ttsEngineReady = status == TextToSpeech.SUCCESS &&
+                    currentEngine?.isLanguageAvailable(
+                        if (ttsLanguage == "en") Locale.US else Locale("id", "ID")
+                    )?.let { it >= TextToSpeech.LANG_AVAILABLE } == true
+            }
+        }
+        onDispose {
+            disposed = true
+            engine?.shutdown()
+        }
+    }
     Column(
         Modifier.widthIn(max = 720.dp).fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -2319,10 +2340,7 @@ private fun SettingsScreen(
                 SettingRadioOptionRow(tr("Ikuti sistem", "System default", language), theme == "system", { onTheme("system") })
                 SettingRadioOptionRow(tr("Terang", "Light", language), theme == "light", { onTheme("light") })
                 SettingRadioOptionRow(tr("Gelap", "Dark", language), theme == "dark", { onTheme("dark") })
-                Divider()
-                Text(tr("Satuan pengukuran", "Measurement units", language), fontWeight = FontWeight.SemiBold)
-                SettingRadioOptionRow(tr("Metrik (km, km/j, m)", "Metric (km, km/h, m)", language), units == "metric", { onUnits("metric") })
-                SettingRadioOptionRow(tr("Imperial (mi, mph, ft)", "Imperial (mi, mph, ft)", language), units == "imperial", { onUnits("imperial") })
+
             }
         }
 
@@ -2360,14 +2378,22 @@ private fun SettingsScreen(
 
         GlassPanel(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(tr("Notifikasi", "Notifications", language), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                SettingSwitch(
-                    tr("Aktifkan pembaruan notifikasi", "Enable notification updates", language),
-                    notificationsEnabled,
-                    onNotifications
-                )
+                Text(tr("Frekuensi Notifikasi", "Notification Frequency", language), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                Text(tr("Pilih seberapa sering ringkasan perjalanan diperbarui pada notifikasi.", "Choose how often the journey summary refreshes in the notification.", language), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                listOf(1, 5, 10, 30, 60).forEach { minutes ->
+                    val label = when (minutes) {
+                        1 -> tr("Setiap 1 menit", "Every 1 minute", language)
+                        5 -> tr("Setiap 5 menit", "Every 5 minutes", language)
+                        10 -> tr("Setiap 10 menit", "Every 10 minutes", language)
+                        30 -> tr("Setiap 30 menit", "Every 30 minutes", language)
+                        else -> tr("Setiap 1 jam", "Every 1 hour", language)
+                    }
+                    SettingRadioOptionRow(label, notificationIntervalMinutes == minutes) {
+                        onNotificationIntervalChange(minutes)
+                    }
+                }
                 Text(
-                    tr("Notifikasi layanan yang wajib selama tracking tetap ditampilkan oleh Android.", "Android still displays the required foreground-service notification while tracking.", language),
+                    tr("Notifikasi tracking yang diwajibkan Android tetap aktif selama perjalanan.", "Android's required foreground-service notification remains active during a journey.", language),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -2389,6 +2415,19 @@ private fun SettingsScreen(
                     OutlinedButton(onClick = { onTtsLanguage("id") }) { Text(if (ttsLanguage == "id") "✓ ID" else "ID") }
                     OutlinedButton(onClick = { onTtsLanguage("en") }) { Text(if (ttsLanguage == "en") "✓ EN" else "EN") }
                 }
+                Text(
+                    when (ttsEngineReady) {
+                        true -> tr("Suara siap", "Voice ready", language)
+                        false -> tr("Suara tidak tersedia", "Voice unavailable", language)
+                        null -> tr("Memeriksa ketersediaan suara…", "Checking voice availability…", language)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = when (ttsEngineReady) {
+                        true -> MaterialTheme.colorScheme.primary
+                        false -> MaterialTheme.colorScheme.error
+                        null -> MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
                 val ttsContext = LocalContext.current
                 TextButton(onClick = {
                     val audioManager = ttsContext.getSystemService(AudioManager::class.java)

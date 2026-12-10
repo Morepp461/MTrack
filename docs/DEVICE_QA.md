@@ -85,6 +85,8 @@ GPS parity execution record:
 - [ ] Confirm Total Time, Moving Time, Stopped Time, and Paused Time remain distinct.
 - [ ] Leave the device stationary long enough to trigger Auto Pause.
 - [ ] Resume movement and verify Auto Resume waits for the configured confirmation samples.
+- [ ] Confirm duplicate, poor-accuracy, and implausible GPS fixes reset Auto Pause stationary evidence rather than counting as stationary.
+- [ ] Confirm Auto Pause resets the GPS anchor, paused-interval fixes are not drawn as route points, and Auto Resume starts a separate route segment after two moving confirmations.
 - [ ] Disable Auto Pause and verify stationary samples do not pause the journey.
 - [ ] Disable Auto Resume and verify an automatically paused journey does not resume by itself.
 - [ ] Press Manual Pause while a location callback is pending and verify no extra route distance is added.
@@ -101,10 +103,10 @@ GPS parity execution record:
 - [ ] Tap notification Stop and confirm a confirmation dialog opens; Cancel must keep tracking active, while confirming must finish and save the journey.
 - [ ] Verify the app-open notification action.
 - [ ] Enable Battery Saver and record any OS/OEM restrictions.
-- [ ] Simulate process termination using an approved test method; reopen MTrack and verify Recover / Finish / Discard.
+- [ ] Simulate process termination using an approved test method; reopen MTrack and verify Recover / Finish / Discard. Selecting Recover must restart GPS tracking automatically, exclude downtime, and use a fresh route origin.
 - [ ] After several GPS fixes, terminate the process and recover; verify saved route points, distance, durations, and average speeds agree without losing the last committed sample.
 - [ ] Verify the first accepted GPS point after recovery begins a new route segment and no line bridges the process/device downtime.
-- [ ] Restart the device, open MTrack, verify interrupted-session recovery, then record another sample and confirm the combined route, latest-sample summary, journey segment timeline, elevation gain, and exports remain in insertion order across the elapsed-realtime reset.
+- [ ] Restart the device, open MTrack, verify interrupted-session recovery resumes GPS tracking automatically, then record another sample and confirm downtime is excluded, the first fix creates a route break without a distance spike, and the combined route, latest-sample summary, journey segment timeline, elevation gain, and exports remain in insertion order across the elapsed-realtime reset.
 - [ ] Confirm downtime while the process or device was unavailable is not counted as moving time.
 - [ ] Confirm force-stop and power-off limitations are communicated honestly.
 
@@ -130,7 +132,7 @@ GPS parity execution record:
 - [ ] Confirm GPS recording and stopwatch continue when internet is unavailable.
 - [ ] Confirm visible OpenStreetMap attribution is not obscured.
 - [ ] Confirm history is newest first by actual save order, remains after app relaunch, and does not reorder if the system clock changes.
-- [ ] Open journey details and verify route, start/end timestamps, start/end coordinates, statistics, and every transport-mode segment with its start/end time.
+- [ ] Open journey details and verify route, start/end timestamps, start/end coordinates, statistics, and every transport-mode segment with its start/end time and ACTIVE / PAUSED_MANUAL / PAUSED_AUTO label.
 - [ ] Rename a journey and edit its notes.
 - [ ] Compare two journeys and verify all comparison fields.
 - [ ] Delete a journey and verify its route samples and segments are deleted.
@@ -140,11 +142,8 @@ GPS parity execution record:
 
 ## Import, export, and sharing
 
-- [ ] Import a valid GPX, inspect its route preview, cancel once to confirm no journey is inserted, then confirm import and verify the History list and detail explicitly label it as Imported GPX, not a live GPS recording.
-- [ ] Import a GPX containing multiple `trkseg` elements and verify each segment remains disconnected in the preview and saved route.
-- [ ] Reject malformed, oversized, invalid-coordinate, or non-chronological GPX input with a clear message.
 - [ ] Export GPX and open it in a compatible viewer; verify metadata preserves whether the journey was imported, multiple route segments remain separate, and timestamps remain chronological after any system clock adjustment.
-- [ ] Export CSV and open it in a spreadsheet; verify the `journey_source` column distinguishes imported GPX from MTrack GPS recordings and `route_break_before` marks separate route segments as documented in `docs/CSV_FORMAT.md`.
+- [ ] Export CSV and open it in a spreadsheet; verify journey summary and GPS sample columns are correct and `route_break_before` marks separate route segments as documented in `docs/CSV_FORMAT.md`.
 - [ ] Export PDF and inspect pagination, units, route, notes, and imported-source label.
 - [ ] Share a PNG summary and confirm it is not clipped and carries the correct source label.
 - [ ] Confirm export and sharing do not upload journey data to an MTrack server.
@@ -153,7 +152,7 @@ GPS parity execution record:
 
 - [ ] Test Indonesian and English UI.
 - [ ] Test Light, Dark, and System themes.
-- [ ] Test metric and imperial units across dashboard, history, notification, TTS, reports, and widgets.
+- [ ] Verify distance and speed are consistently presented in kilometers (km) and kilometers per hour (km/h) across dashboard, history, notification, TTS, reports, and widgets.
 - [ ] Test Balanced and High Accuracy GPS profiles.
 - [ ] Verify Balanced cadence slows at low speed and tightens at higher speed, High Accuracy remains more responsive, Auto Pause still detects stationary samples, and Manual Pause stops GPS callbacks.
 - [ ] Test keep-screen-on preference.

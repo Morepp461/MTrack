@@ -124,6 +124,7 @@ pub struct JourneyEngine {
     paused_duration_ms: u64,
     max_speed_mps: Option<f64>,
     stationary_since_elapsed_ms: Option<u64>,
+    last_stationary_sample_elapsed_ms: Option<u64>,
     stationary_sample_count: u32,
     moving_confirmation_count: u32,
     is_moving: bool,
@@ -162,6 +163,7 @@ impl JourneyEngine {
             paused_duration_ms: 0,
             max_speed_mps: None,
             stationary_since_elapsed_ms: None,
+            last_stationary_sample_elapsed_ms: None,
             stationary_sample_count: 0,
             moving_confirmation_count: 0,
             is_moving: false,
@@ -220,7 +222,7 @@ impl JourneyEngine {
         Ok(Self {
             config,
             filter: GpsFilter::default(),
-            status: JourneyStatus::PausedManual,
+            status: JourneyStatus::Tracking,
             mode,
             last_elapsed_realtime_ms: elapsed_realtime_ms,
             last_sample,
@@ -232,6 +234,7 @@ impl JourneyEngine {
             paused_duration_ms,
             max_speed_mps,
             stationary_since_elapsed_ms: None,
+            last_stationary_sample_elapsed_ms: None,
             stationary_sample_count: 0,
             moving_confirmation_count: 0,
             is_moving: false,
@@ -300,8 +303,7 @@ impl JourneyEngine {
         };
         self.current_speed_mps = None;
         self.is_moving = false;
-        self.stationary_since_elapsed_ms = None;
-        self.stationary_sample_count = 0;
+        self.reset_stationary_evidence();
         self.moving_confirmation_count = 0;
         Ok(self.snapshot())
     }
@@ -324,8 +326,7 @@ impl JourneyEngine {
         self.last_sample = None;
         self.filter.reset_speed_history();
         self.is_moving = false;
-        self.stationary_since_elapsed_ms = None;
-        self.stationary_sample_count = 0;
+        self.reset_stationary_evidence();
         self.moving_confirmation_count = 0;
         Ok(self.snapshot())
     }
@@ -353,8 +354,7 @@ impl JourneyEngine {
         self.filter.reset_speed_history();
         self.current_speed_mps = None;
         self.is_moving = false;
-        self.stationary_since_elapsed_ms = None;
-        self.stationary_sample_count = 0;
+        self.reset_stationary_evidence();
         self.moving_confirmation_count = 0;
         Ok(self.snapshot())
     }
@@ -396,8 +396,7 @@ impl JourneyEngine {
                 self.current_speed_mps = derived_speed_mps;
 
                 if is_moving_sample {
-                    self.stationary_since_elapsed_ms = None;
-                    self.stationary_sample_count = 0;
+                    self.reset_stationary_evidence();
 
                     if self.status == JourneyStatus::PausedAuto {
                         self.moving_confirmation_count =
@@ -440,13 +439,19 @@ impl JourneyEngine {
                 };
                 self.moving_confirmation_count = 0;
                 if self.status == JourneyStatus::Tracking {
-                    self.is_moving = false;
-                    self.record_stationary_sample(elapsed_realtime_ms);
+                    if reason == mtrack_gps_engine::RejectionReason::StationaryNoiseDrift {
+                        self.is_moving = false;
+                        self.record_stationary_sample(elapsed_realtime_ms);
+                    } else {
+                        // Invalid, duplicate, low-accuracy, and implausible fixes
+                        // are not evidence that the user is stationary.
+                        self.reset_stationary_evidence();
+                    }
                 }
             }
         }
 
-        self.maybe_auto_pause(elapsed_realtime_ms, self.config.auto_pause_required_samples);
+        self.maybe_auto_pause(elapsed_realtime_ms);
 
         Ok(LocationUpdate {
             decision,
@@ -454,17 +459,29 @@ impl JourneyEngine {
         })
     }
 
+    fn reset_stationary_evidence(&mut self) {
+        self.stationary_since_elapsed_ms = None;
+        self.last_stationary_sample_elapsed_ms = None;
+        self.stationary_sample_count = 0;
+    }
+
     fn record_stationary_sample(&mut self, elapsed_realtime_ms: u64) {
         if self.stationary_since_elapsed_ms.is_none() {
             self.stationary_since_elapsed_ms = Some(elapsed_realtime_ms);
         }
+        self.last_stationary_sample_elapsed_ms = Some(elapsed_realtime_ms);
         self.stationary_sample_count = self.stationary_sample_count.saturating_add(1);
     }
 
-    fn maybe_auto_pause(&mut self, elapsed_realtime_ms: u64, required_samples: u32) {
+    fn maybe_auto_pause(&mut self, elapsed_realtime_ms: u64) {
+        let recent_stationary_evidence =
+            self.last_stationary_sample_elapsed_ms.is_some_and(|last| {
+                elapsed_realtime_ms.saturating_sub(last) <= self.config.auto_pause_threshold_ms
+            });
         if self.status == JourneyStatus::Tracking
             && self.config.auto_pause_enabled
-            && self.stationary_sample_count >= required_samples
+            && self.stationary_sample_count >= self.config.auto_pause_required_samples
+            && recent_stationary_evidence
             && self.stationary_since_elapsed_ms.is_some_and(|since| {
                 elapsed_realtime_ms.saturating_sub(since) >= self.config.auto_pause_threshold_ms
             })
@@ -473,6 +490,11 @@ impl JourneyEngine {
             self.is_moving = false;
             self.current_speed_mps = None;
             self.moving_confirmation_count = 0;
+            // Match the original coordinator: reset the GPS validator when
+            // auto-pause begins so post-pause distance starts from a new anchor.
+            self.last_sample = None;
+            self.filter.reset_speed_history();
+            self.reset_stationary_evidence();
         }
     }
 
@@ -490,7 +512,7 @@ impl JourneyEngine {
             self.current_speed_mps = None;
             self.is_moving = false;
         }
-        self.maybe_auto_pause(elapsed_realtime_ms, 1);
+        self.maybe_auto_pause(elapsed_realtime_ms);
         Ok(self.snapshot())
     }
 
@@ -585,7 +607,7 @@ mod tests {
     }
 
     #[test]
-    fn restores_persisted_metrics_as_paused_and_resumes_without_counting_downtime() {
+    fn restores_persisted_metrics_as_tracking_without_counting_downtime_or_bridging_route_gap() {
         let restored = JourneyEngine::restore(
             config(),
             TransportMode::Car,
@@ -597,17 +619,24 @@ mod tests {
             5_000,
             5_000,
             Some(18.0),
-            Some(location(0.0, 0.0, 29_000)),
+            None,
         )
         .unwrap();
 
         let snapshot = restored.snapshot();
-        assert_eq!(snapshot.status, JourneyStatus::PausedManual);
+        assert_eq!(snapshot.status, JourneyStatus::Tracking);
         assert_eq!(snapshot.total_distance_m, 1_250.0);
         assert_eq!(snapshot.total_duration_ms, 30_000);
         assert_eq!(snapshot.moving_duration_ms, 20_000);
         assert_eq!(snapshot.stopped_duration_ms, 5_000);
         assert_eq!(snapshot.paused_duration_ms, 5_000);
+
+        let mut restored = restored;
+        let first_fix = restored
+            .ingest_location(location(1.0, 1.0, 50_500), 50_500)
+            .unwrap();
+        assert_eq!(first_fix.snapshot.total_distance_m, 1_250.0);
+        assert_eq!(first_fix.snapshot.status, JourneyStatus::Tracking);
     }
 
     #[test]
@@ -639,23 +668,33 @@ mod tests {
             .ingest_location(location(0.0, 0.0, 11_000), 1_000)
             .unwrap();
         engine
-            .ingest_location(location(0.000_004, 0.0, 12_000), 2_000)
-            .unwrap();
-        engine
-            .ingest_location(location(0.000_008, 0.0, 13_000), 3_000)
+            .ingest_location(location(0.000_009, 0.0, 14_000), 4_000)
             .unwrap();
         let paused = engine
-            .ingest_location(location(0.000_012, 0.0, 15_000), 5_000)
+            .ingest_location(location(0.000_018, 0.0, 17_000), 7_000)
             .unwrap();
         assert_eq!(paused.snapshot.status, JourneyStatus::PausedAuto);
 
-        engine
-            .ingest_location(location(0.000_060, 0.0, 16_000), 6_000)
+        let first_post_pause_fix = engine
+            .ingest_location(location(0.000_060, 0.0, 18_000), 8_000)
             .unwrap();
+        assert_eq!(
+            first_post_pause_fix.snapshot.status,
+            JourneyStatus::PausedAuto
+        );
+        assert_eq!(first_post_pause_fix.snapshot.total_distance_m, 0.0);
+
+        let first_movement = engine
+            .ingest_location(location(0.000_110, 0.0, 19_000), 9_000)
+            .unwrap();
+        assert_eq!(first_movement.snapshot.status, JourneyStatus::PausedAuto);
+
         let resumed = engine
-            .ingest_location(location(0.000_110, 0.0, 17_000), 7_000)
+            .ingest_location(location(0.000_160, 0.0, 20_000), 10_000)
             .unwrap();
         assert_eq!(resumed.snapshot.status, JourneyStatus::Tracking);
+        assert!(resumed.snapshot.total_distance_m > 4.0);
+        assert!(resumed.snapshot.total_distance_m < 10.0);
     }
 
     #[test]
@@ -676,7 +715,29 @@ mod tests {
     }
 
     #[test]
-    fn auto_pause_tick_uses_one_stationary_sample_when_gps_stops_emitting() {
+    fn auto_pause_tick_requires_three_recent_stationary_samples() {
+        let mut auto_config = config();
+        auto_config.auto_pause_enabled = true;
+        auto_config.auto_pause_threshold_ms = 20_000;
+        auto_config.auto_pause_required_samples = 3;
+        let mut engine =
+            JourneyEngine::start(auto_config, TransportMode::Walking, 10_000, 100).unwrap();
+        engine
+            .ingest_location(location(0.0, 0.0, 11_000), 1_000)
+            .unwrap();
+        engine
+            .ingest_location(location(0.000_009, 0.0, 15_000), 5_000)
+            .unwrap();
+        engine
+            .ingest_location(location(0.000_018, 0.0, 21_000), 11_000)
+            .unwrap();
+
+        let paused = engine.tick(21_000).unwrap();
+        assert_eq!(paused.status, JourneyStatus::PausedAuto);
+    }
+
+    #[test]
+    fn auto_pause_tick_does_not_pause_after_only_one_stationary_sample() {
         let mut auto_config = config();
         auto_config.auto_pause_enabled = true;
         auto_config.auto_pause_threshold_ms = 20_000;
@@ -687,8 +748,30 @@ mod tests {
             .ingest_location(location(0.0, 0.0, 11_000), 1_000)
             .unwrap();
 
-        let paused = engine.tick(21_000).unwrap();
-        assert_eq!(paused.status, JourneyStatus::PausedAuto);
+        let snapshot = engine.tick(21_000).unwrap();
+        assert_eq!(snapshot.status, JourneyStatus::Tracking);
+    }
+
+    #[test]
+    fn stale_stationary_evidence_does_not_trigger_auto_pause() {
+        let mut auto_config = config();
+        auto_config.auto_pause_enabled = true;
+        auto_config.auto_pause_threshold_ms = 20_000;
+        auto_config.auto_pause_required_samples = 3;
+        let mut engine =
+            JourneyEngine::start(auto_config, TransportMode::Walking, 10_000, 100).unwrap();
+        engine
+            .ingest_location(location(0.0, 0.0, 11_000), 1_000)
+            .unwrap();
+        engine
+            .ingest_location(location(0.000_009, 0.0, 15_000), 5_000)
+            .unwrap();
+        engine
+            .ingest_location(location(0.000_018, 0.0, 21_000), 11_000)
+            .unwrap();
+
+        let snapshot = engine.tick(40_000).unwrap();
+        assert_eq!(snapshot.status, JourneyStatus::Tracking);
     }
 
     #[test]
@@ -711,7 +794,7 @@ mod tests {
     }
 
     #[test]
-    fn repeated_duplicate_location_samples_trigger_auto_pause() {
+    fn duplicate_points_reset_auto_pause_stationary_confirmation() {
         let mut auto_config = config();
         auto_config.auto_pause_enabled = true;
         auto_config.auto_pause_threshold_ms = 10_000;
@@ -722,17 +805,16 @@ mod tests {
         engine
             .ingest_location(location(0.0, 0.0, 11_000), 1_000)
             .unwrap();
-        let first_duplicate = engine
-            .ingest_location(location(0.0, 0.0, 16_000), 6_000)
+        let duplicate = engine
+            .ingest_location(location(0.0, 0.0, 11_500), 1_500)
             .unwrap();
-        assert_eq!(first_duplicate.snapshot.status, JourneyStatus::Tracking);
-        assert_eq!(first_duplicate.snapshot.current_speed_mps, Some(0.0));
+        assert_eq!(
+            duplicate.decision,
+            SampleDecision::Rejected(mtrack_gps_engine::RejectionReason::DuplicatePoint)
+        );
 
-        let second_duplicate = engine
-            .ingest_location(location(0.0, 0.0, 22_000), 12_000)
-            .unwrap();
-        assert_eq!(second_duplicate.snapshot.status, JourneyStatus::PausedAuto);
-        assert!(second_duplicate.snapshot.stopped_duration_ms >= 6_000);
+        let snapshot = engine.tick(12_000).unwrap();
+        assert_eq!(snapshot.status, JourneyStatus::Tracking);
     }
 
     #[test]

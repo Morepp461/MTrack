@@ -12,7 +12,7 @@ This document separates code implementation from verified behavior. A feature is
 - [x] Rust GPS engine with coordinate/range checks, accuracy validation, duplicate filtering, mode-aware plausibility checks, and Haversine distance.
 - [x] Rust journey engine with monotonic elapsed-time accounting, separate moving/stopped/paused time, manual pause/resume/stop, auto-pause, and auto-resume confirmation.
 - [x] Live stopwatch snapshot cadence is 1 second; the Compose client already polls persisted tracking state every 1 second.
-- [x] Port original AutoPauseController semantics: 20-second stationary delay, 3 stationary samples to pause, 2 moving samples to resume, one-sample tick fallback when GPS fixes stop, and auto-paused time counted as stopped time rather than manual pause time.
+- [x] Port original AutoPauseController semantics: 20-second stationary delay, 3 fresh stationary samples to pause, 2 moving confirmation samples to resume, and auto-paused time counted as stopped time rather than manual pause time. Timer ticks do not bypass the stationary-sample requirement.
 - [x] Port the original Smart GPS Tracker LocationValidator rules into Rust: mode-specific movement thresholds, minimum displacement floors, realistic speed ceilings, the original 45%-of-reported-accuracy stationary-noise floor, reliable Android sensor-speed handling, first-fix speed initialization, and Balanced/High Accuracy accuracy limits. Valid non-moving samples add zero distance and zero speed. Exact rules and intentional monotonic-clock difference are recorded in `docs/GPS_PARITY_AUDIT.md`; physical GPS behavior remains unverified.
 - [x] Stationary duplicate GPS fixes contribute to stopped-time detection and can trigger Auto Pause; manual-pause callbacks are rejected without changing route distance.
 - [x] Current speed becomes unavailable after 12 seconds without a valid GPS fix; the Android service advances the Rust clock every 1 second and refreshes the notification when stale speed is cleared. A Rust regression test covers the 12-second engine threshold.
@@ -28,17 +28,17 @@ This document separates code implementation from verified behavior. A feature is
 - [x] TTS with configurable 1/2/5-minute frequency, language, spoken fields, pause announcements, test voice, and transient audio-focus ducking; automatic speech requires granted audio focus and a supported selected locale, and releases focus on completion, interruption, or error.
 - [x] Local SQLite persistence for journeys, samples, and transport segments.
 - [x] Each valid GPS sample and its derived journey snapshot are committed in the same SQLite transaction, preventing route samples from getting ahead of recovered distance/time totals after a crash.
-- [x] Additive database migrations through schema version 5; rejected GPS samples retain a validation status/reason and are excluded from route rendering. Accepted samples carry a persisted route-break marker, and a journey/sample index supports efficient incremental map updates.
-- [x] Interrupted-session prompt with Recover, Finish, and Discard. Recovery starts paused and excludes interruption downtime; the first accepted sample after manual resume, recovery, or transport-mode change starts a new route segment. A live service-instance check, stale 90-second heartbeat, and boot-count change detect interrupted sessions.
+- [x] Additive database migrations through schema version 7; rejected GPS samples retain a validation status/reason and are excluded from route rendering. Accepted samples carry a persisted route-break marker, and a journey/sample index supports efficient incremental map updates. Version 7 adds persisted ACTIVE / PAUSED_MANUAL / PAUSED_AUTO journey segment types.
+- [x] Interrupted-session prompt with Recover, Finish, and Discard. Recovery resumes tracking like the original app, excludes interruption downtime, resets the GPS anchor, and starts a new route segment at the first accepted post-recovery sample. A live service-instance check, stale 90-second heartbeat, and boot-count change detect interrupted sessions.
 - [x] Live OpenStreetMap raster basemap, GPS route overlay, start/latest markers, attribution, and app-identifying User-Agent.
 - [x] History list, detail dialog with route map and metrics, rename, notes, delete confirmation, two-journey comparison, and text sharing.
 - [x] History/detail map frames the saved route bounds instead of remaining at the default map center; live route updates append only new sample rows instead of rescanning the full journey every refresh.
 - [x] Live map, route preview, speed graph, PDF/PNG share route, GPX, and CSV preserve route-segment boundaries so no straight line is drawn across a manual pause/recovery gap.
 - [x] Settings, map markers, notification content, and notification channel labels respect the selected Indonesian/English language.
 - [x] Route points, incremental route deltas, latest-sample lookup, journey history, journey segments, elevation accumulation, and exports use database insertion order, preserving append order across wall-clock changes and elapsed-realtime resets after device reboot.
-- [x] GPX import/export preserves multiple track segments and manual-pause/recovery/mode-change route breaks; GPX export normalizes point timestamps to remain chronological after wall-clock rollback, using monotonic elapsed-time deltas when available. Calorie estimates return Unavailable when a segment duration becomes invalid due to clock rollback.
+- [x] GPX export preserves multiple track segments and manual-pause/recovery/mode-change route breaks; export normalizes point timestamps to remain chronological after wall-clock rollback, using monotonic elapsed-time deltas when available. Calorie estimates return Unavailable when a segment duration becomes invalid due to clock rollback. GPX import is excluded from the initial release and is not exposed in the MTrack UI.
 - [x] Users can transactionally delete an individual journey or all saved journeys, GPS samples, and transport segments after confirming; delete-all is blocked while a journey is active.
-- [x] GPX export and GPX import through Android document pickers, with route preview, explicit import confirmation, parsing/persistence on an IO dispatcher, and a visible Imported GPX source label in history/details and GPX/CSV/PDF/PNG exports.
+- [x] GPX export through Android document picker. No GPX import action or Imported GPX source label is part of the initial-release UI.
 - [x] CSV export with journey summary, GPS sample/validation columns, and documented `route_break_before` markers (`docs/CSV_FORMAT.md`).
 - [x] PDF journey report and shareable PNG summary image through scoped FileProvider cache access.
 - [x] Separate small and large Android home-screen widgets showing actual local tracking status, duration, distance, and speed metrics.
@@ -55,7 +55,7 @@ This document separates code implementation from verified behavior. A feature is
 - [x] Android instrumentation coverage added for atomic deletion of all journey records, samples, and segments.
 - [x] Rust Android native library cross-compilation passed in the Android workflow associated with that validation.
 - [x] A previous Android workflow failed because several declared AndroidX dependency versions were not published. Dependencies were corrected to published stable versions; the resulting Android build still needs a fresh successful run.
-- [x] Instrumentation/unit coverage exists for fresh database persistence, v1-to-v5 migration, GPX import persistence, GPX parsing, PDF/share-image rendering, multi-mode segment ordering, history order after wall-clock rollback, atomic individual/all-journey deletion, separate live average speeds, explicit interruption, stale-heartbeat recovery, and chronological GPX timestamps, GPX multi-track-segment import/export, route-break persistence and distance/elevation isolation, and incremental route-delta sample ordering. The CI workflow retains connected-test HTML/XML reports on every run so failures can be diagnosed accurately.
+- [x] Instrumentation/unit coverage exists for fresh database persistence, v1-to-v5 migration, PDF/share-image rendering, multi-mode segment ordering, history order after wall-clock rollback, atomic individual/all-journey deletion, separate live average speeds, explicit interruption, stale-heartbeat recovery, and chronological GPX timestamps, GPX multi-track-segment export, route-break persistence and distance/elevation isolation, and incremental route-delta sample ordering. The CI workflow retains connected-test HTML/XML reports on every run so failures can be diagnosed accurately.
 - [x] The first branch-head Android CI attempt passed Rust checks, Android unit tests, and lint, but emulator instrumentation could not start because the hosted Linux runner had no KVM and the emulator rejected software acceleration without explicit TCG opt-in. The CI workflow now enables `ANDROID_I_WANT_MY_TCG=yes` and allows a longer emulator boot window; this correction still requires a new green run.
 - [x] A subsequent CI run showed the Compose compiler plugin marker for Kotlin 2.2.10 could not be resolved by the runner. The build now uses the published Kotlin Compose compiler plugin 2.5.0 with AGP 9.4.0 and Gradle 9.6.0; Kotlin's compatibility matrix supports this AGP/Gradle range. A fresh green CI run is required before accepting the toolchain.
 - [x] Current PR #21 branch-head Android CI passed Rust checks (33 Rust unit tests: 16 GPS + 17 journey), Android unit tests/lint, emulator instrumentation (26/26 tests passed), and artifact upload on `9d0681d1aca84128574439880c6f104f9b26c030` (Android CI run `48340304881`).
@@ -86,13 +86,13 @@ This document separates code implementation from verified behavior. A feature is
 - [x] Calculate a rough mode-weighted calorie estimate from moving time using a disclosed generic 70 kg reference profile; unsupported/custom modes remain Unavailable.
 - [x] Calculate elevation gain from reliable accepted altitude pairs with a noise deadband; GPX imports calculate gain from available elevation points.
 - [ ] Verify start/end timestamp presentation and all journey summary fields against the PRD on device.
-- [ ] Expand end-to-end coverage for notification controls, tracking lifecycle, recovery, and export/share flows beyond the current database/import/export instrumentation coverage.
+- [ ] Expand end-to-end coverage for notification controls, tracking lifecycle, recovery, and export/share flows beyond the current database/export instrumentation coverage.
 - [ ] Execute the physical-device test matrix in `docs/DEVICE_QA.md`; the checklist is prepared but no physical-device result is claimed.
 - [ ] Complete privacy/network review for third-party map tiles and the selected Android TTS engine.
 - Public privacy-policy hosting, effective date, and support contact are deferred until public distribution is planned.
 - Store icon/feature graphic/screenshots and Play Console declarations are deferred until public distribution is planned.
 - Publisher keystore, signed release APK/AAB, and release install/upgrade testing are deferred until private device testing is accepted and public distribution is approved.
-- [ ] Review approved extensions such as Mountain Mode and smartwatch interoperability separately from the original PRD Initial Release gate.
+- [ ] Keep Mountain Mode and smartwatch interoperability out of the initial release unless the owner explicitly approves them.
 
 ## Important platform limitations
 
@@ -134,3 +134,29 @@ The source-level UI port is implemented, but visual screenshot parity and physic
 - [x] Added `docs/GPS_PARITY_AUDIT.md` documenting source behavior, deliberate monotonic-time handling, and required validation.
 - [ ] Latest branch-head Android CI and Debug APK workflows must pass before this branch is eligible for merge.
 - [ ] Physical-device GPS parity and full device QA remain mandatory and have not been performed by CI.
+
+
+## Settings parity follow-up (2026-12-10)
+
+- [x] Restore the original notification interval options: 1, 5, 10, 30, and 60 minutes.
+- [x] Schedule notification refresh by elapsed journey-duration buckets, independently from the one-minute TTS cadence.
+- [x] Remove the added Imperial selector from Settings and keep the user-facing unit system metric.
+- [x] Add pure notification interval scheduling helpers and unit tests for interval normalization and bucket boundaries.
+- [ ] Current branch-head Android unit tests, lint, emulator instrumentation, and debug APK build must pass.
+- [ ] Verify live interval changes, post-recovery interval state, and same-notification updates on a physical device.
+- [ ] Finish exact Settings screenshot comparison and TTS engine status parity.
+- Details: `docs/SETTINGS_PARITY_AUDIT.md`.
+
+- [x] Restore original GPS speed-window behavior: a rejected stationary-drift fix does not clear the four-sample smoothing history; an accepted non-moving fix does.
+
+- [x] Restore original GPS status thresholds: GOOD at ≤25 m accuracy and WEAK after more than 25 seconds without a fix; add boundary tests.
+- [x] Keep GPS status ACQUIRING until a first fix exists; apply the original 25-second stale threshold only after a fix has been received.
+
+- [x] Restore original Auto Pause hysteresis: only valid non-moving or stationary-drift samples count; invalid/duplicate/poor-accuracy/jump samples reset evidence; three recent samples and the 20-second threshold are required even on timer fallback.
+- [x] Reset the GPS validator at Auto Pause, require two post-origin moving samples to resume, omit paused-interval fixes from route history, and mark route breaks at pause/resume boundaries.
+- [ ] Physical-device Auto Pause/Resume, route-break, and stopped-time validation remains open.
+
+- [x] Restore automatic tracking after the user selects Recover; the service restarts GPS updates while excluding the interrupted downtime and preserving a route break.
+
+- [x] Restore ACTIVE, PAUSED_MANUAL, and PAUSED_AUTO journey segment records, show their labels in journey details, and exclude paused segments from calorie weighting. SQLite schema v7 adds the segment type additively; v6 rows migrate as ACTIVE.
+- [x] Add instrumentation coverage for pause-segment persistence and v6→v7 migration.
