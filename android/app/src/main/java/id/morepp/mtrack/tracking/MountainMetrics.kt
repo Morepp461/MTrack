@@ -73,6 +73,7 @@ object MountainMetrics {
 
         var filtered = usable.first().altitudeMeters!!
         var anchor = filtered
+        var anchorTimestampMs = usable.first().timestampMs
         var gain = 0.0
         var loss = 0.0
         var latestMeaningfulDelta: Double? = null
@@ -87,10 +88,11 @@ object MountainMetrics {
 
             if (abs(deltaFromAnchor) >= deadbandMeters) {
                 if (deltaFromAnchor > 0.0) gain += deltaFromAnchor else loss += -deltaFromAnchor
-                anchor = filtered
                 latestMeaningfulDelta = deltaFromAnchor
-                latestMeaningfulSeconds = ((sample.timestampMs - previousSample.timestampMs) / 1_000.0)
+                latestMeaningfulSeconds = ((sample.timestampMs - anchorTimestampMs) / 1_000.0)
                     .coerceAtLeast(0.0)
+                anchor = filtered
+                anchorTimestampMs = sample.timestampMs
             }
             filteredValues += filtered
         }
