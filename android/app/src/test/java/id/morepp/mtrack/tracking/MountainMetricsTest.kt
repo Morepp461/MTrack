@@ -41,6 +41,7 @@ class MountainMetricsTest {
         assertNull(result.maximumAltitudeMeters)
         assertNull(result.verticalSpeedMetersPerHour)
         assertEquals(0.0, result.gainMeters, 0.0)
+        assertEquals(0, result.validSampleCount)
     }
 
     @Test
@@ -76,6 +77,7 @@ class MountainMetricsTest {
         ))
         assertEquals(7.0, result.gainMeters, 0.001)
         assertEquals(9.45, result.lossMeters, 0.001)
+        assertEquals(3, result.validSampleCount)
     }
 
     @Test
