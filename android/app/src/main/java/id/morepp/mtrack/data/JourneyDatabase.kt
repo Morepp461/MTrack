@@ -144,6 +144,7 @@ class JourneyDatabase internal constructor(context: Context) :
             db.execSQL("ALTER TABLE journey_segments ADD COLUMN segment_type TEXT NOT NULL DEFAULT 'ACTIVE'")
         }
         if (oldVersion < 8) {
+            db.execSQL("ALTER TABLE journeys ADD COLUMN elevation_algorithm_version INTEGER")
             db.execSQL("""CREATE TABLE ambient_temperature_samples (
             id INTEGER PRIMARY KEY AUTOINCREMENT, journey_id INTEGER NOT NULL, timestamp_ms INTEGER NOT NULL,
             temperature_celsius REAL NOT NULL, source TEXT NOT NULL, source_device TEXT, accuracy_celsius REAL,
