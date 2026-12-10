@@ -20,6 +20,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
@@ -199,9 +200,9 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
     MaterialTheme(colorScheme = if (dark) MTrackDarkColorScheme else MTrackLightColorScheme, typography = MTrackTypography, shapes = MTrackShapes) {
         Scaffold(
             bottomBar = {
-                GlassPanel(
+                GlassNavigationPanel(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
-                    cornerShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
+                    cornerShape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp),
@@ -979,30 +980,114 @@ private fun GlassPanel(
 ) {
     val dark = MaterialTheme.colorScheme.background == MTrackDarkColorScheme.background
     val shape = cornerShape
-    val glassBrush = Brush.verticalGradient(
-        colors = if (dark) {
-            listOf(
-                MaterialTheme.colorScheme.surface.copy(alpha = 0.86f),
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.68f)
+    val glassBrush = if (dark) {
+        Brush.linearGradient(
+            colors = listOf(
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f),
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.64f)
             )
-        } else {
-            listOf(
-                MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+        )
+    } else {
+        Brush.linearGradient(
+            colors = listOf(
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f),
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.74f)
             )
-        }
-    )
+        )
+    }
     val edge = when {
-        accentBorder -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-        dark -> Color.White.copy(alpha = 0.12f)
-        else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+        accentBorder -> MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
+        dark -> Color.White.copy(alpha = 0.30f)
+        else -> Color.White.copy(alpha = 0.82f)
     }
     Box(
         modifier = modifier
+            .shadow(elevation = 16.dp, shape = shape, clip = false)
             .clip(shape)
             .background(glassBrush)
-            .border(1.dp, edge, shape)
+            .border(1.1.dp, edge, shape)
     ) {
+        // Match the original static specular treatment without real-time backdrop blur.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(42.dp)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = if (dark) 0.18f else 0.42f),
+                            Color.White.copy(alpha = 0.05f),
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.68f),
+                            Color.White.copy(alpha = 0.18f),
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
+        content()
+    }
+}
+
+@Composable
+private fun GlassNavigationPanel(
+    modifier: Modifier = Modifier,
+    cornerShape: RoundedCornerShape,
+    content: @Composable () -> Unit
+) {
+    val dark = MaterialTheme.colorScheme.background == MTrackDarkColorScheme.background
+    val shape = cornerShape
+    val glassBrush = Brush.verticalGradient(
+        colors = if (dark) {
+            listOf(
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+            )
+        } else {
+            listOf(
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f)
+            )
+        }
+    )
+    Box(
+        modifier = modifier
+            .shadow(20.dp, shape, clip = false)
+            .clip(shape)
+            .background(glassBrush)
+            .border(
+                BorderStroke(1.dp, Color.White.copy(alpha = if (dark) 0.28f else 0.72f)),
+                shape
+            )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.72f),
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
         content()
     }
 }

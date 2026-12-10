@@ -71,8 +71,8 @@ The owner installed and tried the app and reported these issues:
 
 ### Stage 1 — Correct TTS elapsed-duration formatting
 
-- **Status:** Implemented; CI validation pending.
-- **Branch:** `fix/tts-elapsed-duration-speech` (created from the integration branch after Stage 0 was merged).
+- **Status:** CI Passed; physical-device TTS verification pending.
+- **Branch:** `fix/tts-elapsed-duration-speech` (PR #28, stacked on `fix/restore-settings-parity`).
 - **Pre-work completed:** Traced MTrack `TrackingService.speakUpdate()`: elapsed milliseconds are passed to `formatDuration()`, which returns a clock-shaped `HH:MM:SS` string; that string is inserted directly into spoken text. This explains why the TTS engine reads it like a time rather than explicit elapsed units. The separate `MainActivity.formatDuration()` is a visual display formatter and must remain unchanged.
 - **Original-source check:** Located the correct original repository, `Morepp461/Smart-GPS-Tracker-` (the repository name includes a trailing hyphen). Inspected `app/src/main/java/com/example/speech/JourneyTtsManager.kt` and `app/src/main/java/com/example/util/Formatters.kt` on `fix/smart-gps-final-ci`. Original TTS uses a spoken-duration formatter with hours/minutes but omits seconds; this MTrack fix follows the owner-approved requirement by explicitly speaking hours, minutes, and seconds.
 - **Acceptance criteria:**
@@ -83,13 +83,22 @@ The owner installed and tried the app and reported these issues:
   - All duration announcement paths share the correct formatter.
   - Regression tests cover zero, seconds, minutes, hour rollover, and multi-hour values.
 - **Implementation plan:** Add a pure, deterministic spoken-duration formatter with Indonesian and English output; use it only in the TTS announcement path; preserve numeric/clock-style UI duration formatting. Test zero, seconds, minutes, hour rollover, and multi-hour durations.
-- **Post-work record:** Add changed files, test names/results, CI run links/status, and owner device retest status.
+- **Validation:** Rust CI run #913, Android CI run #879 (including Android unit tests, lint, and emulator instrumentation), and Debug APK run #414 all passed on commit `001ca71252e7b729a397b6c19b62e9532181e6b1`.
+- **Physical-device status:** Pending owner installation and TTS playback verification; emulator CI is not physical-device evidence.
+- **Post-work record:** Add final owner device retest status before closing the stage.
 
 ### Stage 2 — Implement Liquid Glass UI treatment
 
-- **Status:** Planned.
-- **Branch:** Dedicated UI branch after Stage 1 integration, or separate branch if parallelized without conflicting files.
-- **Pre-work:** Compare original app screens/components with current MTrack; inventory reusable surface/card/navigation/dialog components and theme tokens.
+- **Status:** Implemented; CI and physical visual verification pending.
+- **Branch:** `feat/liquid-glass-parity` (branched from PR #28 head `001ca71252e7b729a397b6c19b62e9532181e6b1`; stacked until the TTS integration branch is merged).
+- **Original-source references inspected:** `Morepp461/Smart-GPS-Tracker-`, branch `fix/smart-gps-final-ci`, `app/src/main/java/com/example/ui/components/GlassComponents.kt` (`LiquidGlassCard` and `LiquidGlassNavigationBar`). The original uses 16 dp card shadow, 20 dp navigation shadow, multi-stop translucent gradients, a 42 dp specular top reflection, 1 dp horizontal highlight, and a dedicated transparent navigation surface. It explicitly avoids expensive real-time backdrop blur during GPS tracking.
+- **MTrack audit:** `android/app/src/main/java/id/morepp/mtrack/MainActivity.kt` has a private `GlassPanel` used by dashboard, history, statistics, detail, settings, dialogs, and bottom navigation. Its current treatment is a two-stop vertical gradient and border only; it lacks the original shadow and specular/highlight layers. The bottom navigation is custom content inside `GlassPanel`, not the original dedicated navigation component.
+- **Pre-implementation plan:** Port the original static gradient/shadow/reflection/highlight treatment into the shared MTrack `GlassPanel` and apply a navigation-specific glass wrapper to the existing bottom navigation. Preserve all content, callbacks, tab indices, route/tracking state, hit targets, and screen hierarchy. Do not introduce real-time blur or change navigation behavior. Keep theme-aware contrast and a low-cost non-blur fallback.
+- **Implementation summary:** Updated the shared `GlassPanel` to use the original three-stop linear gradients, 16 dp shadow, translucent theme-aware edge, 42 dp specular top reflection, and 1 dp horizontal highlight. Added `GlassNavigationPanel` with the original two-stop navigation gradient, 20 dp shadow, translucent border, and top highlight; replaced only the existing bottom navigation wrapper. No runtime blur, new dependency, route/tracking logic, callbacks, navigation order, or screen content was changed.
+- **Files changed:** `android/app/src/main/java/id/morepp/mtrack/MainActivity.kt`.
+- **Tests added/updated:** None yet; visual work is presentation-only. Branch-head Android unit/instrumentation/lint/build and Rust CI are queued for verification after PR creation.
+- **Physical-device evidence:** Pending light/dark screenshots and navigation interaction check on the owner device.
+- **Acceptance criteria:**
 - **Acceptance criteria:**
   - A consistent reusable Liquid Glass treatment exists and is used across the intended app surfaces.
   - Existing information architecture, controls, feature parity, and interaction behavior are preserved.
@@ -102,7 +111,7 @@ The owner installed and tried the app and reported these issues:
 ### Stage 3 — Restore Mountain Mode
 
 - **Status:** Planned; source behavior located, implementation scope audit required.
-- **Branch:** Dedicated feature branch after Stage 1 and the required pre-implementation documentation update.
+- **Branch:** Dedicated feature branch after Stage 2 and the required pre-implementation documentation update.
 - **Original-source references:** Original repo `Morepp461/Smart-GPS-Tracker-`, WIP draft PR #5 (`feat/audio-ducking-mountain-gpx-wearables`), `docs/PRD-v2-feature-addendum.md` sections 2–3, `app/src/main/java/com/example/mountain/MountainMetrics.kt`, `TemperatureReading.kt`, `ui/components/MountainTelemetryCard.kt`, and `ui/screens/HomeTrackingScreen.kt`.
 - **Source status warning:** Original PR #5 is explicitly WIP/draft and says Mountain Mode UI, elevation/compass/temperature implementation, tests, database migrations, CI, and physical QA are not complete. Treat the addendum as the feature requirement source and the code as partial reference, not as a finished implementation.
 - **Required behavior found:** Dedicated Hiking/Mountain activity mode separate from generic Walking; live current/min/max altitude, cumulative elevation gain/loss, vertical speed only with sufficient valid samples, existing journey distance/time/speed/GPS metrics, coordinate readout, reliable compass heading, and ambient temperature with source/freshness. Preserve raw altitude and vertical accuracy; derive filtered elevation separately; reject/down-weight poor vertical accuracy; suppress stationary oscillation; show unavailable rather than invent values. Compass must gracefully degrade and be described as informational. Temperature must never use battery/device thermal readings as ambient; supported sources and freshness must be labeled. Offline tracking must remain functional.
@@ -154,3 +163,8 @@ Do not label MTrack ready for general use until all applicable gates are satisfi
 - **2026-12-10 update:** Corrected the original repository reference after discovering its exact name includes a trailing hyphen. Recorded source findings for original TTS, Liquid Glass, and the WIP Mountain Mode addendum/PR #5.
 
 - **2026-12-10 source audit:** Verified the original Smart GPS Tracker's Liquid Glass component implementation and the WIP Mountain Mode addendum/partial code. Recorded exact visual primitives, Hiking thresholds, elevation-filtering constants, and MTrack's stable mode-ID constraint before feature implementation.
+
+
+- **2026-12-10 Stage 2 pre-work:** Created `feat/liquid-glass-parity` and documented the original component behavior, MTrack gaps, scope boundaries, and acceptance criteria before implementation. TTS branch CI is fully green; physical-device TTS verification remains outstanding.
+
+- **2026-12-10 Stage 2 implementation update:** Ported the original Liquid Glass card and navigation primitives into MTrack. CI and physical-device screenshot/interaction verification remain pending; this is not yet marked complete.
