@@ -568,7 +568,10 @@ mod tests {
 
         assert!(matches!(
             hiking_filter.evaluate(Some(previous), current, TransportMode::Hiking),
-            SampleDecision::Accepted { is_moving_sample: true, .. }
+            SampleDecision::Accepted {
+                is_moving_sample: true,
+                ..
+            }
         ));
         assert_eq!(
             walking_filter.evaluate(Some(previous), current, TransportMode::Walking),
@@ -585,5 +588,4 @@ mod tests {
             SampleDecision::Rejected(RejectionReason::ImplausibleMovement)
         );
     }
-
 }
