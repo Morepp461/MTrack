@@ -722,49 +722,51 @@ private fun HomeScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            for (column in 0..2) {
-                                val index = transportModeSelectionOrder[row * 3 + column]
-                                val selected = mode == index
-                                val icon = transportModeIcon(index)
-                                val shape = RoundedCornerShape(14.dp)
-                                Surface(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(58.dp)
-                                        .clip(shape)
-                                        .clickable { onMode(index, if (index == 7) customModeName else "") },
-                                    shape = shape,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
-                                    },
-                                    border = BorderStroke(
-                                        if (selected) 1.5.dp else 1.dp,
-                                        if (selected) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
-                                    )
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center
+                            for (column in 0..3) {
+                                val position = row * 4 + column
+                                if (position < transportModeSelectionOrder.size) {
+                                    val index = transportModeSelectionOrder[position]
+                                    val selected = mode == index
+                                    val icon = transportModeIcon(index)
+                                    val shape = RoundedCornerShape(14.dp)
+                                    Surface(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(58.dp)
+                                            .clip(shape)
+                                            .clickable { onMode(index, if (index == 7) customModeName else "") },
+                                        shape = shape,
+                                        color = if (selected) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                        border = BorderStroke(
+                                            if (selected) 1.5.dp else 1.dp,
+                                            if (selected) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                                        )
                                     ) {
-                                        Icon(
-                                            icon,
-                                            contentDescription = modeName(index, language),
-                                            tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                        Spacer(Modifier.height(3.dp))
-                                        Text(
-                                            modeName(index, language),
-                                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        Column(
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center
+                                        ) {
+                                            Icon(
+                                                icon,
+                                                contentDescription = modeName(index, language),
+                                                tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.size(22.dp)
+                                            )
+                                            Spacer(Modifier.height(3.dp))
+                                            Text(
+                                                modeName(index, language),
+                                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
+                                } else {
+                                    Spacer(Modifier.weight(1f).height(58.dp))
                                 }
                             }
                         }
@@ -1081,38 +1083,43 @@ private fun HomeScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     for (row in 0..2) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                            for (column in 0..2) {
-                                val index = transportModeSelectionOrder[row * 3 + column]
-                                val selected = nextMode == index
-                                val icon = transportModeIcon(index)
-                                val shape = RoundedCornerShape(12.dp)
-                                Surface(
-                                    modifier = Modifier.weight(1f).height(62.dp).clickable {
-                                        nextMode = index
-                                        if (index != 7) nextCustomModeName = ""
-                                    },
-                                    shape = shape,
-                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                                    border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
-                                ) {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                            for (column in 0..3) {
+                                val position = row * 4 + column
+                                if (position < transportModeSelectionOrder.size) {
+                                    val index = transportModeSelectionOrder[position]
+                                    val selected = nextMode == index
+                                    val icon = transportModeIcon(index)
+                                    val shape = RoundedCornerShape(12.dp)
+                                    Surface(
+                                        modifier = Modifier.weight(1f).height(62.dp).clickable {
+                                            nextMode = index
+                                            if (index != 7) nextCustomModeName = ""
+                                        },
+                                        shape = shape,
+                                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                        border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
                                     ) {
-                                        Icon(
-                                            icon,
-                                            contentDescription = modeName(index, language),
-                                            tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Text(
-                                            modeName(index, language),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                                        ) {
+                                            Icon(
+                                                icon,
+                                                contentDescription = modeName(index, language),
+                                                tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            Text(
+                                                modeName(index, language),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
+                                } else {
+                                    Spacer(Modifier.weight(1f).height(62.dp))
                                 }
                             }
                         }
