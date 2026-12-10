@@ -68,6 +68,7 @@ class TrackingService : Service(), LocationListener {
     private val ambientTemperatureListener = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent) {
             if (!tracking || mode != RustJourneyEngine.MODE_HIKING ||
+                engine.nativeSnapshot()?.getOrNull(0) != 1L ||
                 event.sensor.type != Sensor.TYPE_AMBIENT_TEMPERATURE
             ) return
             val temperature = event.values.firstOrNull()?.toDouble() ?: return
@@ -80,7 +81,8 @@ class TrackingService : Service(), LocationListener {
     }
 
     private fun updateAmbientTemperatureSensor() {
-        if (!tracking || mode != RustJourneyEngine.MODE_HIKING) {
+        val journeyIsActivelyMoving = engine.nativeSnapshot()?.getOrNull(0) == 1L
+        if (!tracking || mode != RustJourneyEngine.MODE_HIKING || !journeyIsActivelyMoving) {
             if (ambientSensorRegistered) sensorManager.unregisterListener(ambientTemperatureListener)
             ambientSensorRegistered = false
             return
@@ -131,6 +133,7 @@ class TrackingService : Service(), LocationListener {
                         }
                     }
                     if (!persistSnapshot(values)) return
+                    if (journeyStatusChanged) updateAmbientTemperatureSensor()
                     requestLocationUpdates()
 
                     if (journeyStatusChanged) {
@@ -225,6 +228,7 @@ class TrackingService : Service(), LocationListener {
         TrackingState.setGpsStatus(this, GPS_ACQUIRING)
         engine.nativeSnapshot()?.let {
             if (!persistSnapshot(it)) return
+            updateAmbientTemperatureSensor()
             requestLocationUpdates(force = true)
             updateNotification(it)
         } ?: requestLocationUpdates(force = true)
@@ -317,6 +321,7 @@ class TrackingService : Service(), LocationListener {
         }
         snapshot?.let {
             if (!persistSnapshot(it)) return
+            updateAmbientTemperatureSensor()
             if (it[0] == 3L) requestLocationUpdates()
             updateNotification(it)
             if (it[0] == 2L || it[0] == 3L) speakPauseAnnouncement(true)
