@@ -25,6 +25,7 @@ fn mode_from_int(value: jint) -> TransportMode {
         4 => TransportMode::Car,
         5 => TransportMode::Bus,
         6 => TransportMode::Train,
+        8 => TransportMode::Hiking,
         _ => TransportMode::Other,
     }
 }
