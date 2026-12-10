@@ -506,8 +506,8 @@ private fun MountainTelemetryPanel(
                 MountainValue(tr("Maksimum", "Maximum", language), mountainHeightText(summary.maximumAltitudeMeters, units), Modifier.weight(1f))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MountainValue(tr("Total tanjakan", "Elevation gain", language), mountainHeightText(summary.gainMeters, units), Modifier.weight(1f))
-                MountainValue(tr("Total turunan", "Elevation loss", language), mountainHeightText(summary.lossMeters, units), Modifier.weight(1f))
+                MountainValue(tr("Total tanjakan", "Elevation gain", language), if (summary.validSampleCount > 0) mountainHeightText(summary.gainMeters, units) else "—", Modifier.weight(1f))
+                MountainValue(tr("Total turunan", "Elevation loss", language), if (summary.validSampleCount > 0) mountainHeightText(summary.lossMeters, units) else "—", Modifier.weight(1f))
                 MountainValue(tr("Laju vertikal", "Vertical speed", language), mountainVerticalSpeedText(summary.verticalSpeedMetersPerHour, units), Modifier.weight(1f))
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
