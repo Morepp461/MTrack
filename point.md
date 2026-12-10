@@ -90,7 +90,7 @@ The owner installed and tried the app and reported these issues:
 ### Stage 2 — Implement Liquid Glass UI treatment
 
 - **Status:** Implemented; CI passed; physical-device visual verification pending.
-- **Branch / PR:** `feat/liquid-glass-parity`, PR #29 (draft), stacked on PR #28. PR #29's actual head is `e10bbf1adb1a5dbd77a3365136bdf6633c335ecf`; it is not PR #30.
+- **Branch / PR:** `feat/liquid-glass-parity`, PR #30 (draft), stacked on PR #28. PR #29's actual head is `e10bbf1adb1a5dbd77a3365136bdf6633c335ecf`; 
 - **Original-source references inspected:** `Morepp461/Smart-GPS-Tracker-`, branch `fix/smart-gps-final-ci`, `app/src/main/java/com/example/ui/components/GlassComponents.kt` (`LiquidGlassCard` and `LiquidGlassNavigationBar`).
 - **Implementation:** Shared `GlassPanel` now uses the original three-stop translucent gradient, 16 dp shadow, theme-aware translucent edge, 42 dp specular top reflection, and 1 dp horizontal highlight. Added `GlassNavigationPanel` with the dedicated two-stop gradient, 20 dp shadow, translucent border, and top highlight. Bottom navigation wrapper only was replaced; content, callbacks, tab order, hit targets, tracking, and route behavior are preserved. No runtime blur or new dependency.
 - **Files changed:** `android/app/src/main/java/id/morepp/mtrack/MainActivity.kt`.
@@ -102,7 +102,7 @@ The owner installed and tried the app and reported these issues:
 ### Stage 3 — Restore Mountain Mode
 
 - **Status:** Implementation in place; final Android CI, APK artifact, and physical-device sensor verification pending.
-- **Branch / PR:** `feat/mountain-mode`, branched from PR #29 head `e10bbf1adb1a5dbd77a3365136bdf6633c335ecf`. The PR must target `feat/liquid-glass-parity` so the stack remains PR #28 → PR #29 → Mountain Mode.
+- **Branch / PR:** `feat/mountain-mode`, branched from PR #30 head `e10bbf1adb1a5dbd77a3365136bdf6633c335ecf`. The PR must target `feat/liquid-glass-parity` so the stack remains PR #28 → PR #30 → Mountain Mode.
 - **Original-source references inspected:** `Morepp461/Smart-GPS-Tracker-`, draft PR #5 (`feat/audio-ducking-mountain-gpx-wearables`), `docs/PRD-v2-feature-addendum.md` sections 2–3, `DomainModels.kt`, `MountainMetrics.kt`, `TemperatureReading.kt`, `MountainTelemetryCard.kt`, `HomeTrackingScreen.kt`, and `TrackingCoordinator.kt`.
 - **Source status warning:** Original PR #5 is WIP/draft, not a complete reference implementation. MTrack follows its approved product behavior and verified source parameters, not unfinished integration code.
 - **Stable mode IDs:** Walking=0, Running=1, Bicycle=2, Motorcycle=3, Car=4, Bus=5, Train=6, Other/Custom=7 remain unchanged. Hiking is added as ID 8 through Kotlin, Rust journey/GPS engines, JNI, service mode bounds, selectors, history, statistics, and labels. Visible selector order is Hiking before Train while persisted IDs are stable.
