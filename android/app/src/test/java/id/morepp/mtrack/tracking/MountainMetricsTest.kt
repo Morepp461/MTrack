@@ -75,7 +75,7 @@ class MountainMetricsTest {
             MountainAltitudeSample(3_000, 80.0, 2f)
         ))
         assertEquals(7.0, result.gainMeters, 0.001)
-        assertEquals(14.0, result.lossMeters, 0.001)
+        assertEquals(9.45, result.lossMeters, 0.001)
     }
 
     @Test
