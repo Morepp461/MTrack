@@ -81,6 +81,19 @@ class MountainMetricsTest {
     }
 
     @Test
+    fun verticalSpeedUsesTheFullIntervalSinceTheLastElevationAnchor() {
+        val result = MountainMetrics.summarize(listOf(
+            MountainAltitudeSample(1_000, 100.0, 2f),
+            MountainAltitudeSample(2_000, 101.0, 2f),
+            MountainAltitudeSample(3_000, 103.0, 2f),
+            MountainAltitudeSample(4_000, 108.0, 2f)
+        ))
+        // The filtered elevation crosses the 2.5 m deadband at t=4s.
+        // Its reference point is t=1s, not the immediately preceding sample.
+        assertEquals(3.632375 / 3.0 * 3_600.0, result.verticalSpeedMetersPerHour!!, 0.01)
+    }
+
+    @Test
     fun verticalSpeedIsUnavailableUntilAValidMeaningfulChangeExists() {
         val result = MountainMetrics.summarize(listOf(
             MountainAltitudeSample(1_000, 100.0, 2f),
