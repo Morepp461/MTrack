@@ -56,14 +56,13 @@ object MountainMetrics {
         usable.drop(1).forEachIndexed { index, sample ->
             val previousSample = usable[index]
             val rawAltitude = sample.altitudeMeters!!
-            val previousFiltered = filtered
             filtered += (rawAltitude - filtered) * NEW_SAMPLE_WEIGHT
             val deltaFromAnchor = filtered - anchor
 
             if (abs(deltaFromAnchor) >= deadbandMeters) {
                 if (deltaFromAnchor > 0.0) gain += deltaFromAnchor else loss += -deltaFromAnchor
                 anchor = filtered
-                latestMeaningfulDelta = filtered - previousFiltered
+                latestMeaningfulDelta = deltaFromAnchor
                 latestMeaningfulSeconds = ((sample.timestampMs - previousSample.timestampMs) / 1_000.0)
                     .coerceAtLeast(0.0)
             }
