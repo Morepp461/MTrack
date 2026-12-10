@@ -659,9 +659,9 @@ private fun HomeScreen(
                     MountainAltitudeSample(it.timestampMs, it.altitudeM, it.verticalAccuracyM)
                 }), temperature, latestFix)
             }
-            mountainElevation = result.first.first
-            ambientTemperature = result.first.second
-            latestMountainFix = result.second
+            mountainElevation = result.first
+            ambientTemperature = result.second
+            latestMountainFix = result.third
         } else {
             mountainElevation = MountainElevationSummary(null, null, null, 0.0, 0.0, null)
             ambientTemperature = null
