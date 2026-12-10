@@ -48,5 +48,6 @@ class RustJourneyEngine {
         const val MODE_BUS = 5
         const val MODE_TRAIN = 6
         const val MODE_OTHER = 7
+        const val MODE_HIKING = 8
     }
 }

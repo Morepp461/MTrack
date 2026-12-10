@@ -13,6 +13,10 @@ import android.content.pm.ServiceInfo
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -41,6 +45,8 @@ class TrackingService : Service(), LocationListener {
     private lateinit var locationManager: LocationManager
     private lateinit var fusedLocationClient: FusedLocationProviderClient
     private lateinit var database: JourneyDatabase
+    private lateinit var sensorManager: SensorManager
+    private var ambientSensorRegistered = false
     private val engine = RustJourneyEngine()
     private lateinit var workerThread: HandlerThread
     private lateinit var handler: Handler
@@ -58,6 +64,38 @@ class TrackingService : Service(), LocationListener {
     private var tts: TextToSpeech? = null
     private var audioManager: AudioManager? = null
     private var audioFocusRequest: AudioFocusRequest? = null
+
+    private val ambientTemperatureListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            if (!tracking || mode != RustJourneyEngine.MODE_HIKING ||
+                engine.nativeSnapshot()?.getOrNull(0) != 1L ||
+                event.sensor.type != Sensor.TYPE_AMBIENT_TEMPERATURE
+            ) return
+            val temperature = event.values.firstOrNull()?.toDouble() ?: return
+            val receivedAtMs = System.currentTimeMillis()
+            val sensorAgeMs = ((SystemClock.elapsedRealtimeNanos() - event.timestamp).coerceAtLeast(0L)) / 1_000_000L
+            val measuredAtMs = receivedAtMs - sensorAgeMs
+            runCatching {
+                database.appendAmbientTemperature(journeyId, measuredAtMs, temperature)
+            }.onFailure { Log.w(TAG, "Unable to persist ambient temperature sample", it) }
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    }
+
+    private fun updateAmbientTemperatureSensor() {
+        val journeyIsActivelyMoving = engine.nativeSnapshot()?.getOrNull(0) == 1L
+        if (!tracking || mode != RustJourneyEngine.MODE_HIKING || !journeyIsActivelyMoving) {
+            if (ambientSensorRegistered) sensorManager.unregisterListener(ambientTemperatureListener)
+            ambientSensorRegistered = false
+            return
+        }
+        if (ambientSensorRegistered) return
+        val sensor = sensorManager.getDefaultSensor(Sensor.TYPE_AMBIENT_TEMPERATURE) ?: return
+        ambientSensorRegistered = sensorManager.registerListener(
+            ambientTemperatureListener, sensor, SensorManager.SENSOR_DELAY_NORMAL, handler
+        )
+    }
 
     private var lastTtsEvaluationElapsedMs = 0L
     private var requestedIntervalMs = 0L
@@ -98,6 +136,7 @@ class TrackingService : Service(), LocationListener {
                         }
                     }
                     if (!persistSnapshot(values)) return
+                    if (journeyStatusChanged) updateAmbientTemperatureSensor()
                     requestLocationUpdates()
 
                     if (journeyStatusChanged) {
@@ -129,6 +168,7 @@ class TrackingService : Service(), LocationListener {
         locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
         database = JourneyDatabase.get(this)
+        sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         createNotificationChannel()
         initializeTts()
@@ -159,7 +199,7 @@ class TrackingService : Service(), LocationListener {
         }
         if (tracking) return
 
-        mode = selectedMode.coerceIn(0, 7)
+        mode = selectedMode.coerceIn(0, 8)
         activeCustomModeName = customModeName.trim().takeIf { mode == RustJourneyEngine.MODE_OTHER && it.isNotEmpty() }
         startAsForeground(buildNotification(null))
         val result = engine.nativeStart(mode, System.currentTimeMillis(), SystemClock.elapsedRealtime())
@@ -184,12 +224,14 @@ class TrackingService : Service(), LocationListener {
         }
         routeBreakBeforeNextSample = false
         tracking = true
+        updateAmbientTemperatureSensor()
         lastGpsFixElapsedMs = 0L
         lastTtsEvaluationElapsedMs = SystemClock.elapsedRealtime()
         lastTtsAnnouncementElapsedMs = 0L
         TrackingState.setGpsStatus(this, GPS_ACQUIRING)
         engine.nativeSnapshot()?.let {
             if (!persistSnapshot(it)) return
+            updateAmbientTemperatureSensor()
             requestLocationUpdates(force = true)
             updateNotification(it)
         } ?: requestLocationUpdates(force = true)
@@ -211,7 +253,7 @@ class TrackingService : Service(), LocationListener {
         }
 
         startAsForeground(buildNotification(null))
-        mode = journey.mode.coerceIn(0, 7)
+        mode = journey.mode.coerceIn(0, 8)
         activeCustomModeName = journey.customModeName?.takeIf { mode == RustJourneyEngine.MODE_OTHER }
         val restored = engine.nativeRestore(
             mode = mode,
@@ -240,6 +282,7 @@ class TrackingService : Service(), LocationListener {
         journeyId = id
         routeBreakBeforeNextSample = true
         tracking = true
+        updateAmbientTemperatureSensor()
         lastGpsFixElapsedMs = 0L
         lastTtsEvaluationElapsedMs = SystemClock.elapsedRealtime()
         TrackingState.setGpsStatus(this, GPS_ACQUIRING)
@@ -281,6 +324,7 @@ class TrackingService : Service(), LocationListener {
         }
         snapshot?.let {
             if (!persistSnapshot(it)) return
+            updateAmbientTemperatureSensor()
             if (it[0] == 3L) requestLocationUpdates()
             updateNotification(it)
             if (it[0] == 2L || it[0] == 3L) speakPauseAnnouncement(true)
@@ -309,11 +353,12 @@ class TrackingService : Service(), LocationListener {
 
     private fun changeMode(nextMode: Int, customModeName: String) {
         if (!tracking) return
-        val normalized = nextMode.coerceIn(0, 7)
+        val normalized = nextMode.coerceIn(0, 8)
         if (normalized == mode) return
         val modeChangeEpochMs = System.currentTimeMillis()
         if (engine.nativeChangeMode(normalized, modeChangeEpochMs, SystemClock.elapsedRealtime())) {
             mode = normalized
+            updateAmbientTemperatureSensor()
             try {
                 val status = engine.nativeSnapshot()?.getOrNull(0)
                 val segmentType = when (status) {
@@ -355,6 +400,7 @@ class TrackingService : Service(), LocationListener {
         }
         tracking = false
         handler.removeCallbacks(trackingTick)
+        updateAmbientTemperatureSensor()
         releaseTtsFocus()
         tts?.stop()
         engine.nativeReset()
@@ -386,6 +432,7 @@ class TrackingService : Service(), LocationListener {
     private fun stopForStorageFailure() {
         tracking = false
         handler.removeCallbacks(trackingTick)
+        updateAmbientTemperatureSensor()
         stopLocationUpdates()
         requestedIntervalMs = 0L
         lastSamplingAdjustmentElapsedMs = 0L
@@ -545,6 +592,7 @@ class TrackingService : Service(), LocationListener {
             val segmentType = if (nextStatus == 3) "PAUSED_AUTO" else "ACTIVE"
             try {
                 database.switchSegment(journeyId, segmentType, mode, activeCustomModeName, location.time)
+                updateAmbientTemperatureSensor()
             } catch (error: Exception) {
                 Log.e(TAG, "Unable to persist automatic pause/resume segment", error)
                 stopForStorageFailure()
@@ -880,6 +928,8 @@ class TrackingService : Service(), LocationListener {
         // Finish cleanup on the same worker that owns the engine and location callbacks.
         handler.post {
             stopLocationUpdates()
+            if (ambientSensorRegistered) sensorManager.unregisterListener(ambientTemperatureListener)
+            ambientSensorRegistered = false
             if (tracking) {
                 TrackingState.markInterrupted(this)
                 tracking = false

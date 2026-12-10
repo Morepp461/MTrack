@@ -1,6 +1,10 @@
 package id.morepp.mtrack
 
 import android.Manifest
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -38,6 +42,7 @@ import androidx.compose.material.icons.filled.GpsOff
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -92,6 +97,10 @@ import id.morepp.mtrack.widget.MTrackSmallWidgetProvider
 import id.morepp.mtrack.tracking.TrackingService
 import id.morepp.mtrack.tracking.TrackingState
 import id.morepp.mtrack.tracking.TrackingUiState
+import id.morepp.mtrack.tracking.MountainMetrics
+import id.morepp.mtrack.tracking.MountainElevationSummary
+import id.morepp.mtrack.tracking.MountainAltitudeSample
+import id.morepp.mtrack.tracking.MountainSegmentRange
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -100,6 +109,7 @@ import java.io.File
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -430,6 +440,180 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
 }
 
 @Composable
+private fun MountainHistorySummaryPanel(
+    summary: MountainElevationSummary,
+    temperature: id.morepp.mtrack.data.AmbientTemperatureRecord?,
+    language: String,
+    units: String
+) {
+    val fresh = temperature?.let {
+        MountainMetrics.isTemperatureFresh(it.timestampMs, System.currentTimeMillis())
+    } == true
+    GlassPanel(modifier = Modifier.fillMaxWidth(), accentBorder = true) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(tr("RINGKASAN PENDAKIAN", "HIKING SUMMARY", language), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MountainValue(tr("Ketinggian akhir", "Final altitude", language), mountainHeightText(summary.filteredAltitudeMeters, units), Modifier.weight(1f))
+                MountainValue(tr("Minimum", "Minimum", language), mountainHeightText(summary.minimumAltitudeMeters, units), Modifier.weight(1f))
+                MountainValue(tr("Maksimum", "Maximum", language), mountainHeightText(summary.maximumAltitudeMeters, units), Modifier.weight(1f))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MountainValue(tr("Tanjakan", "Ascent", language), if (summary.validSampleCount > 0) mountainHeightText(summary.gainMeters, units) else "—", Modifier.weight(1f))
+                MountainValue(tr("Turunan", "Descent", language), if (summary.validSampleCount > 0) mountainHeightText(summary.lossMeters, units) else "—", Modifier.weight(1f))
+                MountainValue(tr("Laju vertikal", "Vertical speed", language), mountainVerticalSpeedText(summary.verticalSpeedMetersPerHour, units), Modifier.weight(1f))
+            }
+            val temperatureText = when {
+                temperature == null -> tr("Tidak tersedia", "Unavailable", language)
+                !fresh -> formatMountainTemperature(temperature.temperatureCelsius, units) + " · " + tr("Kedaluwarsa", "Stale", language)
+                else -> formatMountainTemperature(temperature.temperatureCelsius, units)
+            }
+            DetailRow(tr("Suhu ambien", "Ambient temperature", language), temperatureText)
+            DetailRow(
+                tr("Sumber suhu", "Temperature source", language),
+                if (temperature == null) "—" else tr("Sensor suhu ambient ponsel", "Phone ambient-temperature sensor", language)
+            )
+            if (temperature != null) {
+                DetailRow(
+                    tr("Diperbarui", "Updated", language),
+                    DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(temperature.timestampMs))
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MountainTelemetryPanel(
+    summary: MountainElevationSummary,
+    temperature: id.morepp.mtrack.data.AmbientTemperatureRecord?,
+    latestFix: id.morepp.mtrack.data.JourneySample?,
+    language: String,
+    units: String
+) {
+    val now = System.currentTimeMillis()
+    val temperatureFresh = temperature?.let {
+        MountainMetrics.isTemperatureFresh(it.timestampMs, now)
+    } == true
+    val temperatureText = when {
+        temperature == null -> tr("Tidak tersedia", "Unavailable", language)
+        !temperatureFresh -> formatMountainTemperature(temperature.temperatureCelsius, units) + " · " + tr("Kedaluwarsa", "Stale", language)
+        else -> formatMountainTemperature(temperature.temperatureCelsius, units)
+    }
+
+    GlassPanel(modifier = Modifier.fillMaxWidth(), accentBorder = true) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(tr("TELEMETRI PENDAKIAN", "MOUNTAIN TELEMETRY", language), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MountainValue(tr("Ketinggian", "Altitude", language), mountainHeightText(summary.filteredAltitudeMeters, units), Modifier.weight(1f))
+                MountainValue(tr("Minimum", "Minimum", language), mountainHeightText(summary.minimumAltitudeMeters, units), Modifier.weight(1f))
+                MountainValue(tr("Maksimum", "Maximum", language), mountainHeightText(summary.maximumAltitudeMeters, units), Modifier.weight(1f))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MountainValue(tr("Total tanjakan", "Elevation gain", language), if (summary.validSampleCount > 0) mountainHeightText(summary.gainMeters, units) else "—", Modifier.weight(1f))
+                MountainValue(tr("Total turunan", "Elevation loss", language), if (summary.validSampleCount > 0) mountainHeightText(summary.lossMeters, units) else "—", Modifier.weight(1f))
+                MountainValue(tr("Laju vertikal", "Vertical speed", language), mountainVerticalSpeedText(summary.verticalSpeedMetersPerHour, units), Modifier.weight(1f))
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(tr("SUHU AMBIEN", "AMBIENT TEMPERATURE", language), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(temperatureText, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Text(
+                        when {
+                            temperature == null -> tr("Sensor ambient tidak tersedia", "Ambient sensor unavailable", language)
+                            !temperatureFresh -> tr("Pembacaan terakhir lebih dari 30 menit", "Last reading is older than 30 minutes", language)
+                            else -> tr("Sensor suhu ambient ponsel", "Phone ambient-temperature sensor", language)
+                        },
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (temperature != null) {
+                        Text(
+                            tr("Diperbarui ", "Updated ", language) +
+                                DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(temperature.timestampMs)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                MountainCompassIndicator(language)
+            }
+            Text(
+                latestFix?.let { "%.5f, %.5f".format(Locale.US, it.latitude, it.longitude) }
+                    ?: tr("Koordinat tidak tersedia", "Coordinates unavailable", language),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                tr("Ketinggian memakai filter akurasi vertikal. Kompas hanya informasi arah, bukan alat navigasi.", "Altitude uses vertical-accuracy filtering. The compass is informational, not a navigation instrument.", language),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+private fun mountainHeightText(meters: Double?, units: String): String = meters?.let {
+    if (units == "imperial") "${(it * 3.28084).roundToInt()} ft" else "${it.roundToInt()} m"
+} ?: "—"
+
+private fun mountainVerticalSpeedText(metersPerHour: Double?, units: String): String = metersPerHour?.let {
+    if (units == "imperial") "${(it * 3.28084).roundToInt()} ft/h" else "${it.roundToInt()} m/h"
+} ?: "—"
+
+private fun formatMountainTemperature(celsius: Double, units: String): String =
+    if (units == "imperial") String.format(Locale.US, "%.1f °F", celsius * 9.0 / 5.0 + 32.0)
+    else String.format(Locale.US, "%.1f °C", celsius)
+
+@Composable
+private fun MountainValue(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+@Composable
+private fun MountainCompassIndicator(language: String) {
+    val context = LocalContext.current
+    var heading by remember { mutableStateOf<Double?>(null) }
+    DisposableEffect(context) {
+        val manager = context.getSystemService(android.content.Context.SENSOR_SERVICE) as SensorManager
+        val sensor = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        if (sensor == null) {
+            heading = null
+            onDispose { }
+        } else {
+            val listener = object : SensorEventListener {
+                override fun onSensorChanged(event: SensorEvent) {
+                    if (event.accuracy < SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM) {
+                        heading = null
+                        return
+                    }
+                    val rotation = FloatArray(9)
+                    val orientation = FloatArray(3)
+                    SensorManager.getRotationMatrixFromVector(rotation, event.values)
+                    SensorManager.getOrientation(rotation, orientation)
+                    heading = ((Math.toDegrees(orientation[0].toDouble()) + 360.0) % 360.0)
+                }
+                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+                    if (accuracy < SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM) heading = null
+                }
+            }
+            val registered = manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+            if (!registered) heading = null
+            onDispose { manager.unregisterListener(listener) }
+        }
+    }
+    val value = heading?.let { degrees ->
+        val directions = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+        directions[((degrees + 22.5) / 45.0).toInt() % 8] + " " + degrees.roundToInt() + "°"
+    } ?: tr("Tidak tersedia", "Unavailable", language)
+    Column(horizontalAlignment = Alignment.End) {
+        Text(tr("KOMPAS", "COMPASS", language), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+@Composable
 private fun HomeScreen(
     ui: TrackingUiState, mode: Int, language: String, db: JourneyDatabase, units: String,
     onMode: (Int, String) -> Unit, onStart: (String, String) -> Unit, onPause: () -> Unit,
@@ -471,6 +655,39 @@ private fun HomeScreen(
                 }
                 lastLoadedSampleId = routeDelta.lastSampleId
             }
+        }
+    }
+
+    var mountainElevation by remember {
+        mutableStateOf(MountainElevationSummary(null, null, null, 0.0, 0.0, null))
+    }
+    var ambientTemperature by remember {
+        mutableStateOf<id.morepp.mtrack.data.AmbientTemperatureRecord?>(null)
+    }
+    var latestMountainFix by remember {
+        mutableStateOf<id.morepp.mtrack.data.JourneySample?>(null)
+    }
+    LaunchedEffect(ui.journeyId, mode, ui.totalMs / 5_000L) {
+        if (ui.journeyId > 0L && mode == 8) {
+            val result = withContext(Dispatchers.IO) {
+                val samples = db.mountainAltitudeSamples(ui.journeyId).map {
+                    MountainAltitudeSample(it.timestampMs, it.altitudeM, it.verticalAccuracyM)
+                }
+                val hikingSegments = db.journeySegments(ui.journeyId)
+                    .filter { it.mode == 8 && it.segmentType == "ACTIVE" }
+                    .map { MountainSegmentRange(it.startedAt, it.endedAt) }
+                val hikingSamples = MountainMetrics.samplesWithinHikingSegments(samples, hikingSegments)
+                val temperature = db.latestAmbientTemperature(ui.journeyId)
+                val latestFix = db.latestSample(ui.journeyId)
+                Triple(MountainMetrics.summarize(hikingSamples), temperature, latestFix)
+            }
+            mountainElevation = result.first
+            ambientTemperature = result.second
+            latestMountainFix = result.third
+        } else {
+            mountainElevation = MountainElevationSummary(null, null, null, 0.0, 0.0, null)
+            ambientTemperature = null
+            latestMountainFix = null
         }
     }
 
@@ -517,68 +734,60 @@ private fun HomeScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(Modifier.height(12.dp))
-                    val labels = modeNames(language)
-                    for (row in 0..1) {
+                    for (row in 0..2) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             for (column in 0..3) {
-                                val index = row * 4 + column
-                                val selected = mode == index
-                                val icon = when (index) {
-                                    0 -> Icons.AutoMirrored.Filled.DirectionsWalk
-                                    1 -> Icons.AutoMirrored.Filled.DirectionsRun
-                                    2 -> Icons.AutoMirrored.Filled.DirectionsBike
-                                    3 -> Icons.Default.TwoWheeler
-                                    4 -> Icons.Default.DirectionsCar
-                                    5 -> Icons.Default.DirectionsBus
-                                    6 -> Icons.Default.Train
-                                    else -> Icons.Default.Explore
-                                }
-                                val shape = RoundedCornerShape(14.dp)
-                                Surface(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(58.dp)
-                                        .clip(shape)
-                                        .clickable { onMode(index, if (index == 7) customModeName else "") },
-                                    shape = shape,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
-                                    },
-                                    border = BorderStroke(
-                                        if (selected) 1.5.dp else 1.dp,
-                                        if (selected) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
-                                    )
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center
+                                val position = row * 4 + column
+                                if (position < transportModeSelectionOrder.size) {
+                                    val index = transportModeSelectionOrder[position]
+                                    val selected = mode == index
+                                    val icon = transportModeIcon(index)
+                                    val shape = RoundedCornerShape(14.dp)
+                                    Surface(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(58.dp)
+                                            .clip(shape)
+                                            .clickable { onMode(index, if (index == 7) customModeName else "") },
+                                        shape = shape,
+                                        color = if (selected) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                        border = BorderStroke(
+                                            if (selected) 1.5.dp else 1.dp,
+                                            if (selected) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                                        )
                                     ) {
-                                        Icon(
-                                            icon,
-                                            contentDescription = labels.getOrElse(index) { "" },
-                                            tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                        Spacer(Modifier.height(3.dp))
-                                        Text(
-                                            labels.getOrElse(index) { "" },
-                                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        Column(
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center
+                                        ) {
+                                            Icon(
+                                                icon,
+                                                contentDescription = modeName(index, language),
+                                                tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.size(22.dp)
+                                            )
+                                            Spacer(Modifier.height(3.dp))
+                                            Text(
+                                                modeName(index, language),
+                                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
+                                } else {
+                                    Spacer(Modifier.weight(1f).height(58.dp))
                                 }
                             }
                         }
-                        if (row == 0) Spacer(Modifier.height(8.dp))
+                        if (row < 2) Spacer(Modifier.height(8.dp))
                     }
 
                     if (mode == 7) {
@@ -668,16 +877,7 @@ private fun HomeScreen(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Icon(
-                            imageVector = when (mode) {
-                                0 -> Icons.AutoMirrored.Filled.DirectionsWalk
-                                1 -> Icons.AutoMirrored.Filled.DirectionsRun
-                                2 -> Icons.AutoMirrored.Filled.DirectionsBike
-                                3 -> Icons.Default.TwoWheeler
-                                4 -> Icons.Default.DirectionsCar
-                                5 -> Icons.Default.DirectionsBus
-                                6 -> Icons.Default.Train
-                                else -> Icons.Default.Explore
-                            },
+                            imageVector = transportModeIcon(mode),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(16.dp)
@@ -839,6 +1039,10 @@ private fun HomeScreen(
                 )
             }
 
+            if (mode == 8) {
+                MountainTelemetryPanel(mountainElevation, ambientTemperature, latestMountainFix, language, units)
+            }
+
             LiveMap(
                 points,
                 ui.status == 1,
@@ -894,50 +1098,45 @@ private fun HomeScreen(
             title = { Text(tr("Ganti Moda Transportasi", "Change Transport Mode", language)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val labels = modeNames(language)
-                    for (row in 0..1) {
+                    for (row in 0..2) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                             for (column in 0..3) {
-                                val index = row * 4 + column
-                                val selected = nextMode == index
-                                val icon = when (index) {
-                                    0 -> Icons.AutoMirrored.Filled.DirectionsWalk
-                                    1 -> Icons.AutoMirrored.Filled.DirectionsRun
-                                    2 -> Icons.AutoMirrored.Filled.DirectionsBike
-                                    3 -> Icons.Default.TwoWheeler
-                                    4 -> Icons.Default.DirectionsCar
-                                    5 -> Icons.Default.DirectionsBus
-                                    6 -> Icons.Default.Train
-                                    else -> Icons.Default.Explore
-                                }
-                                val shape = RoundedCornerShape(12.dp)
-                                Surface(
-                                    modifier = Modifier.weight(1f).height(62.dp).clickable {
-                                        nextMode = index
-                                        if (index != 7) nextCustomModeName = ""
-                                    },
-                                    shape = shape,
-                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                                    border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
-                                ) {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                val position = row * 4 + column
+                                if (position < transportModeSelectionOrder.size) {
+                                    val index = transportModeSelectionOrder[position]
+                                    val selected = nextMode == index
+                                    val icon = transportModeIcon(index)
+                                    val shape = RoundedCornerShape(12.dp)
+                                    Surface(
+                                        modifier = Modifier.weight(1f).height(62.dp).clickable {
+                                            nextMode = index
+                                            if (index != 7) nextCustomModeName = ""
+                                        },
+                                        shape = shape,
+                                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                        border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
                                     ) {
-                                        Icon(
-                                            icon,
-                                            contentDescription = labels.getOrElse(index) { "" },
-                                            tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Text(
-                                            labels.getOrElse(index) { "" },
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                                        ) {
+                                            Icon(
+                                                icon,
+                                                contentDescription = modeName(index, language),
+                                                tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            Text(
+                                                modeName(index, language),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
+                                } else {
+                                    Spacer(Modifier.weight(1f).height(62.dp))
                                 }
                             }
                         }
@@ -1741,16 +1940,38 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
         var detailRoutePoints by remember(row.id) { mutableStateOf<List<RoutePoint>>(emptyList()) }
         var detailSegments by remember(row.id) { mutableStateOf<List<id.morepp.mtrack.data.JourneySegmentRecord>>(emptyList()) }
         var detailSamples by remember(row.id) { mutableStateOf<List<id.morepp.mtrack.data.JourneySample>>(emptyList()) }
+        var mountainHistorySummary by remember(row.id) {
+            mutableStateOf(MountainElevationSummary(null, null, null, 0.0, 0.0, null))
+        }
+        var mountainHistoryTemperature by remember(row.id) {
+            mutableStateOf<id.morepp.mtrack.data.AmbientTemperatureRecord?>(null)
+        }
         LaunchedEffect(row.id) {
             val detail = withContext(Dispatchers.IO) {
-                Triple(db.routePoints(row.id), db.journeySegments(row.id), db.exportSamples(row.id))
+                val route = db.routePoints(row.id)
+                val segments = db.journeySegments(row.id)
+                val samples = db.exportSamples(row.id)
+                val mountainSamples = db.mountainAltitudeSamples(row.id).map {
+                    MountainAltitudeSample(it.timestampMs, it.altitudeM, it.verticalAccuracyM)
+                }
+                val hikingSegments = segments
+                    .filter { it.mode == 8 && it.segmentType == "ACTIVE" }
+                    .map { MountainSegmentRange(it.startedAt, it.endedAt) }
+                val mountainSummary = MountainMetrics.summarize(
+                    MountainMetrics.samplesWithinHikingSegments(mountainSamples, hikingSegments)
+                )
+                val temperature = db.latestAmbientTemperature(row.id)
+                Triple(Triple(route, segments, samples), mountainSummary, temperature)
             }
-            detailRoutePoints = detail.first
-            detailSegments = detail.second
-            detailSamples = detail.third
+            detailRoutePoints = detail.first.first
+            detailSegments = detail.first.second
+            detailSamples = detail.first.third
+            mountainHistorySummary = detail.second
+            mountainHistoryTemperature = detail.third
         }
 
         val validSamples = detailSamples.filter { it.validationStatus == "accepted" || it.validationStatus == "imported" }
+        val hasHikingSegment = detailSegments.any { it.mode == 8 }
         val speedUnit = if (units == "imperial") "mph" else "km/h"
         val elevationUnit = if (units == "imperial") "ft" else "m"
         val speedPoints = validSamples.mapNotNull { sample ->
@@ -1834,6 +2055,10 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
                     ) {
                         LiveMap(detailRoutePoints, false, language, Modifier.fillMaxWidth().height(230.dp))
 
+                        if (hasHikingSegment) {
+                            MountainHistorySummaryPanel(mountainHistorySummary, mountainHistoryTemperature, language, units)
+                        }
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1887,22 +2112,31 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
                                 unit = totalAverageParts?.getOrNull(1) ?: speedUnit
                             )
                         }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Metric(
-                                tr("Total tanjakan", "Elevation gain", language),
-                                elevationParts?.getOrNull(0) ?: "—",
-                                Modifier.weight(1f),
-                                unit = elevationParts?.getOrNull(1) ?: elevationUnit
-                            )
+                        if (hasHikingSegment) {
                             Metric(
                                 tr("Estimasi kalori", "Calories estimate", language),
                                 row.caloriesEstimate?.let { "%.0f".format(Locale.US, it) } ?: "—",
-                                Modifier.weight(1f),
+                                Modifier.fillMaxWidth(),
                                 unit = "kcal"
                             )
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Metric(
+                                    tr("Total tanjakan", "Elevation gain", language),
+                                    elevationParts?.getOrNull(0) ?: "—",
+                                    Modifier.weight(1f),
+                                    unit = elevationParts?.getOrNull(1) ?: elevationUnit
+                                )
+                                Metric(
+                                    tr("Estimasi kalori", "Calories estimate", language),
+                                    row.caloriesEstimate?.let { "%.0f".format(Locale.US, it) } ?: "—",
+                                    Modifier.weight(1f),
+                                    unit = "kcal"
+                                )
+                            }
                         }
                         Text(
                             tr(
@@ -2642,11 +2876,13 @@ private fun SettingSwitch(label: String, checked: Boolean, onCheckedChange: (Boo
     }
 }
 
-private fun modeNames(language: String) = if (isEnglish(language))
-    listOf("Walking", "Running", "Bicycle", "Motorcycle", "Car", "Bus", "Train", "Other")
-else listOf("Jalan kaki", "Lari", "Sepeda", "Sepeda motor", "Mobil", "Bus", "Kereta", "Lainnya")
+private val transportModeSelectionOrder = listOf(0, 1, 2, 3, 4, 5, 8, 6, 7)
 
-private fun modeName(mode: Int, language: String) = modeNames(language).getOrElse(mode) { modeNames(language).last() }
+private fun modeNames(language: String) = if (isEnglish(language))
+    listOf("Walking", "Running", "Bicycle", "Motorcycle", "Car", "Bus", "Train", "Other", "Hiking")
+else listOf("Jalan kaki", "Lari", "Sepeda", "Sepeda motor", "Mobil", "Bus", "Kereta", "Lainnya", "Mendaki")
+
+private fun modeName(mode: Int, language: String) = modeNames(language).getOrElse(mode) { modeNames(language)[7] }
 
 private fun transportModeIcon(mode: Int) = when (mode) {
     0 -> Icons.AutoMirrored.Filled.DirectionsWalk
@@ -2656,6 +2892,7 @@ private fun transportModeIcon(mode: Int) = when (mode) {
     4 -> Icons.Default.DirectionsCar
     5 -> Icons.Default.DirectionsBus
     6 -> Icons.Default.Train
+    8 -> Icons.Default.Terrain
     else -> Icons.Default.Explore
 }
 private fun downsampleSamples(

@@ -25,6 +25,7 @@ fn mode_from_int(value: jint) -> TransportMode {
         4 => TransportMode::Car,
         5 => TransportMode::Bus,
         6 => TransportMode::Train,
+        8 => TransportMode::Hiking,
         _ => TransportMode::Other,
     }
 }
@@ -368,5 +369,18 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeRe
 ) {
     if let Ok(mut guard) = engine().lock() {
         *guard = None;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stable_hiking_mode_id_maps_to_hiking_without_shifting_other_modes() {
+        assert_eq!(mode_from_int(6), TransportMode::Train);
+        assert_eq!(mode_from_int(7), TransportMode::Other);
+        assert_eq!(mode_from_int(8), TransportMode::Hiking);
+        assert_eq!(mode_from_int(99), TransportMode::Other);
     }
 }

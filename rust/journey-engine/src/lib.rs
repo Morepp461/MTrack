@@ -19,6 +19,7 @@ pub enum TransportMode {
     Bus,
     Train,
     Other,
+    Hiking,
 }
 
 impl From<TransportMode> for GpsTransportMode {
@@ -32,6 +33,7 @@ impl From<TransportMode> for GpsTransportMode {
             TransportMode::Bus => Self::Bus,
             TransportMode::Train => Self::Train,
             TransportMode::Other => Self::Other,
+            TransportMode::Hiking => Self::Hiking,
         }
     }
 }
@@ -988,5 +990,18 @@ mod tests {
             .unwrap();
         assert_eq!(update.snapshot.total_distance_m, 0.0);
         assert_eq!(update.snapshot.rejected_samples, 1);
+    }
+    #[test]
+    fn hiking_mode_is_retained_in_journey_and_mode_segments() {
+        let mut engine =
+            JourneyEngine::start(config(), TransportMode::Walking, 10_000, 100).unwrap();
+        engine
+            .change_transport_mode(TransportMode::Hiking, 20_000, 10_100)
+            .unwrap();
+        assert_eq!(engine.snapshot().transport_mode, TransportMode::Hiking);
+        assert_eq!(
+            engine.segments().last().unwrap().mode,
+            TransportMode::Hiking
+        );
     }
 }

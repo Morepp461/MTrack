@@ -453,9 +453,57 @@ class JourneyDatabaseInstrumentedTest {
             assertEquals(0L, sample.elapsedRealtimeMs)
             assertTrue(!sample.routeBreakBefore)
             assertTrue(sample.sampleId > 0L)
+            val ambientTableExists = upgraded.readableDatabase.rawQuery(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name='ambient_temperature_samples'",
+                null
+            ).use { it.moveToFirst() }
+            assertTrue(ambientTableExists)
+            val algorithmColumnExists = upgraded.readableDatabase.rawQuery("PRAGMA table_info(journeys)", null).use { cursor ->
+                var found = false
+                while (cursor.moveToNext()) if (cursor.getString(1) == "elevation_algorithm_version") found = true
+                found
+            }
+            assertTrue(algorithmColumnExists)
         } finally {
             context.deleteDatabase("mtrack.db")
         }
+    }
+
+    @Test
+    fun hikingJourneyStoresAlgorithmVersionAndAmbientReadingsWithSource() {
+        val id = database.createJourney(mode = 8, name = "Mountain walk")
+        database.appendAmbientTemperature(id, 1_800_000_000_000L, 18.5)
+        database.appendAmbientTemperature(id, 1_800_000_060_000L, 18.7)
+        val reading = database.latestAmbientTemperature(id)
+        val algorithmVersion = database.readableDatabase.rawQuery(
+            "SELECT elevation_algorithm_version FROM journeys WHERE id=?",
+            arrayOf(id.toString())
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else -1 }
+
+        assertEquals(1, algorithmVersion)
+        assertEquals(18.5, reading!!.temperatureCelsius, 0.001)
+        assertEquals("PHONE_AMBIENT_SENSOR", reading.source)
+        assertEquals(1_800_000_000_000L, reading.timestampMs)
+        database.deleteJourney(id)
+        assertEquals(null, database.latestAmbientTemperature(id))
+    }
+
+    @Test
+    fun mountainAltitudeQueryUsesOnlyAcceptedSamplesAndRetainsVerticalAccuracy() {
+        val id = database.createJourney(mode = 8)
+        database.appendLocation(
+            id, -7.95, 112.62, 1_800_000_000_000L, 4f, 450.0, null, null,
+            elapsedRealtimeMs = 1_000L, verticalAccuracyM = 5f
+        )
+        database.appendLocation(
+            id, -7.951, 112.621, 1_800_000_005_000L, 4f, 999.0, null, null,
+            elapsedRealtimeMs = 6_000L, verticalAccuracyM = 80f,
+            validationStatus = "rejected", rejectionReason = "gps_filter_rejected"
+        )
+        val samples = database.mountainAltitudeSamples(id)
+        assertEquals(1, samples.size)
+        assertEquals(450.0, samples.single().altitudeM, 0.001)
+        assertEquals(5f, samples.single().verticalAccuracyM!!)
     }
 
 }
