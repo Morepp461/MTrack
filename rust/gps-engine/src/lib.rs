@@ -18,6 +18,7 @@ pub enum TransportMode {
     Bus,
     Train,
     Other,
+    Hiking,
 }
 
 impl TransportMode {
@@ -31,6 +32,7 @@ impl TransportMode {
             Self::Bus => 160.0,
             Self::Train => 380.0,
             Self::Other => 350.0,
+            Self::Hiking => 18.0,
         }
     }
 
@@ -42,6 +44,7 @@ impl TransportMode {
             Self::Motorcycle | Self::Car | Self::Bus => 3.2,
             Self::Train => 3.5,
             Self::Other => 2.5,
+            Self::Hiking => 1.0,
         }
     }
 
@@ -53,6 +56,7 @@ impl TransportMode {
             Self::Motorcycle | Self::Car | Self::Bus => 5.0,
             Self::Train => 6.0,
             Self::Other => 4.0,
+            Self::Hiking => 2.5,
         }
     }
 }
