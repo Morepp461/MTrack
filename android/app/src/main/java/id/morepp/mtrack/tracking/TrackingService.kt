@@ -72,8 +72,11 @@ class TrackingService : Service(), LocationListener {
                 event.sensor.type != Sensor.TYPE_AMBIENT_TEMPERATURE
             ) return
             val temperature = event.values.firstOrNull()?.toDouble() ?: return
+            val receivedAtMs = System.currentTimeMillis()
+            val sensorAgeMs = ((SystemClock.elapsedRealtimeNanos() - event.timestamp).coerceAtLeast(0L)) / 1_000_000L
+            val measuredAtMs = receivedAtMs - sensorAgeMs
             runCatching {
-                database.appendAmbientTemperature(journeyId, System.currentTimeMillis(), temperature)
+                database.appendAmbientTemperature(journeyId, measuredAtMs, temperature)
             }.onFailure { Log.w(TAG, "Unable to persist ambient temperature sample", it) }
         }
 
