@@ -372,7 +372,6 @@ pub extern "system" fn Java_id_morepp_mtrack_tracking_RustJourneyEngine_nativeRe
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
