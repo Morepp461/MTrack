@@ -547,6 +547,62 @@ class JourneyDatabase internal constructor(context: Context) :
             )
         }
 
+    fun mountainAltitudeSamples(journeyId: Long, limit: Int = 5_000): List<MountainAltitudeRecord> {
+        val samples = mutableListOf<MountainAltitudeRecord>()
+        readableDatabase.rawQuery(
+            """SELECT timestamp_ms, altitude_m, vertical_accuracy_m FROM location_samples
+               WHERE journey_id=? AND validation_status='accepted' AND altitude_m IS NOT NULL
+               ORDER BY id DESC LIMIT ?""".trimIndent(),
+            arrayOf(journeyId.toString(), limit.coerceIn(1, 10_000).toString())
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                samples += MountainAltitudeRecord(
+                    timestampMs = cursor.getLong(0),
+                    altitudeM = cursor.getDouble(1),
+                    verticalAccuracyM = if (cursor.isNull(2)) null else cursor.getFloat(2)
+                )
+            }
+        }
+        return samples.asReversed()
+    }
+
+    fun appendAmbientTemperature(
+        journeyId: Long,
+        timestampMs: Long,
+        temperatureCelsius: Double,
+        source: String = "PHONE_AMBIENT_SENSOR"
+    ) {
+        if (!temperatureCelsius.isFinite() || temperatureCelsius !in -80.0..80.0 || timestampMs <= 0L) return
+        val db = writableDatabase
+        val previous = db.rawQuery(
+            "SELECT timestamp_ms, temperature_celsius FROM ambient_temperature_samples WHERE journey_id=? ORDER BY id DESC LIMIT 1",
+            arrayOf(journeyId.toString())
+        ).use { cursor ->
+            if (cursor.moveToFirst()) cursor.getLong(0) to cursor.getDouble(1) else null
+        }
+        if (previous != null && timestampMs - previous.first in 0 until 5 * 60_000L &&
+            kotlin.math.abs(temperatureCelsius - previous.second) < 1.0
+        ) return
+        db.insertOrThrow("ambient_temperature_samples", null, ContentValues().apply {
+            put("journey_id", journeyId)
+            put("timestamp_ms", timestampMs)
+            put("temperature_celsius", temperatureCelsius)
+            put("source", source)
+        })
+    }
+
+    fun latestAmbientTemperature(journeyId: Long): AmbientTemperatureRecord? =
+        readableDatabase.rawQuery(
+            "SELECT timestamp_ms, temperature_celsius, source FROM ambient_temperature_samples WHERE journey_id=? ORDER BY id DESC LIMIT 1",
+            arrayOf(journeyId.toString())
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) null else AmbientTemperatureRecord(
+                timestampMs = cursor.getLong(0),
+                temperatureCelsius = cursor.getDouble(1),
+                source = cursor.getString(2)
+            )
+        }
+
     fun latestSample(journeyId: Long): JourneySample? {
         readableDatabase.rawQuery(
             """SELECT latitude,longitude,timestamp_ms,elapsed_realtime_ms,accuracy_m,
