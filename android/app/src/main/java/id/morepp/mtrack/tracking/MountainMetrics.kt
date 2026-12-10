@@ -1,0 +1,87 @@
+package id.morepp.mtrack.tracking
+
+import kotlin.math.abs
+
+data class MountainAltitudeSample(
+    val timestampMs: Long,
+    val altitudeMeters: Double?,
+    val verticalAccuracyMeters: Float?
+)
+
+data class MountainElevationSummary(
+    val filteredAltitudeMeters: Double?,
+    val minimumAltitudeMeters: Double?,
+    val maximumAltitudeMeters: Double?,
+    val gainMeters: Double,
+    val lossMeters: Double,
+    val verticalSpeedMetersPerHour: Double?
+)
+
+object MountainMetrics {
+    const val MAX_VERTICAL_ACCURACY_METERS = 20f
+    const val NEW_SAMPLE_WEIGHT = 0.35
+    const val ELEVATION_DEADBAND_METERS = 2.5
+    const val ALGORITHM_VERSION = 1
+
+    /**
+     * Keeps raw GPS samples untouched and derives a separate filtered elevation series.
+     * The parameters mirror the original Smart GPS Tracker MountainMetrics implementation.
+     */
+    fun summarize(
+        samples: List<MountainAltitudeSample>,
+        maxVerticalAccuracyMeters: Float = MAX_VERTICAL_ACCURACY_METERS,
+        deadbandMeters: Double = ELEVATION_DEADBAND_METERS
+    ): MountainElevationSummary {
+        val usable = samples.asSequence()
+            .filter { it.timestampMs >= 0L }
+            .filter { it.altitudeMeters?.isFinite() == true }
+            .filter {
+                val accuracy = it.verticalAccuracyMeters
+                accuracy == null || (accuracy.isFinite() && accuracy >= 0f && accuracy <= maxVerticalAccuracyMeters)
+            }
+            .sortedBy { it.timestampMs }
+            .distinctBy { it.timestampMs }
+            .toList()
+
+        if (usable.isEmpty()) return MountainElevationSummary(null, null, null, 0.0, 0.0, null)
+
+        var filtered = usable.first().altitudeMeters!!
+        var anchor = filtered
+        var gain = 0.0
+        var loss = 0.0
+        var latestMeaningfulDelta: Double? = null
+        var latestMeaningfulSeconds = 0.0
+        val filteredValues = mutableListOf(filtered)
+
+        usable.drop(1).forEachIndexed { index, sample ->
+            val previousSample = usable[index]
+            val rawAltitude = sample.altitudeMeters!!
+            val previousFiltered = filtered
+            filtered += (rawAltitude - filtered) * NEW_SAMPLE_WEIGHT
+            val deltaFromAnchor = filtered - anchor
+
+            if (abs(deltaFromAnchor) >= deadbandMeters) {
+                if (deltaFromAnchor > 0.0) gain += deltaFromAnchor else loss += -deltaFromAnchor
+                anchor = filtered
+                latestMeaningfulDelta = filtered - previousFiltered
+                latestMeaningfulSeconds = ((sample.timestampMs - previousSample.timestampMs) / 1_000.0)
+                    .coerceAtLeast(0.0)
+            }
+            filteredValues += filtered
+        }
+
+        val verticalSpeed = latestMeaningfulDelta
+            ?.takeIf { latestMeaningfulSeconds > 0.0 }
+            ?.let { it / latestMeaningfulSeconds * 3_600.0 }
+            ?.takeIf { it.isFinite() }
+
+        return MountainElevationSummary(
+            filteredAltitudeMeters = filtered,
+            minimumAltitudeMeters = filteredValues.minOrNull(),
+            maximumAltitudeMeters = filteredValues.maxOrNull(),
+            gainMeters = gain,
+            lossMeters = loss,
+            verticalSpeedMetersPerHour = verticalSpeed
+        )
+    }
+}
