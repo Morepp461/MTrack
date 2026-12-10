@@ -159,7 +159,7 @@ class TrackingService : Service(), LocationListener {
         }
         if (tracking) return
 
-        mode = selectedMode.coerceIn(0, 7)
+        mode = selectedMode.coerceIn(0, 8)
         activeCustomModeName = customModeName.trim().takeIf { mode == RustJourneyEngine.MODE_OTHER && it.isNotEmpty() }
         startAsForeground(buildNotification(null))
         val result = engine.nativeStart(mode, System.currentTimeMillis(), SystemClock.elapsedRealtime())
@@ -211,7 +211,7 @@ class TrackingService : Service(), LocationListener {
         }
 
         startAsForeground(buildNotification(null))
-        mode = journey.mode.coerceIn(0, 7)
+        mode = journey.mode.coerceIn(0, 8)
         activeCustomModeName = journey.customModeName?.takeIf { mode == RustJourneyEngine.MODE_OTHER }
         val restored = engine.nativeRestore(
             mode = mode,
@@ -309,7 +309,7 @@ class TrackingService : Service(), LocationListener {
 
     private fun changeMode(nextMode: Int, customModeName: String) {
         if (!tracking) return
-        val normalized = nextMode.coerceIn(0, 7)
+        val normalized = nextMode.coerceIn(0, 8)
         if (normalized == mode) return
         val modeChangeEpochMs = System.currentTimeMillis()
         if (engine.nativeChangeMode(normalized, modeChangeEpochMs, SystemClock.elapsedRealtime())) {
