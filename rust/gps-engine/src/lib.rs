@@ -560,7 +560,7 @@ mod tests {
     #[test]
     fn hiking_uses_original_lower_movement_and_displacement_thresholds() {
         let mut previous = sample(0.0, 0.0, 1_000);
-        let mut current = sample(0.0, 0.000_024_3, 6_000);
+        let mut current = sample(0.0, 0.000_024_3, 7_000);
         previous.horizontal_accuracy_m = Some(2.0);
         current.horizontal_accuracy_m = Some(2.0);
         let mut hiking_filter = GpsFilter::default();
