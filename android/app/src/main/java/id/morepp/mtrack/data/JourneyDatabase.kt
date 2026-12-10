@@ -493,13 +493,13 @@ class JourneyDatabase internal constructor(context: Context) :
             .takeIf { it.isFinite() && it > 0.0 }
     }
 
-    fun mountainAltitudeSamples(journeyId: Long, limit: Int = 5_000): List<MountainAltitudeRecord> {
+    fun mountainAltitudeSamples(journeyId: Long): List<MountainAltitudeRecord> {
         val samples = mutableListOf<MountainAltitudeRecord>()
         readableDatabase.rawQuery(
             """SELECT timestamp_ms, altitude_m, vertical_accuracy_m FROM location_samples
                WHERE journey_id=? AND validation_status='accepted' AND altitude_m IS NOT NULL
-               ORDER BY id DESC LIMIT ?""".trimIndent(),
-            arrayOf(journeyId.toString(), limit.coerceIn(1, 10_000).toString())
+               ORDER BY id ASC""".trimIndent(),
+            arrayOf(journeyId.toString())
         ).use { cursor ->
             while (cursor.moveToNext()) {
                 samples += MountainAltitudeRecord(
@@ -509,7 +509,7 @@ class JourneyDatabase internal constructor(context: Context) :
                 )
             }
         }
-        return samples.asReversed()
+        return samples
     }
 
     fun appendAmbientTemperature(
