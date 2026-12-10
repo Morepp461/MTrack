@@ -475,7 +475,12 @@ class JourneyDatabaseInstrumentedTest {
         database.appendAmbientTemperature(id, 1_800_000_000_000L, 18.5)
         database.appendAmbientTemperature(id, 1_800_000_060_000L, 18.7)
         val reading = database.latestAmbientTemperature(id)
+        val algorithmVersion = database.readableDatabase.rawQuery(
+            "SELECT elevation_algorithm_version FROM journeys WHERE id=?",
+            arrayOf(id.toString())
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else -1 }
 
+        assertEquals(1, algorithmVersion)
         assertEquals(18.5, reading!!.temperatureCelsius, 0.001)
         assertEquals("PHONE_AMBIENT_SENSOR", reading.source)
         assertEquals(1_800_000_000_000L, reading.timestampMs)
