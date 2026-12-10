@@ -25,6 +25,19 @@ object MountainMetrics {
     const val NEW_SAMPLE_WEIGHT = 0.35
     const val ELEVATION_DEADBAND_METERS = 2.5
     const val ALGORITHM_VERSION = 1
+    const val TEMPERATURE_MAX_AGE_MS = 30 * 60_000L
+    const val TEMPERATURE_FUTURE_TOLERANCE_MS = 5 * 60_000L
+
+    fun isTemperatureFresh(
+        measuredAtMs: Long,
+        nowMs: Long,
+        maxAgeMs: Long = TEMPERATURE_MAX_AGE_MS,
+        futureToleranceMs: Long = TEMPERATURE_FUTURE_TOLERANCE_MS
+    ): Boolean {
+        if (measuredAtMs <= 0L || nowMs <= 0L || maxAgeMs < 0L || futureToleranceMs < 0L) return false
+        val ageMs = nowMs - measuredAtMs
+        return ageMs in -futureToleranceMs..maxAgeMs
+    }
 
     fun samplesWithinHikingSegments(
         samples: List<MountainAltitudeSample>,
