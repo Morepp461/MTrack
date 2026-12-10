@@ -130,4 +130,14 @@ class MountainMetricsTest {
         assertEquals(emptyList<MountainAltitudeSample>(), MountainMetrics.samplesWithinHikingSegments(samples, emptyList()))
     }
 
+    @Test
+    fun ambientTemperatureFreshnessHonorsAgeAndClockSkewLimits() {
+        val now = 1_800_000_000_000L
+        assertEquals(true, MountainMetrics.isTemperatureFresh(now - 30 * 60_000L, now))
+        assertEquals(true, MountainMetrics.isTemperatureFresh(now + 5 * 60_000L, now))
+        assertEquals(false, MountainMetrics.isTemperatureFresh(now - 30 * 60_000L - 1L, now))
+        assertEquals(false, MountainMetrics.isTemperatureFresh(now + 5 * 60_000L + 1L, now))
+        assertEquals(false, MountainMetrics.isTemperatureFresh(0L, now))
+    }
+
 }
