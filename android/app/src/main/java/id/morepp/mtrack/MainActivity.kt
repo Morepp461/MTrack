@@ -1936,6 +1936,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
         }
 
         val validSamples = detailSamples.filter { it.validationStatus == "accepted" || it.validationStatus == "imported" }
+        val hasHikingSegment = detailSegments.any { it.mode == 8 }
         val speedUnit = if (units == "imperial") "mph" else "km/h"
         val elevationUnit = if (units == "imperial") "ft" else "m"
         val speedPoints = validSamples.mapNotNull { sample ->
@@ -2019,7 +2020,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
                     ) {
                         LiveMap(detailRoutePoints, false, language, Modifier.fillMaxWidth().height(230.dp))
 
-                        if (detailSegments.any { it.mode == 8 }) {
+                        if (hasHikingSegment) {
                             MountainHistorySummaryPanel(mountainHistorySummary, mountainHistoryTemperature, language)
                         }
 
@@ -2076,22 +2077,31 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
                                 unit = totalAverageParts?.getOrNull(1) ?: speedUnit
                             )
                         }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Metric(
-                                tr("Total tanjakan", "Elevation gain", language),
-                                elevationParts?.getOrNull(0) ?: "—",
-                                Modifier.weight(1f),
-                                unit = elevationParts?.getOrNull(1) ?: elevationUnit
-                            )
+                        if (hasHikingSegment) {
                             Metric(
                                 tr("Estimasi kalori", "Calories estimate", language),
                                 row.caloriesEstimate?.let { "%.0f".format(Locale.US, it) } ?: "—",
-                                Modifier.weight(1f),
+                                Modifier.fillMaxWidth(),
                                 unit = "kcal"
                             )
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Metric(
+                                    tr("Total tanjakan", "Elevation gain", language),
+                                    elevationParts?.getOrNull(0) ?: "—",
+                                    Modifier.weight(1f),
+                                    unit = elevationParts?.getOrNull(1) ?: elevationUnit
+                                )
+                                Metric(
+                                    tr("Estimasi kalori", "Calories estimate", language),
+                                    row.caloriesEstimate?.let { "%.0f".format(Locale.US, it) } ?: "—",
+                                    Modifier.weight(1f),
+                                    unit = "kcal"
+                                )
+                            }
                         }
                         Text(
                             tr(
