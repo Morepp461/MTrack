@@ -446,8 +446,9 @@ private fun MountainHistorySummaryPanel(
     language: String,
     units: String
 ) {
-    val temperatureAgeMs = temperature?.let { System.currentTimeMillis() - it.timestampMs }
-    val fresh = temperatureAgeMs != null && temperatureAgeMs in -5 * 60_000L..30 * 60_000L
+    val fresh = temperature?.let {
+        MountainMetrics.isTemperatureFresh(it.timestampMs, System.currentTimeMillis())
+    } == true
     GlassPanel(modifier = Modifier.fillMaxWidth(), accentBorder = true) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(tr("RINGKASAN PENDAKIAN", "HIKING SUMMARY", language), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
@@ -490,8 +491,9 @@ private fun MountainTelemetryPanel(
     units: String
 ) {
     val now = System.currentTimeMillis()
-    val temperatureAge = temperature?.let { now - it.timestampMs }
-    val temperatureFresh = temperatureAge != null && temperatureAge in -5 * 60_000L..30 * 60_000L
+    val temperatureFresh = temperature?.let {
+        MountainMetrics.isTemperatureFresh(it.timestampMs, now)
+    } == true
     val temperatureText = when {
         temperature == null -> tr("Tidak tersedia", "Unavailable", language)
         !temperatureFresh -> formatMountainTemperature(temperature.temperatureCelsius, units) + " · " + tr("Kedaluwarsa", "Stale", language)
