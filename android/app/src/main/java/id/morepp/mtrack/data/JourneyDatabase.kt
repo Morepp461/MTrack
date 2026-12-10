@@ -248,6 +248,7 @@ class JourneyDatabase internal constructor(context: Context) :
                 ContentValues().apply {
                     put("mode", mode)
                     put("custom_mode_name", customModeName?.trim()?.take(50)?.takeIf { mode == 7 && it.isNotBlank() })
+                    if (mode == 8) put("elevation_algorithm_version", 1)
                 },
                 "id = ?",
                 arrayOf(journeyId.toString())
