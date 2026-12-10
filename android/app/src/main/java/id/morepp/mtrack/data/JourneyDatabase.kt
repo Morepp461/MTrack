@@ -92,7 +92,11 @@ class JourneyDatabase internal constructor(context: Context) :
         db.execSQL("CREATE INDEX idx_samples_journey_time ON location_samples(journey_id, timestamp_ms)")
         db.execSQL("CREATE INDEX idx_samples_journey_elapsed ON location_samples(journey_id, elapsed_realtime_ms)")
         db.execSQL("CREATE INDEX idx_samples_journey_id ON location_samples(journey_id, id)")
-        db.execSQL(\"\"\"CREATE TABLE ambient_temperature_samples (\n            id INTEGER PRIMARY KEY AUTOINCREMENT, journey_id INTEGER NOT NULL, timestamp_ms INTEGER NOT NULL,\n            temperature_celsius REAL NOT NULL, source TEXT NOT NULL, source_device TEXT, accuracy_celsius REAL,\n            FOREIGN KEY(journey_id) REFERENCES journeys(id) ON DELETE CASCADE\n        )\"\"\".trimIndent())
+        db.execSQL("""CREATE TABLE ambient_temperature_samples (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, journey_id INTEGER NOT NULL, timestamp_ms INTEGER NOT NULL,
+            temperature_celsius REAL NOT NULL, source TEXT NOT NULL, source_device TEXT, accuracy_celsius REAL,
+            FOREIGN KEY(journey_id) REFERENCES journeys(id) ON DELETE CASCADE
+        )""".trimIndent())
         db.execSQL("CREATE INDEX idx_ambient_journey_time ON ambient_temperature_samples(journey_id, timestamp_ms)")
         db.execSQL("""CREATE TABLE journey_segments (
             id INTEGER PRIMARY KEY AUTOINCREMENT, journey_id INTEGER NOT NULL,
@@ -140,8 +144,11 @@ class JourneyDatabase internal constructor(context: Context) :
             db.execSQL("ALTER TABLE journey_segments ADD COLUMN segment_type TEXT NOT NULL DEFAULT 'ACTIVE'")
         }
         if (oldVersion < 8) {
-            db.execSQL("ALTER TABLE journeys ADD COLUMN elevation_algorithm_version INTEGER")
-            db.execSQL(\"\"\"CREATE TABLE ambient_temperature_samples (\n                id INTEGER PRIMARY KEY AUTOINCREMENT, journey_id INTEGER NOT NULL, timestamp_ms INTEGER NOT NULL,\n                temperature_celsius REAL NOT NULL, source TEXT NOT NULL, source_device TEXT, accuracy_celsius REAL,\n                FOREIGN KEY(journey_id) REFERENCES journeys(id) ON DELETE CASCADE\n            )\"\"\".trimIndent())
+            db.execSQL("""CREATE TABLE ambient_temperature_samples (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, journey_id INTEGER NOT NULL, timestamp_ms INTEGER NOT NULL,
+            temperature_celsius REAL NOT NULL, source TEXT NOT NULL, source_device TEXT, accuracy_celsius REAL,
+            FOREIGN KEY(journey_id) REFERENCES journeys(id) ON DELETE CASCADE
+        )""".trimIndent())
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_ambient_journey_time ON ambient_temperature_samples(journey_id, timestamp_ms)")
         }
     }
