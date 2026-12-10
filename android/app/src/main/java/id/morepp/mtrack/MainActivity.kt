@@ -1924,15 +1924,15 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
                 val samples = db.exportSamples(row.id)
                 val mountainSamples = db.mountainAltitudeSamples(row.id)
                 val temperature = db.latestAmbientTemperature(row.id)
-                Triple(route, segments, samples) to (mountainSamples to temperature)
+                Triple(Triple(route, segments, samples), mountainSamples, temperature)
             }
             detailRoutePoints = detail.first.first
             detailSegments = detail.first.second
             detailSamples = detail.first.third
-            mountainHistorySummary = MountainMetrics.summarize(detail.second.first.map {
+            mountainHistorySummary = MountainMetrics.summarize(detail.second.map {
                 MountainAltitudeSample(it.timestampMs, it.altitudeM, it.verticalAccuracyM)
             })
-            mountainHistoryTemperature = detail.second.second
+            mountainHistoryTemperature = detail.third
         }
 
         val validSamples = detailSamples.filter { it.validationStatus == "accepted" || it.validationStatus == "imported" }
