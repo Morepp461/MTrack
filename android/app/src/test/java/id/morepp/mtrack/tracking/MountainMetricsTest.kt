@@ -104,4 +104,28 @@ class MountainMetricsTest {
         ))
         assertNull(result.filteredAltitudeMeters)
     }
+    @Test
+    fun onlySamplesInsideActiveHikingSegmentsContributeToMountainSummary() {
+        val samples = listOf(
+            MountainAltitudeSample(1_000, 100.0, 2f),
+            MountainAltitudeSample(2_000, 120.0, 2f),
+            MountainAltitudeSample(3_000, 150.0, 2f),
+            MountainAltitudeSample(4_000, 130.0, 2f)
+        )
+        val hiking = MountainMetrics.samplesWithinHikingSegments(
+            samples,
+            listOf(
+                MountainSegmentRange(2_000, 2_500),
+                MountainSegmentRange(4_000, null)
+            )
+        )
+        assertEquals(listOf(2_000L, 4_000L), hiking.map { it.timestampMs })
+    }
+
+    @Test
+    fun noHikingSegmentsProduceNoMountainSamples() {
+        val samples = listOf(MountainAltitudeSample(1_000, 100.0, 2f))
+        assertEquals(emptyList<MountainAltitudeSample>(), MountainMetrics.samplesWithinHikingSegments(samples, emptyList()))
+    }
+
 }
