@@ -443,26 +443,27 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
 private fun MountainHistorySummaryPanel(
     summary: MountainElevationSummary,
     temperature: id.morepp.mtrack.data.AmbientTemperatureRecord?,
-    language: String
+    language: String,
+    units: String
 ) {
     val fresh = temperature != null && System.currentTimeMillis() - temperature.timestampMs <= 30 * 60_000L
     GlassPanel(modifier = Modifier.fillMaxWidth(), accentBorder = true) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(tr("RINGKASAN PENDAKIAN", "HIKING SUMMARY", language), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MountainValue(tr("Ketinggian akhir", "Final altitude", language), summary.filteredAltitudeMeters?.let { it.roundToInt().toString() + " m" } ?: "—", Modifier.weight(1f))
-                MountainValue(tr("Minimum", "Minimum", language), summary.minimumAltitudeMeters?.let { it.roundToInt().toString() + " m" } ?: "—", Modifier.weight(1f))
-                MountainValue(tr("Maksimum", "Maximum", language), summary.maximumAltitudeMeters?.let { it.roundToInt().toString() + " m" } ?: "—", Modifier.weight(1f))
+                MountainValue(tr("Ketinggian akhir", "Final altitude", language), mountainHeightText(summary.filteredAltitudeMeters, units), Modifier.weight(1f))
+                MountainValue(tr("Minimum", "Minimum", language), mountainHeightText(summary.minimumAltitudeMeters, units), Modifier.weight(1f))
+                MountainValue(tr("Maksimum", "Maximum", language), mountainHeightText(summary.maximumAltitudeMeters, units), Modifier.weight(1f))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MountainValue(tr("Tanjakan", "Ascent", language), if (summary.validSampleCount > 0) summary.gainMeters.roundToInt().toString() + " m" else "—", Modifier.weight(1f))
-                MountainValue(tr("Turunan", "Descent", language), if (summary.validSampleCount > 0) summary.lossMeters.roundToInt().toString() + " m" else "—", Modifier.weight(1f))
-                MountainValue(tr("Laju vertikal", "Vertical speed", language), summary.verticalSpeedMetersPerHour?.let { it.roundToInt().toString() + " m/h" } ?: "—", Modifier.weight(1f))
+                MountainValue(tr("Tanjakan", "Ascent", language), if (summary.validSampleCount > 0) mountainHeightText(summary.gainMeters, units) else "—", Modifier.weight(1f))
+                MountainValue(tr("Turunan", "Descent", language), if (summary.validSampleCount > 0) mountainHeightText(summary.lossMeters, units) else "—", Modifier.weight(1f))
+                MountainValue(tr("Laju vertikal", "Vertical speed", language), mountainVerticalSpeedText(summary.verticalSpeedMetersPerHour, units), Modifier.weight(1f))
             }
             val temperatureText = when {
                 temperature == null -> tr("Tidak tersedia", "Unavailable", language)
-                !fresh -> String.format(Locale.US, "%.1f °C · %s", temperature.temperatureCelsius, tr("Kedaluwarsa", "Stale", language))
-                else -> String.format(Locale.US, "%.1f °C", temperature.temperatureCelsius)
+                !fresh -> formatMountainTemperature(temperature.temperatureCelsius, units) + " · " + tr("Kedaluwarsa", "Stale", language)
+                else -> formatMountainTemperature(temperature.temperatureCelsius, units)
             }
             DetailRow(tr("Suhu ambien", "Ambient temperature", language), temperatureText)
             DetailRow(
@@ -484,29 +485,30 @@ private fun MountainTelemetryPanel(
     summary: MountainElevationSummary,
     temperature: id.morepp.mtrack.data.AmbientTemperatureRecord?,
     latestFix: id.morepp.mtrack.data.JourneySample?,
-    language: String
+    language: String,
+    units: String
 ) {
     val now = System.currentTimeMillis()
     val temperatureAge = temperature?.let { (now - it.timestampMs).coerceAtLeast(0L) }
     val temperatureFresh = temperatureAge != null && temperatureAge <= 30 * 60_000L
     val temperatureText = when {
         temperature == null -> tr("Tidak tersedia", "Unavailable", language)
-        !temperatureFresh -> String.format(Locale.US, "%.1f °C · %s", temperature.temperatureCelsius, tr("Kedaluwarsa", "Stale", language))
-        else -> String.format(Locale.US, "%.1f °C", temperature.temperatureCelsius)
+        !temperatureFresh -> formatMountainTemperature(temperature.temperatureCelsius, units) + " · " + tr("Kedaluwarsa", "Stale", language)
+        else -> formatMountainTemperature(temperature.temperatureCelsius, units)
     }
 
     GlassPanel(modifier = Modifier.fillMaxWidth(), accentBorder = true) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(tr("TELEMETRI PENDAKIAN", "MOUNTAIN TELEMETRY", language), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MountainValue(tr("Ketinggian", "Altitude", language), summary.filteredAltitudeMeters?.let { it.roundToInt().toString() + " m" } ?: "—", Modifier.weight(1f))
-                MountainValue(tr("Minimum", "Minimum", language), summary.minimumAltitudeMeters?.let { it.roundToInt().toString() + " m" } ?: "—", Modifier.weight(1f))
-                MountainValue(tr("Maksimum", "Maximum", language), summary.maximumAltitudeMeters?.let { it.roundToInt().toString() + " m" } ?: "—", Modifier.weight(1f))
+                MountainValue(tr("Ketinggian", "Altitude", language), mountainHeightText(summary.filteredAltitudeMeters, units), Modifier.weight(1f))
+                MountainValue(tr("Minimum", "Minimum", language), mountainHeightText(summary.minimumAltitudeMeters, units), Modifier.weight(1f))
+                MountainValue(tr("Maksimum", "Maximum", language), mountainHeightText(summary.maximumAltitudeMeters, units), Modifier.weight(1f))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MountainValue(tr("Total tanjakan", "Elevation gain", language), summary.gainMeters.roundToInt().toString() + " m", Modifier.weight(1f))
-                MountainValue(tr("Total turunan", "Elevation loss", language), summary.lossMeters.roundToInt().toString() + " m", Modifier.weight(1f))
-                MountainValue(tr("Laju vertikal", "Vertical speed", language), summary.verticalSpeedMetersPerHour?.let { it.roundToInt().toString() + " m/h" } ?: "—", Modifier.weight(1f))
+                MountainValue(tr("Total tanjakan", "Elevation gain", language), mountainHeightText(summary.gainMeters, units), Modifier.weight(1f))
+                MountainValue(tr("Total turunan", "Elevation loss", language), mountainHeightText(summary.lossMeters, units), Modifier.weight(1f))
+                MountainValue(tr("Laju vertikal", "Vertical speed", language), mountainVerticalSpeedText(summary.verticalSpeedMetersPerHour, units), Modifier.weight(1f))
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -545,6 +547,18 @@ private fun MountainTelemetryPanel(
         }
     }
 }
+
+private fun mountainHeightText(meters: Double?, units: String): String = meters?.let {
+    if (units == "imperial") "${(it * 3.28084).roundToInt()} ft" else "${it.roundToInt()} m"
+} ?: "—"
+
+private fun mountainVerticalSpeedText(metersPerHour: Double?, units: String): String = metersPerHour?.let {
+    if (units == "imperial") "${(it * 3.28084).roundToInt()} ft/h" else "${it.roundToInt()} m/h"
+} ?: "—"
+
+private fun formatMountainTemperature(celsius: Double, units: String): String =
+    if (units == "imperial") String.format(Locale.US, "%.1f °F", celsius * 9.0 / 5.0 + 32.0)
+    else String.format(Locale.US, "%.1f °C", celsius)
 
 @Composable
 private fun MountainValue(label: String, value: String, modifier: Modifier = Modifier) {
@@ -1023,7 +1037,7 @@ private fun HomeScreen(
             }
 
             if (mode == 8) {
-                MountainTelemetryPanel(mountainElevation, ambientTemperature, latestMountainFix, language)
+                MountainTelemetryPanel(mountainElevation, ambientTemperature, latestMountainFix, language, units)
             }
 
             LiveMap(
@@ -2039,7 +2053,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
                         LiveMap(detailRoutePoints, false, language, Modifier.fillMaxWidth().height(230.dp))
 
                         if (hasHikingSegment) {
-                            MountainHistorySummaryPanel(mountainHistorySummary, mountainHistoryTemperature, language)
+                            MountainHistorySummaryPanel(mountainHistorySummary, mountainHistoryTemperature, language, units)
                         }
 
                         Row(
