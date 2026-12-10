@@ -211,7 +211,7 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
             bottomBar = {
                 GlassNavigationPanel(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
-                    cornerShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
+                    cornerShape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp),
