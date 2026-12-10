@@ -8,6 +8,8 @@ data class MountainAltitudeSample(
     val verticalAccuracyMeters: Float?
 )
 
+data class MountainSegmentRange(val startedAtMs: Long, val endedAtMs: Long?)
+
 data class MountainElevationSummary(
     val filteredAltitudeMeters: Double?,
     val minimumAltitudeMeters: Double?,
@@ -22,6 +24,16 @@ object MountainMetrics {
     const val NEW_SAMPLE_WEIGHT = 0.35
     const val ELEVATION_DEADBAND_METERS = 2.5
     const val ALGORITHM_VERSION = 1
+
+    fun samplesWithinHikingSegments(
+        samples: List<MountainAltitudeSample>,
+        hikingSegments: List<MountainSegmentRange>
+    ): List<MountainAltitudeSample> = samples.filter { sample ->
+        hikingSegments.any { segment ->
+            sample.timestampMs >= segment.startedAtMs &&
+                (segment.endedAtMs == null || sample.timestampMs <= segment.endedAtMs)
+        }
+    }
 
     /**
      * Keeps raw GPS samples untouched and derives a separate filtered elevation series.
