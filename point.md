@@ -101,7 +101,7 @@ The owner installed and tried the app and reported these issues:
 
 ### Stage 3 — Restore Mountain Mode
 
-- **Status:** Implementation in place; final Android CI, APK artifact, and physical-device sensor verification pending.
+- **Status:** Implemented; Rust and Android CI passed; installable debug APK produced; physical-device sensor and interaction verification remains pending.
 - **Branch / PR:** `feat/mountain-mode`, branched from PR #30 head `e10bbf1adb1a5dbd77a3365136bdf6633c335ecf`. The PR must target `feat/liquid-glass-parity` so the stack remains PR #28 → PR #30 → Mountain Mode.
 - **Original-source references inspected:** `Morepp461/Smart-GPS-Tracker-`, draft PR #5 (`feat/audio-ducking-mountain-gpx-wearables`), `docs/PRD-v2-feature-addendum.md` sections 2–3, `DomainModels.kt`, `MountainMetrics.kt`, `TemperatureReading.kt`, `MountainTelemetryCard.kt`, `HomeTrackingScreen.kt`, and `TrackingCoordinator.kt`.
 - **Source status warning:** Original PR #5 is WIP/draft, not a complete reference implementation. MTrack follows its approved product behavior and verified source parameters, not unfinished integration code.
@@ -114,10 +114,10 @@ The owner installed and tried the app and reported these issues:
 - **UI:** Dedicated Hiking selector option, live elevation/gain/loss/vertical-speed telemetry, ambient temperature/source/freshness/update time, coordinates, compass, and a historical hiking summary for journeys containing a Hiking segment. Existing distance, duration, speed, GPS state, and map remain unchanged.
 - **Tests added:** Mountain elevation unit tests cover accuracy boundary, unusable data, ordering/deduplication, stationary noise, ascent/descent, vertical speed across multiple samples since the elevation anchor, temperature freshness, and invalid accuracy. Database instrumentation tests cover altitude acceptance/rejection, ambient source persistence/cascade deletion, algorithm version, and legacy-to-v8 migration preservation. Rust tests cover Hiking movement thresholds, speed limit, journey segment retention, and JNI ID mapping.
 - **Scope exclusions:** No GPX route progress/following, smartwatch/Health Connect, heart-rate integration, weather network integration, or cloud service. These remain separate scope items and do not block the three agreed MTrack jobs.
-- **Validation:** Rust checks and Android unit tests/lint passed on the preceding Mountain branch head. The first instrumentation attempt failed because the emulator went offline; a retry was running when the vertical-speed regression was identified and corrected. The final head CI, instrumentation, and APK artifact must be recorded after the new run completes.
+- **Validation:** Final head commit `4496bd9ef7aa78d48f29b156146c8a50fae4f3eb`: Rust CI run `48491357813` (run #986) passed; Android CI run `48491357779` (run #952) passed, including Rust Android library build, Rust tests/Clippy/format, Android unit tests, lint, emulator instrumentation, debug APK build, and artifact upload. APK artifact ID `16375498730` (`mtrack-debug-apk`, 22,021,340 bytes); extracted APK SHA-256 `175ffa75f2241c467f9769109fbcdb611398876783dd8bab9bde3c6343c74a0c`. The earlier emulator-offline attempt was superseded by this successful final run.
 - **Physical-device evidence:** Pending on the owner's Android device: GPS altitude quality, compass calibration/heading, ambient sensor availability, stale state, battery impact, and Indonesian/English light/dark UI. Emulator tests cannot prove physical sensor availability or outdoor accuracy.
 - **Acceptance criteria:** Stable old IDs and journeys; source-aligned Hiking GPS settings; raw samples preserved; filtered elevation uses actual vertical accuracy; unavailable sensor values are never fabricated; offline tracking remains intact; Indonesian/English and light/dark parity; schema migration from v7; Rust/unit/lint/instrumentation/APK CI; physical sensor verification.
-- **Post-work record:** Implementation is in place. Update this section with final branch-head CI/APK run, review evidence, and device test results before closing the stage.
+- **Post-work record:** Implementation, final branch-head CI, and debug APK artifact are complete. The PR remains draft and the release-readiness gate remains open until physical-device QA and owner confirmation are recorded.
 
 
 ## Stage tracking template
@@ -146,10 +146,10 @@ Copy this section for every new stage and update it before implementation begins
 Do not label MTrack ready for general use until all applicable gates are satisfied:
 
 - [ ] Required parity fixes and approved features are implemented.
-- [ ] Rust checks and tests pass.
-- [ ] Android unit tests and lint pass.
-- [ ] Android instrumentation tests pass.
-- [ ] Debug/release build succeeds as appropriate; release signing is separately verified.
+- [x] Rust checks and tests pass on final Mountain head (`48491357813`).
+- [x] Android unit tests and lint pass on final Mountain head (`48491357779`).
+- [x] Android emulator instrumentation tests pass on final Mountain head (`48491357779`).
+- [x] Installable debug APK builds and is uploaded (`mtrack-debug-apk`, artifact `16375498730`); production release signing has not been configured or verified.
 - [ ] No unresolved blocker or known regression remains.
 - [ ] Physical-device QA passes on the owner's Android device, including GPS, background/screen-off behavior, XOS battery restrictions, TTS, auto-pause/resume, recovery, exports, widget, themes, and language.
 - [ ] Owner confirms the reported issues are resolved.
@@ -168,4 +168,4 @@ Do not label MTrack ready for general use until all applicable gates are satisfi
 
 - **2026-12-10 Stage 2 implementation update:** Ported the original Liquid Glass card and navigation primitives into MTrack. CI and physical-device screenshot/interaction verification remain pending; this is not yet marked complete.
 
-- **2026-12-10 Stage 3 implementation:** Added Hiking mode ID 8, source-aligned GPS thresholds and elevation filtering, additive v8 persistence, honest ambient-temperature sensor reporting, compass, live and historical telemetry, and regression tests. Fixed the inherited vertical-speed interval defect by timing from the last elevation anchor; added a multi-sample regression test. Final branch-head CI/APK and physical-device QA remain open.
+- **2026-12-10 Stage 3 implementation:** Added Hiking mode ID 8, source-aligned GPS thresholds and elevation filtering, additive v8 persistence, honest ambient-temperature sensor reporting, compass, live and historical telemetry, and regression tests. Fixed the inherited vertical-speed interval defect by timing from the last elevation anchor; added a multi-sample regression test. Final head commit `4496bd9ef7aa78d48f29b156146c8a50fae4f3eb` passed Rust run `48491357813` and Android run `48491357779`; debug APK artifact `16375498730` was produced. Physical-device QA and owner confirmation remain outstanding; do not merge the stack yet.
