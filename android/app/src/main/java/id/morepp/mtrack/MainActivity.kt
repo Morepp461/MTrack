@@ -2019,7 +2019,7 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
                     ) {
                         LiveMap(detailRoutePoints, false, language, Modifier.fillMaxWidth().height(230.dp))
 
-                        if (row.mode == 8) {
+                        if (detailSegments.any { it.mode == 8 }) {
                             MountainHistorySummaryPanel(mountainHistorySummary, mountainHistoryTemperature, language)
                         }
 
