@@ -439,6 +439,40 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
 }
 
 @Composable
+private fun MountainHistorySummaryPanel(
+    summary: MountainElevationSummary,
+    temperature: id.morepp.mtrack.data.AmbientTemperatureRecord?,
+    language: String
+) {
+    val fresh = temperature != null && System.currentTimeMillis() - temperature.timestampMs <= 30 * 60_000L
+    GlassPanel(modifier = Modifier.fillMaxWidth(), accentBorder = true) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(tr("RINGKASAN PENDAKIAN", "HIKING SUMMARY", language), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MountainValue(tr("Ketinggian akhir", "Final altitude", language), summary.filteredAltitudeMeters?.let { it.roundToInt().toString() + " m" } ?: "—", Modifier.weight(1f))
+                MountainValue(tr("Minimum", "Minimum", language), summary.minimumAltitudeMeters?.let { it.roundToInt().toString() + " m" } ?: "—", Modifier.weight(1f))
+                MountainValue(tr("Maksimum", "Maximum", language), summary.maximumAltitudeMeters?.let { it.roundToInt().toString() + " m" } ?: "—", Modifier.weight(1f))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MountainValue(tr("Tanjakan", "Ascent", language), summary.gainMeters.roundToInt().toString() + " m", Modifier.weight(1f))
+                MountainValue(tr("Turunan", "Descent", language), summary.lossMeters.roundToInt().toString() + " m", Modifier.weight(1f))
+                MountainValue(tr("Laju vertikal", "Vertical speed", language), summary.verticalSpeedMetersPerHour?.let { it.roundToInt().toString() + " m/h" } ?: "—", Modifier.weight(1f))
+            }
+            val temperatureText = when {
+                temperature == null -> tr("Tidak tersedia", "Unavailable", language)
+                !fresh -> String.format(Locale.US, "%.1f °C · %s", temperature.temperatureCelsius, tr("Kedaluwarsa", "Stale", language))
+                else -> String.format(Locale.US, "%.1f °C", temperature.temperatureCelsius)
+            }
+            DetailRow(tr("Suhu ambien", "Ambient temperature", language), temperatureText)
+            DetailRow(
+                tr("Sumber suhu", "Temperature source", language),
+                if (temperature == null) "—" else tr("Sensor suhu ambient ponsel", "Phone ambient-temperature sensor", language)
+            )
+        }
+    }
+}
+
+@Composable
 private fun MountainTelemetryPanel(
     summary: MountainElevationSummary,
     temperature: id.morepp.mtrack.data.AmbientTemperatureRecord?,
@@ -1850,13 +1884,28 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
         var detailRoutePoints by remember(row.id) { mutableStateOf<List<RoutePoint>>(emptyList()) }
         var detailSegments by remember(row.id) { mutableStateOf<List<id.morepp.mtrack.data.JourneySegmentRecord>>(emptyList()) }
         var detailSamples by remember(row.id) { mutableStateOf<List<id.morepp.mtrack.data.JourneySample>>(emptyList()) }
+        var mountainHistorySummary by remember(row.id) {
+            mutableStateOf(MountainElevationSummary(null, null, null, 0.0, 0.0, null))
+        }
+        var mountainHistoryTemperature by remember(row.id) {
+            mutableStateOf<id.morepp.mtrack.data.AmbientTemperatureRecord?>(null)
+        }
         LaunchedEffect(row.id) {
             val detail = withContext(Dispatchers.IO) {
-                Triple(db.routePoints(row.id), db.journeySegments(row.id), db.exportSamples(row.id))
+                val route = db.routePoints(row.id)
+                val segments = db.journeySegments(row.id)
+                val samples = db.exportSamples(row.id)
+                val mountainSamples = db.mountainAltitudeSamples(row.id)
+                val temperature = db.latestAmbientTemperature(row.id)
+                Triple(route, segments, samples) to (mountainSamples to temperature)
             }
-            detailRoutePoints = detail.first
-            detailSegments = detail.second
-            detailSamples = detail.third
+            detailRoutePoints = detail.first.first
+            detailSegments = detail.first.second
+            detailSamples = detail.first.third
+            mountainHistorySummary = MountainMetrics.summarize(detail.second.first.map {
+                MountainAltitudeSample(it.timestampMs, it.altitudeM, it.verticalAccuracyM)
+            })
+            mountainHistoryTemperature = detail.second.second
         }
 
         val validSamples = detailSamples.filter { it.validationStatus == "accepted" || it.validationStatus == "imported" }
@@ -1942,6 +1991,10 @@ private fun HistoryScreen(db: JourneyDatabase, language: String, units: String, 
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         LiveMap(detailRoutePoints, false, language, Modifier.fillMaxWidth().height(230.dp))
+
+                        if (row.mode == 8) {
+                            MountainHistorySummaryPanel(mountainHistorySummary, mountainHistoryTemperature, language)
+                        }
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
