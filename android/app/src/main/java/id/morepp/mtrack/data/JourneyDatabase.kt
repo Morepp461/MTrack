@@ -462,6 +462,7 @@ class JourneyDatabase internal constructor(context: Context) :
         2 -> 6.8 // Bicycle
         3 -> 2.5 // Motorcycle
         4, 5, 6 -> 1.3 // Car, bus, train
+        8 -> 6.0 // Hiking
         else -> null
     }
 
