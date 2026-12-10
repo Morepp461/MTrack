@@ -11,6 +11,7 @@ MTrack is a rebrand and technical rebuild, not a product redesign. Preserve the 
 - Primary accent: red.
 - Text: high-contrast white/dark neutral depending on theme.
 - Glass effect is selective and must not reduce readability.
+- Follow the original Smart GPS Tracker static Liquid Glass primitives: layered translucent gradients, soft card/navigation elevation, specular top reflection, and fine highlight edge. Avoid real-time backdrop blur in the GPS tracking UI to protect performance and readability.
 - No excessive neon, decorative animation, or visual effect that competes with tracking data.
 - Prioritize legibility, glanceable metrics, and reachable controls during a journey.
 
@@ -108,7 +109,7 @@ The authoritative implementation reference is the untouched original repository:
 
 Reference files inspected:
 - `app/src/main/java/com/example/ui/screens/HomeTrackingScreen.kt` — complete idle and active Home screen flow.
-- `app/src/main/java/com/example/ui/components/GlassComponents.kt` — glass surfaces, eight-mode 4×2 selector, mode icons, GPS status badge, and metric tiles.
+- `app/src/main/java/com/example/ui/components/GlassComponents.kt` on `fix/smart-gps-final-ci` — exact `LiquidGlassCard` and `LiquidGlassNavigationBar` gradients, shadows, reflection, and highlight treatment; eight-mode selector, mode icons, GPS badge, and metric tiles.
 - `app/src/main/java/com/example/ui/theme/Color.kt`, `Theme.kt`, and `Type.kt` — original palette, shapes, and typography.
 - `app/src/main/java/com/example/ui/screens/HistoryScreen.kt`, `JourneyDetailScreen.kt`, `JourneyComparisonScreen.kt`, `StatisticsScreen.kt`, and `SettingsScreen.kt` — remaining screen references.
 
@@ -146,7 +147,7 @@ Reference files inspected:
 - [ ] Verify dark, light, and system themes; Indonesian and English layouts.
 - [ ] Run interaction tests for every visible action after visual porting.
 
-A completed checklist item means the source implementation was ported, not that physical-device screenshot QA has passed. Do not close the remaining work without screenshot and interaction evidence.
+A completed checklist item means the source implementation was ported, not that physical-device screenshot QA has passed. The shared MTrack `GlassPanel` and bottom navigation now use the original static glass primitives; physical-device screenshot, theme, font-scale, and interaction verification remain outstanding. Do not close the remaining work without screenshot and interaction evidence.
 
 ## 10. Initial-release scope guard
 
