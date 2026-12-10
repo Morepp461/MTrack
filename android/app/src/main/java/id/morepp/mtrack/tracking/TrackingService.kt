@@ -589,6 +589,7 @@ class TrackingService : Service(), LocationListener {
             val segmentType = if (nextStatus == 3) "PAUSED_AUTO" else "ACTIVE"
             try {
                 database.switchSegment(journeyId, segmentType, mode, activeCustomModeName, location.time)
+                updateAmbientTemperatureSensor()
             } catch (error: Exception) {
                 Log.e(TAG, "Unable to persist automatic pause/resume segment", error)
                 stopForStorageFailure()
