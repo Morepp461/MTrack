@@ -468,6 +468,12 @@ private fun MountainHistorySummaryPanel(
                 tr("Sumber suhu", "Temperature source", language),
                 if (temperature == null) "—" else tr("Sensor suhu ambient ponsel", "Phone ambient-temperature sensor", language)
             )
+            if (temperature != null) {
+                DetailRow(
+                    tr("Diperbarui", "Updated", language),
+                    DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(temperature.timestampMs))
+                )
+            }
         }
     }
 }
@@ -476,6 +482,7 @@ private fun MountainHistorySummaryPanel(
 private fun MountainTelemetryPanel(
     summary: MountainElevationSummary,
     temperature: id.morepp.mtrack.data.AmbientTemperatureRecord?,
+    latestFix: id.morepp.mtrack.data.JourneySample?,
     language: String
 ) {
     val now = System.currentTimeMillis()
@@ -513,9 +520,23 @@ private fun MountainTelemetryPanel(
                         },
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (temperature != null) {
+                        Text(
+                            tr("Diperbarui ", "Updated ", language) +
+                                DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(temperature.timestampMs)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 MountainCompassIndicator(language)
             }
+            Text(
+                latestFix?.let { "%.5f, %.5f".format(Locale.US, it.latitude, it.longitude) }
+                    ?: tr("Koordinat tidak tersedia", "Coordinates unavailable", language),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Text(
                 tr("Ketinggian memakai filter akurasi vertikal. Kompas hanya informasi arah, bukan alat navigasi.", "Altitude uses vertical-accuracy filtering. The compass is informational, not a navigation instrument.", language),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -625,20 +646,26 @@ private fun HomeScreen(
     var ambientTemperature by remember {
         mutableStateOf<id.morepp.mtrack.data.AmbientTemperatureRecord?>(null)
     }
+    var latestMountainFix by remember {
+        mutableStateOf<id.morepp.mtrack.data.JourneySample?>(null)
+    }
     LaunchedEffect(ui.journeyId, mode, ui.totalMs / 5_000L) {
         if (ui.journeyId > 0L && mode == 8) {
             val result = withContext(Dispatchers.IO) {
                 val samples = db.mountainAltitudeSamples(ui.journeyId)
                 val temperature = db.latestAmbientTemperature(ui.journeyId)
-                MountainMetrics.summarize(samples.map {
+                val latestFix = db.latestSample(ui.journeyId)
+                Triple(MountainMetrics.summarize(samples.map {
                     MountainAltitudeSample(it.timestampMs, it.altitudeM, it.verticalAccuracyM)
-                }) to temperature
+                }), temperature, latestFix)
             }
-            mountainElevation = result.first
-            ambientTemperature = result.second
+            mountainElevation = result.first.first
+            ambientTemperature = result.first.second
+            latestMountainFix = result.second
         } else {
             mountainElevation = MountainElevationSummary(null, null, null, 0.0, 0.0, null)
             ambientTemperature = null
+            latestMountainFix = null
         }
     }
 
@@ -989,7 +1016,7 @@ private fun HomeScreen(
             }
 
             if (mode == 8) {
-                MountainTelemetryPanel(mountainElevation, ambientTemperature, language)
+                MountainTelemetryPanel(mountainElevation, ambientTemperature, latestMountainFix, language)
             }
 
             LiveMap(
