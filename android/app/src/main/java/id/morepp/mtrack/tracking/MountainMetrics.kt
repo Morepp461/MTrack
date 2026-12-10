@@ -16,7 +16,8 @@ data class MountainElevationSummary(
     val maximumAltitudeMeters: Double?,
     val gainMeters: Double,
     val lossMeters: Double,
-    val verticalSpeedMetersPerHour: Double?
+    val verticalSpeedMetersPerHour: Double?,
+    val validSampleCount: Int = 0
 )
 
 object MountainMetrics {
@@ -92,7 +93,8 @@ object MountainMetrics {
             maximumAltitudeMeters = filteredValues.maxOrNull(),
             gainMeters = gain,
             lossMeters = loss,
-            verticalSpeedMetersPerHour = verticalSpeed
+            verticalSpeedMetersPerHour = verticalSpeed,
+            validSampleCount = usable.size
         )
     }
 }
