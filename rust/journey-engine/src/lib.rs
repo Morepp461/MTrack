@@ -999,7 +999,9 @@ mod tests {
             .change_transport_mode(TransportMode::Hiking, 20_000, 10_100)
             .unwrap();
         assert_eq!(engine.snapshot().transport_mode, TransportMode::Hiking);
-        assert_eq!(engine.segments().last().unwrap().mode, TransportMode::Hiking);
+        assert_eq!(
+            engine.segments().last().unwrap().mode,
+            TransportMode::Hiking
+        );
     }
-
 }
