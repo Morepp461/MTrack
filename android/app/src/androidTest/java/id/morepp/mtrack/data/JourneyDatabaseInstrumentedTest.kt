@@ -453,6 +453,17 @@ class JourneyDatabaseInstrumentedTest {
             assertEquals(0L, sample.elapsedRealtimeMs)
             assertTrue(!sample.routeBreakBefore)
             assertTrue(sample.sampleId > 0L)
+            val ambientTableExists = upgraded.readableDatabase.rawQuery(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name='ambient_temperature_samples'",
+                null
+            ).use { it.moveToFirst() }
+            assertTrue(ambientTableExists)
+            val algorithmColumnExists = upgraded.readableDatabase.rawQuery("PRAGMA table_info(journeys)", null).use { cursor ->
+                var found = false
+                while (cursor.moveToNext()) if (cursor.getString(1) == "elevation_algorithm_version") found = true
+                found
+            }
+            assertTrue(algorithmColumnExists)
         } finally {
             context.deleteDatabase("mtrack.db")
         }
