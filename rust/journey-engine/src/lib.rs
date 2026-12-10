@@ -19,6 +19,7 @@ pub enum TransportMode {
     Bus,
     Train,
     Other,
+    Hiking,
 }
 
 impl From<TransportMode> for GpsTransportMode {
@@ -32,6 +33,7 @@ impl From<TransportMode> for GpsTransportMode {
             TransportMode::Bus => Self::Bus,
             TransportMode::Train => Self::Train,
             TransportMode::Other => Self::Other,
+            TransportMode::Hiking => Self::Hiking,
         }
     }
 }
