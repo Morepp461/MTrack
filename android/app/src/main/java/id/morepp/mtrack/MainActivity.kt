@@ -97,6 +97,9 @@ import id.morepp.mtrack.widget.MTrackSmallWidgetProvider
 import id.morepp.mtrack.tracking.TrackingService
 import id.morepp.mtrack.tracking.TrackingState
 import id.morepp.mtrack.tracking.TrackingUiState
+import id.morepp.mtrack.tracking.MountainMetrics
+import id.morepp.mtrack.tracking.MountainElevationSummary
+import id.morepp.mtrack.tracking.MountainAltitudeSample
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -435,6 +438,108 @@ private fun MTrackApp(initialConfirmStop: Boolean = false) {
 }
 
 @Composable
+private fun MountainTelemetryPanel(
+    summary: MountainElevationSummary,
+    temperature: id.morepp.mtrack.data.AmbientTemperatureRecord?,
+    language: String
+) {
+    val now = System.currentTimeMillis()
+    val temperatureAge = temperature?.let { (now - it.timestampMs).coerceAtLeast(0L) }
+    val temperatureFresh = temperatureAge != null && temperatureAge <= 30 * 60_000L
+    val temperatureText = when {
+        temperature == null -> tr("Tidak tersedia", "Unavailable", language)
+        !temperatureFresh -> String.format(Locale.US, "%.1f °C · %s", temperature.temperatureCelsius, tr("Kedaluwarsa", "Stale", language))
+        else -> String.format(Locale.US, "%.1f °C", temperature.temperatureCelsius)
+    }
+
+    GlassPanel(modifier = Modifier.fillMaxWidth(), accentBorder = true) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(tr("TELEMETRI PENDAKIAN", "MOUNTAIN TELEMETRY", language), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MountainValue(tr("Ketinggian", "Altitude", language), summary.filteredAltitudeMeters?.let { it.roundToInt().toString() + " m" } ?: "—", Modifier.weight(1f))
+                MountainValue(tr("Minimum", "Minimum", language), summary.minimumAltitudeMeters?.let { it.roundToInt().toString() + " m" } ?: "—", Modifier.weight(1f))
+                MountainValue(tr("Maksimum", "Maximum", language), summary.maximumAltitudeMeters?.let { it.roundToInt().toString() + " m" } ?: "—", Modifier.weight(1f))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MountainValue(tr("Total tanjakan", "Elevation gain", language), summary.gainMeters.roundToInt().toString() + " m", Modifier.weight(1f))
+                MountainValue(tr("Total turunan", "Elevation loss", language), summary.lossMeters.roundToInt().toString() + " m", Modifier.weight(1f))
+                MountainValue(tr("Laju vertikal", "Vertical speed", language), summary.verticalSpeedMetersPerHour?.let { it.roundToInt().toString() + " m/h" } ?: "—", Modifier.weight(1f))
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(tr("SUHU AMBIEN", "AMBIENT TEMPERATURE", language), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(temperatureText, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Text(
+                        when {
+                            temperature == null -> tr("Sensor ambient tidak tersedia", "Ambient sensor unavailable", language)
+                            !temperatureFresh -> tr("Pembacaan terakhir lebih dari 30 menit", "Last reading is older than 30 minutes", language)
+                            else -> tr("Sensor suhu ambient ponsel", "Phone ambient-temperature sensor", language)
+                        },
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                MountainCompassIndicator(language)
+            }
+            Text(
+                tr("Ketinggian memakai filter akurasi vertikal. Kompas hanya informasi arah, bukan alat navigasi.", "Altitude uses vertical-accuracy filtering. The compass is informational, not a navigation instrument.", language),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun MountainValue(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+@Composable
+private fun MountainCompassIndicator(language: String) {
+    val context = LocalContext.current
+    var heading by remember { mutableStateOf<Double?>(null) }
+    DisposableEffect(context) {
+        val manager = context.getSystemService(android.content.Context.SENSOR_SERVICE) as SensorManager
+        val sensor = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        if (sensor == null) {
+            heading = null
+            onDispose { }
+        } else {
+            val listener = object : SensorEventListener {
+                override fun onSensorChanged(event: SensorEvent) {
+                    if (event.accuracy == SensorManager.SENSOR_STATUS_UNRELIABLE) {
+                        heading = null
+                        return
+                    }
+                    val rotation = FloatArray(9)
+                    val orientation = FloatArray(3)
+                    SensorManager.getRotationMatrixFromVector(rotation, event.values)
+                    SensorManager.getOrientation(rotation, orientation)
+                    heading = ((Math.toDegrees(orientation[0].toDouble()) + 360.0) % 360.0)
+                }
+                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+                    if (accuracy == SensorManager.SENSOR_STATUS_UNRELIABLE) heading = null
+                }
+            }
+            val registered = manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+            if (!registered) heading = null
+            onDispose { manager.unregisterListener(listener) }
+        }
+    }
+    val value = heading?.let { degrees ->
+        val directions = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+        directions[((degrees + 22.5) / 45.0).toInt() % 8] + " " + degrees.roundToInt() + "°"
+    } ?: tr("Tidak tersedia", "Unavailable", language)
+    Column(horizontalAlignment = Alignment.End) {
+        Text(tr("KOMPAS", "COMPASS", language), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+@Composable
 private fun HomeScreen(
     ui: TrackingUiState, mode: Int, language: String, db: JourneyDatabase, units: String,
     onMode: (Int, String) -> Unit, onStart: (String, String) -> Unit, onPause: () -> Unit,
@@ -476,6 +581,29 @@ private fun HomeScreen(
                 }
                 lastLoadedSampleId = routeDelta.lastSampleId
             }
+        }
+    }
+
+    var mountainElevation by remember {
+        mutableStateOf(MountainElevationSummary(null, null, null, 0.0, 0.0, null))
+    }
+    var ambientTemperature by remember {
+        mutableStateOf<id.morepp.mtrack.data.AmbientTemperatureRecord?>(null)
+    }
+    LaunchedEffect(ui.journeyId, mode, ui.totalMs / 5_000L) {
+        if (ui.journeyId > 0L && mode == 8) {
+            val result = withContext(Dispatchers.IO) {
+                val samples = db.mountainAltitudeSamples(ui.journeyId)
+                val temperature = db.latestAmbientTemperature(ui.journeyId)
+                MountainMetrics.summarize(samples.map {
+                    MountainAltitudeSample(it.timestampMs, it.altitudeM, it.verticalAccuracyM)
+                }) to temperature
+            }
+            mountainElevation = result.first
+            ambientTemperature = result.second
+        } else {
+            mountainElevation = MountainElevationSummary(null, null, null, 0.0, 0.0, null)
+            ambientTemperature = null
         }
     }
 
@@ -823,6 +951,10 @@ private fun HomeScreen(
                     formatDuration(ui.pausedMs),
                     Modifier.weight(1f)
                 )
+            }
+
+            if (mode == 8) {
+                MountainTelemetryPanel(mountainElevation, ambientTemperature, language)
             }
 
             LiveMap(
