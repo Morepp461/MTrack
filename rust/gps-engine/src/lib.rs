@@ -19,6 +19,35 @@ pub enum TransportMode {
     Train,
     Other,
     Hiking,
+    #[test]
+    fn hiking_uses_original_lower_movement_and_displacement_thresholds() {
+        let mut previous = sample(0.0, 0.0, 1_000);
+        let mut current = sample(0.0, 0.000_024_3, 6_000);
+        previous.horizontal_accuracy_m = Some(2.0);
+        current.horizontal_accuracy_m = Some(2.0);
+        let mut hiking_filter = GpsFilter::default();
+        let mut walking_filter = GpsFilter::default();
+
+        assert!(matches!(
+            hiking_filter.evaluate(Some(previous), current, TransportMode::Hiking),
+            SampleDecision::Accepted { is_moving_sample: true, .. }
+        ));
+        assert_eq!(
+            walking_filter.evaluate(Some(previous), current, TransportMode::Walking),
+            SampleDecision::Rejected(RejectionReason::StationaryNoiseDrift)
+        );
+    }
+
+    #[test]
+    fn hiking_rejects_speed_above_original_eighteen_kilometers_per_hour_limit() {
+        let previous = sample(0.0, 0.0, 1_000);
+        let current = sample(0.0, 0.000_1, 2_000);
+        assert_eq!(
+            GpsFilter::default().evaluate(Some(previous), current, TransportMode::Hiking),
+            SampleDecision::Rejected(RejectionReason::ImplausibleMovement)
+        );
+    }
+
 }
 
 impl TransportMode {
